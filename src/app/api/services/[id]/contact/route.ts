@@ -16,6 +16,6 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   if (!row || row.providerId === viewer.id || !row.whatsapp) return NextResponse.json({ error: 'contact_unavailable' }, { status: 404 });
   const digits = row.whatsapp.replace(/\D/g, '');
   if (digits.length < 9 || digits.length > 15) return NextResponse.json({ error: 'contact_unavailable' }, { status: 404 });
-  const message = encodeURIComponent(`Hello, I saw your service "${row.title}" on Chuo Market. Is it available?`);
+  const message = encodeURIComponent(`Hello, I saw your service "${row.title}" on Chuobasket. Is it available?`);
   return NextResponse.json({ url: `https://wa.me/${digits}?text=${message}` }, { headers: { 'Cache-Control': 'private, no-store' } });
 }

@@ -67,7 +67,7 @@ export function BottomNavigation() {
           <div className="flex items-center justify-between gap-3 px-1 pb-4">
             <div>
               <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-brand-700">
-                CHUO MARKET
+                CHUOBASKET™
               </p>
 
               <h2

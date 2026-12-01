@@ -47,7 +47,7 @@ export async function POST(request: Request) {
     }
     plan = selectedPlan;
     amountTsh = selectedPlan.priceTsh;
-    description = `Chuo Market ${selectedPlan.name} seller subscription`;
+    description = `Chuobasket ${selectedPlan.name} seller subscription`;
   } else if (parsed.data.addOn) {
     if (!parsed.data.listingId)
       return NextResponse.json({ error: 'listing_required' }, { status: 400 });
@@ -67,8 +67,8 @@ export async function POST(request: Request) {
     amountTsh = parsed.data.addOn === 'featured' ? 1000 : 500;
     description =
       parsed.data.addOn === 'featured'
-        ? 'Chuo Market listing featured for 7 days'
-        : 'Chuo Market listing boost';
+        ? 'Chuobasket listing featured for 7 days'
+        : 'Chuobasket listing boost';
   }
   if (parsed.data.listingId && orderType === 'subscription') {
     const [draft] = await db
