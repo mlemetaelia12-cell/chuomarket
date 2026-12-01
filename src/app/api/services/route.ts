@@ -2,7 +2,7 @@ import { and, desc, eq, ilike, or } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { db } from '@/db';
-import { serviceImages, serviceListings, users } from '@/db/schema';
+import { serviceImages, serviceListings } from '@/db/schema';
 import { verifyPublicImageKeys } from '@/features/shared/storage';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
 import { enforceRateLimit } from '@/lib/rate-limit';
