@@ -93,7 +93,7 @@ export async function POST(request: Request) {
       listingId: parsed.data.listingId ?? null,
       type: orderType,
       amountTsh,
-      pesapalMerchantReference: `CM-${randomUUID()}`,
+      pesapalMerchantReference: `CB-${randomUUID()}`,
     })
     .returning();
   if (!order?.pesapalMerchantReference)
