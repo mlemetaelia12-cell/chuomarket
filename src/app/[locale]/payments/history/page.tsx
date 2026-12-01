@@ -335,7 +335,7 @@ export default async function PaymentHistoryPage({
                               </p>
                               <p className="mt-1 break-all text-xs font-semibold text-emerald-900">
                                 {order.receiptNumber ??
-                                  `CM-${order.id.toUpperCase()}`}
+                                  `CB-${order.id.toUpperCase()}`}
                               </p>
                             </div>
 
