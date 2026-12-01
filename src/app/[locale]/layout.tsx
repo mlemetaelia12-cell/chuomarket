@@ -27,7 +27,7 @@ export const metadata: Metadata = {
       { url: '/chuobasket-icon.svg', sizes: '512x512', type: 'image/png' },
     ],
     shortcut: '/favicon.ico',
-    apple: '/apple-touch-icon.png',
+    apple: '/chuobasket-icon.svg',
   },
   appleWebApp: {
     capable: true,
