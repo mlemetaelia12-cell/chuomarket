@@ -6,7 +6,7 @@ const config: Config = {
   theme: {
     extend: {
       // =====================================================
-      // CHUO MARKET — BLUE, WHITE, GREEN AND AMBER DESIGN TOKENS
+      // CHUOBASKET™ — BLUE, WHITE, GREEN AND AMBER DESIGN TOKENS
       // =====================================================
 
       colors: {

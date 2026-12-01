@@ -250,7 +250,7 @@ export function ListingActions({ id, status }: Props) {
 
                     <div className="min-w-0">
                       <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-blue-700">
-                        CHUO MARKET
+                        CHUOBASKET™
                       </p>
 
                       <h2

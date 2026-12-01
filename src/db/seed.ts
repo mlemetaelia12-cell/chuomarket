@@ -19,7 +19,7 @@ async function seedPlans(): Promise<void> {
   target: plans.code,
   set: { name: sql`excluded.name`, priceTsh: sql`excluded.price_tsh`, durationDays: sql`excluded.duration_days`, listingLimit: sql`excluded.listing_limit`, businessBadge: sql`excluded.business_badge`, priorityPlacement: sql`excluded.priority_placement`, updatedAt: new Date() },
   });
-  console.info('Chuo Market plans seeded.');
+  console.info('Chuobasket plans seeded.');
 }
 
 seedPlans().catch((error: unknown) => {

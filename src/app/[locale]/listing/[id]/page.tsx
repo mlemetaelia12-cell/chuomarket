@@ -175,7 +175,7 @@ export default async function ListingDetailPage({ params }: Props) {
                 <div className="flex aspect-[4/3] flex-col items-center justify-center rounded-[22px] bg-gradient-to-br from-brand-950 via-brand-900 to-violet-700 px-6 text-center text-white">
                   <span className="text-5xl">✦</span>
                   <p className="mt-4 text-sm font-semibold tracking-[0.2em]">
-                    CHUO MARKET
+                    CHUOBASKET™
                   </p>
                   <p className="mt-2 text-xs text-white/60">
                     {t('eyebrow')}
@@ -189,7 +189,7 @@ export default async function ListingDetailPage({ params }: Props) {
               <div className="mb-5 flex items-center justify-between gap-3">
                 <div>
                   <p className="text-xs font-bold uppercase tracking-[0.2em] text-violet">
-                    CHUO MARKET
+                    CHUOBASKET™
                   </p>
                   <h2 className="mt-2 text-xl font-extrabold tracking-tight text-ink sm:text-2xl">
                     {listing.title}
