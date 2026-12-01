@@ -22,9 +22,9 @@ export const metadata: Metadata = {
   description: 'Tanzania’s multi-university student marketplace to buy, sell and connect.',
   manifest: '/manifest.webmanifest',
   icons: {
-    icon: [{ url: '/icons/icon-512.png', sizes: 'any', type: 'image/svg+xml' }],
-    shortcut: '/favicon.ico',
-    apple: '/apple-touch-icon.png',
+    icon: [{ url: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' }],
+    shortcut: '/icons/icon-512.png',
+    apple: [{ url: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' }],
   },
   appleWebApp: {
     capable: true,
