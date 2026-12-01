@@ -72,7 +72,7 @@ export const auth = betterAuth({
 
   secret: authSecret,
 
-  baseURL: process.env.BETTER_AUTH_URL ?? 'http://localhost:3000',
+  baseURL: process.env.BETTER_AUTH_URL,
 
   rateLimit: {
     enabled: true,
