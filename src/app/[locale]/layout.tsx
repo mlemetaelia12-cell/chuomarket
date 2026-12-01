@@ -22,11 +22,8 @@ export const metadata: Metadata = {
   description: 'Tanzania’s multi-university student marketplace to buy, sell and connect.',
   manifest: '/manifest.webmanifest',
   icons: {
-    icon: [
-      { url: '/chuobasket-icon.svg', sizes: '192x192', type: 'image/png' },
-      { url: '/chuobasket-icon.svg', sizes: '512x512', type: 'image/png' },
-    ],
-    shortcut: '/favicon.ico',
+    icon: [{ url: '/chuobasket-icon.svg', sizes: 'any', type: 'image/svg+xml' }],
+    shortcut: '/chuobasket-icon.svg',
     apple: '/chuobasket-icon.svg',
   },
   appleWebApp: {

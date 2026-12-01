@@ -45,7 +45,7 @@ export async function BrowseFilters({ search, category, minPrice, maxPrice, sort
         ))}
       </select>
       <select
-        aria-label={t('allCategories')}}
+        aria-label={t('allCategories')}
         className={fieldClass}
         defaultValue={category}
         name="category"

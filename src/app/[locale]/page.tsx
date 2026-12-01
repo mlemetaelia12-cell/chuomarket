@@ -87,7 +87,7 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
         ? [featuredPriority, sql`${listings.priceTsh} desc`, boostedRecency]
         : [featuredPriority, boostedRecency];
 
-  const featuredConditions = [eq(listings.status, 'published'), sql\`${listings.featuredUntil} > now()\`];
+  const featuredConditions = [eq(listings.status, 'published'), sql`${listings.featuredUntil} > now()`];
   if (selectedUniversity) featuredConditions.push(eq(listings.universityId, selectedUniversity.id));
 
   const [featured, rows, totalRows, favoriteRows] = await Promise.all([
