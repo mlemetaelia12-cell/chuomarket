@@ -16,15 +16,15 @@ import '../globals.css';
 
 export const metadata: Metadata = {
   title: {
-    default: 'Chuo Market',
-    template: '%s | Chuo Market',
+    default: 'Chuobasket™',
+    template: '%s | Chuobasket™',
   },
-  description: 'The marketplace and community for university students in Tanzania.',
+  description: 'Tanzania’s multi-university student marketplace to buy, sell and connect.',
   manifest: '/manifest.webmanifest',
   icons: {
     icon: [
-      { url: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
-      { url: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+      { url: '/chuobasket-icon.svg', sizes: '192x192', type: 'image/png' },
+      { url: '/chuobasket-icon.svg', sizes: '512x512', type: 'image/png' },
     ],
     shortcut: '/favicon.ico',
     apple: '/apple-touch-icon.png',
@@ -32,12 +32,12 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
-    title: 'Chuo Market',
+    title: 'Chuobasket',
   },
 };
 
 export const viewport: Viewport = {
-  themeColor: '#3900A6',
+  themeColor: '#075BFF',
   width: 'device-width',
   initialScale: 1,
 };
@@ -86,16 +86,16 @@ export default async function LocaleLayout({ children, params }: LocaleLayoutPro
           <header className="sticky top-0 z-30 border-b border-divider bg-white/90 shadow-sm backdrop-blur-xl">
             <div className="mx-auto flex h-[68px] w-full max-w-6xl items-center justify-between px-4 sm:px-6">
               <Link
-                aria-label="Chuo Market home"
+                aria-label="Chuobasket home"
                 className="group inline-flex items-center gap-2.5"
                 href="/"
               >
                 <Image
-                  alt="Chuo Market"
+                  alt="Chuobasket"
                   className="size-10 rounded-xl object-cover shadow-sm transition group-hover:scale-105"
                   height={40}
                   priority
-                  src="/icons/icon-192.png"
+                  src="/chuobasket-icon.svg"
                   width={40}
                 />
 

@@ -1,61 +1,27 @@
 'use client';
-
 import Image from 'next/image';
 import { useEffect, useState } from 'react';
-
-const SPLASH_KEY = 'chuo-market-splash-shown';
-const SPLASH_DURATION_MS = 2800;
-
+const SPLASH_KEY = 'chuobasket-splash-shown';
+const SPLASH_DURATION_MS = 3200;
 export function AppSplashScreen() {
   const [visible, setVisible] = useState(true);
-
   useEffect(() => {
-    try {
-      if (window.sessionStorage.getItem(SPLASH_KEY) === 'true') {
-        setVisible(false);
-        return;
-      }
-    } catch {
-      // Continue showing the splash when browser storage is unavailable.
-    }
-
-    // Save the flag only after the timer finishes. This also behaves correctly
-    // when React Strict Mode runs the effect setup/cleanup cycle in development.
+    try { if (window.sessionStorage.getItem(SPLASH_KEY) === 'true') { setVisible(false); return; } } catch {}
     const timeout = window.setTimeout(() => {
-      try {
-        window.sessionStorage.setItem(SPLASH_KEY, 'true');
-      } catch {
-        // The splash can still close normally when browser storage is unavailable.
-      }
-
+      try { window.sessionStorage.setItem(SPLASH_KEY, 'true'); } catch {}
       setVisible(false);
     }, SPLASH_DURATION_MS);
-
     return () => window.clearTimeout(timeout);
   }, []);
-
   if (!visible) return null;
-
   return (
-    <div
-      aria-label="Loading Chuo Market"
-      aria-live="polite"
-      className="fixed inset-0 z-[9999] overflow-hidden bg-[#160044]"
-      role="status"
-    >
-      <Image
-        alt="Chuo Market — Buy, Sell, Connect"
-        className="object-cover md:object-contain"
-        fill
-        priority
-        sizes="100vw"
-        src="/chuo-market-splash-screen.jpg"
-      />
-
-      <span
-        aria-hidden="true"
-        className="absolute bottom-[9.3%] left-1/2 size-11 -translate-x-1/2 rounded-full border-[4px] border-white/20 border-r-lime-400 border-t-white animate-spin motion-reduce:animate-none"
-      />
+    <div aria-label="Loading Chuobasket" aria-live="polite" className="fixed inset-0 z-[9999] overflow-hidden bg-[#061A4D]" role="status">
+      <Image alt="Chuobasket — student life in Tanzania" className="object-cover" fill priority sizes="100vw" src="/chuobasket-splash.svg" unoptimized />
+      <div aria-label="Loading" className="absolute bottom-[10%] left-1/2 flex -translate-x-1/2 items-center gap-3">
+        <span className="size-3 rounded-full bg-white animate-chuobasket-dot" />
+        <span className="size-3 rounded-full bg-white animate-chuobasket-dot [animation-delay:180ms]" />
+        <span className="size-3 rounded-full bg-white animate-chuobasket-dot [animation-delay:360ms]" />
+      </div>
     </div>
   );
 }

@@ -66,7 +66,7 @@ export function AuthForm({ mode }: AuthFormProps) {
         ? await authClient.signUp.email({
             username: normalizedUsername,
             name: normalizedUsername,
-            email: `${normalizedUsername}@accounts.chuomarket.invalid`,
+            email: `${normalizedUsername}@accounts.chuobasket.invalid`,
             password,
           })
         : await authClient.signIn.username({
@@ -141,7 +141,7 @@ export function AuthForm({ mode }: AuthFormProps) {
 
           <div className="relative">
             <div className="flex size-14 items-center justify-center rounded-2xl bg-brand-100 text-brand-700">
-              <span className="text-lg font-black">CM</span>
+              <span className="text-lg font-black">CB</span>
             </div>
 
             <p className="mt-7 text-xs font-bold uppercase tracking-[0.2em] text-brand-700">
@@ -154,8 +154,8 @@ export function AuthForm({ mode }: AuthFormProps) {
                   ? 'Soko lako. Jamii yako. Fursa zako.'
                   : 'Your campus. Your marketplace. Your opportunity.'
                 : isSwahili
-                  ? 'Karibu tena Chuo Market.'
-                  : 'Welcome back to Chuo Market.'}
+                  ? 'Karibu tena Chuobasket.'
+                  : 'Welcome back to Chuobasket.'}
             </h1>
 
             <p className="mt-4 max-w-md text-sm leading-7 text-ink-muted">
@@ -183,7 +183,7 @@ export function AuthForm({ mode }: AuthFormProps) {
             </div>
 
             <p className="text-[10px] font-bold tracking-[0.18em] text-slate-400">
-              CHUO MARKET · BUILT FOR CAMPUS LIFE
+              CHUOBASKET™ · BUILT FOR CAMPUS LIFE
             </p>
           </div>
         </section>

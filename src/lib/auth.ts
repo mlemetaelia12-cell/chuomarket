@@ -68,7 +68,7 @@ const superadminRole = ac.newRole({
  * Main Better Auth configuration.
  */
 export const auth = betterAuth({
-  appName: 'Chuo Market',
+  appName: 'Chuobasket',
 
   secret: authSecret,
 
