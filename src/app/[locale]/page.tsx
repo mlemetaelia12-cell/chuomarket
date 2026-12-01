@@ -92,7 +92,7 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
 
   const [featured, rows, totalRows, favoriteRows] = await Promise.all([
     db.query.listings.findMany({
-      where: and(eq(listings.status, 'published'), sql`${listings.featuredUntil} > now()`),
+      where: and(...featuredConditions),
       orderBy: [desc(listings.featuredUntil)],
       limit: 4,
       with: { images: true },

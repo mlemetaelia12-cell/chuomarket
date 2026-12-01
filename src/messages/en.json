@@ -1,4 +1,4 @@
-﻿{
+{
   "Navigation": {
     "home": "Home",
     "community": "Community",
@@ -189,7 +189,9 @@
     "savedEyebrow": "YOUR SHORTLIST",
     "savedTitle": "Saved listings",
     "savedEmpty": "You have not saved any listings yet. Tap Save on an item to keep it here.",
-    "sortBy": "Sort listings"
+    "sortBy": "Sort listings",
+    "allUniversities": "All universities",
+    "universityFilter": "Filter by university"
   },
   "Payments": {
     "eyebrow": "SELLER SUBSCRIPTIONS",
@@ -429,7 +431,6 @@
     "roommatesTab": "Roommate requests",
     "report": "Report",
     "details": "View details"
-
   },
   "Library": {
     "eyebrow": "CHUO LIBRARY",
@@ -576,6 +577,5 @@
     "material": "Study material",
     "alert": "Campus alert",
     "service": "Student service"
-
   }
 }
