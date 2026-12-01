@@ -45,6 +45,7 @@ export async function POST(request: Request) {
     .insert(listings)
     .values({
       ownerId: user.id,
+      universityId: user.universityId,
       title: parsed.data.title,
       description: parsed.data.description,
       category: parsed.data.category,

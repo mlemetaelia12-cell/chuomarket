@@ -1,4 +1,5 @@
 import { getTranslations } from 'next-intl/server';
+import { universities } from '@/data/universities';
 
 type Props = {
   search: string;
@@ -6,19 +7,20 @@ type Props = {
   minPrice: string;
   maxPrice: string;
   sort: string;
+  university: string;
 };
 
 const fieldClass =
   'min-w-0 w-full rounded-xl border border-divider bg-canvas px-3 py-3 text-sm text-ink outline-none transition placeholder:text-slate-400 focus:border-brand-600 focus:bg-white focus:ring-2 focus:ring-brand-600/10';
 
-export async function BrowseFilters({ search, category, minPrice, maxPrice, sort }: Props) {
+export async function BrowseFilters({ search, category, minPrice, maxPrice, sort, university }: Props) {
   const t = await getTranslations('Browse');
   const categories = ['books', 'electronics', 'clothes', 'utensils', 'other'];
 
   return (
     <form
       action=""
-      className="grid gap-2 rounded-2xl border border-divider bg-white p-3 shadow-card sm:grid-cols-2 lg:grid-cols-5"
+      className="grid gap-2 rounded-2xl border border-divider bg-white p-3 shadow-card sm:grid-cols-2 lg:grid-cols-6"
     >
       <input
         aria-label={t('searchPlaceholder')}
@@ -28,7 +30,22 @@ export async function BrowseFilters({ search, category, minPrice, maxPrice, sort
         placeholder={t('searchPlaceholder')}
       />
       <select
-        aria-label={t('allCategories')}
+        aria-label={t('universityFilter')}
+        className={fieldClass}
+        defaultValue={university}
+        name="university"
+      >
+        <option value="">{t('allUniversities')}</option>
+        {Array.from(new Set(universities.map((item) => item.region))).map((region) => (
+          <optgroup key={region} label={region}>
+            {universities.filter((item) => item.region === region).map((item) => (
+              <option key={item.id} value={item.slug}>{item.name} ({item.acronym})</option>
+            ))}
+          </optgroup>
+        ))}
+      </select>
+      <select
+        aria-label={t('allCategories')
         className={fieldClass}
         defaultValue={category}
         name="category"

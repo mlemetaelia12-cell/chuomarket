@@ -14,6 +14,7 @@ import {
 
 import { Link, useRouter } from '@/i18n/navigation';
 import { authClient } from '@/lib/auth-client';
+import { universities } from '@/data/universities';
 
 type AuthFormProps = {
   mode: 'login' | 'signup';
@@ -25,6 +26,7 @@ export function AuthForm({ mode }: AuthFormProps) {
   const router = useRouter();
 
   const [username, setUsername] = useState('');
+  const [universityId, setUniversityId] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -54,6 +56,11 @@ export function AuthForm({ mode }: AuthFormProps) {
       return;
     }
 
+    if (isSignup && !universityId) {
+      setError(isSwahili ? 'Chagua chuo chako kabla ya kuendelea.' : 'Please select your university.');
+      return;
+    }
+
     if (isSignup && password !== confirmPassword) {
       setError(t('passwordMismatch'));
       return;
@@ -77,6 +84,18 @@ export function AuthForm({ mode }: AuthFormProps) {
       if (result.error) {
         setError(result.error.message ?? t('genericError'));
         return;
+      }
+
+      if (isSignup) {
+        const universityResponse = await fetch('/api/profile/university', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ universityId }),
+        });
+        if (!universityResponse.ok) {
+          setError(isSwahili ? 'Akaunti imetengenezwa lakini chuo hakijahifadhiwa. Jaribu kuingia tena na wasiliana na msaada.' : 'Your account was created, but your university could not be saved. Please sign in again and contact support.');
+          return;
+        }
       }
 
       // Account creation/login has succeeded.
@@ -211,6 +230,21 @@ export function AuthForm({ mode }: AuthFormProps) {
           </div>
 
           <form className="space-y-5" onSubmit={submit}>
+            {isSignup && (
+              <div>
+                <label className={labelClass} htmlFor="auth-university">{isSwahili ? 'Chuo unachosoma' : 'Your university'}</label>
+                <select id="auth-university" className={inputClass} onChange={(event) => setUniversityId(event.target.value)} required value={universityId}>
+                  <option value="">{isSwahili ? 'Chagua chuo chako' : 'Select your university'}</option>
+                  {Array.from(new Set(universities.map((item) => item.region))).map((region) => (
+                    <optgroup key={region} label={region}>
+                      {universities.filter((item) => item.region === region).map((item) => (
+                        <option key={item.id} value={item.id}>{item.name} ({item.acronym})</option>
+                      ))}
+                    </optgroup>
+                  ))}
+                </select>
+              </div>
+            )}
             {/* Username */}
             <div>
               <label className={labelClass} htmlFor="auth-username">
