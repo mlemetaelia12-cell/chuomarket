@@ -130,8 +130,8 @@ export default async function PaymentHistoryPage({
 
               <p className="mt-3 max-w-lg text-sm leading-6 text-white/65">
                 {locale === 'sw'
-                  ? 'Fuatilia malipo yako, risiti na hali ya miamala yako ya Chuo Market.'
-                  : 'Track your payments, receipts and transaction status on Chuo Market.'}
+                  ? 'Fuatilia malipo yako, risiti na hali ya miamala yako ya Chuobasket.'
+                  : 'Track your payments, receipts and transaction status on Chuobasket.'}
               </p>
             </div>
 
@@ -247,7 +247,7 @@ export default async function PaymentHistoryPage({
         <section className="space-y-4">
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-violet">
-              CHUO MARKET
+              CHUOBASKET™
             </p>
 
             <h2 className="mt-2 text-xl font-black tracking-tight text-ink sm:text-2xl">
