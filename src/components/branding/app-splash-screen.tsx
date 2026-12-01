@@ -23,7 +23,7 @@ export function AppSplashScreen() {
       role="status"
     >
       <Image
-        alt="Chuobasket — cinematic student life in Tanzania"
+        alt="Chuobasket cinematic student splash screen"
         className="object-cover"
         fill
         priority
@@ -31,11 +31,11 @@ export function AppSplashScreen() {
         src="/chuo-market-splash-screen.jpg"
         unoptimized
       />
-      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#061A4D]/95 via-[#061A4D]/35 to-transparent px-6 pb-[7%] pt-24 text-center">
-        <p className="text-3xl font-black tracking-tight text-white drop-shadow-lg">Chuobasket</p>
-        <p className="mt-2 text-xs font-semibold uppercase tracking-[0.28em] text-white/75">Your campus. Your marketplace.</p>
-      </div>
-      <div aria-label="Loading" className="absolute bottom-[3%] left-1/2 flex -translate-x-1/2 items-center gap-3">
+
+      <div
+        aria-label="Loading"
+        className="absolute bottom-[5.3%] left-1/2 flex -translate-x-1/2 items-center gap-3 rounded-full bg-[#061A4D] px-4 py-2"
+      >
         <span className="size-3 rounded-full bg-white animate-chuobasket-dot" />
         <span className="size-3 rounded-full bg-white animate-chuobasket-dot [animation-delay:180ms]" />
         <span className="size-3 rounded-full bg-white animate-chuobasket-dot [animation-delay:360ms]" />
