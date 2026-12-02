@@ -1,4 +1,4 @@
-﻿{
+{
   "Navigation": {
     "home": "Home",
     "community": "Community",
@@ -141,12 +141,12 @@
     "next": "Next",
     "pageOf": "Page {page} of {total}",
     "safetyTitle": "Stay safe when buying and selling",
-    "safetySummary": "Meet in a busy public place, inspect an item before paying, and never share passwords or verification codes. Chuo Market does not handle payments or guarantee off-platform deals.",
+    "safetySummary": "Meet in a busy public place, inspect an item before paying, and never share passwords or verification codes. Chuobasket does not handle payments or guarantee off-platform deals.",
     "safetyMeet": "Meet in a busy, public place on or near campus.",
     "safetyInspect": "Inspect the item carefully before you pay.",
     "safetyPayment": "Do not pay in advance to an unknown seller. Agree on payment directly with the seller.",
     "safetyPrivacy": "Never share your password, PIN, or one-time verification code.",
-    "disclaimer": "Chuo Market is a platform for connecting buyers and sellers. Transactions are arranged directly between users. We do not hold money, provide escrow, or guarantee products or sellers.",
+    "disclaimer": "Chuobasket is a platform for connecting buyers and sellers. Transactions are arranged directly between users. We do not hold money, provide escrow, or guarantee products or sellers.",
     "backToBrowse": "Back to marketplace",
     "meetingPlace": "Suggested meeting place",
     "seller": "Seller",
@@ -165,7 +165,7 @@
     "actionFailed": "Something went wrong. Please try again.",
     "dailyLimit": "You have reached your limit of 30 seller contact reveals for today. Try again tomorrow.",
     "sellerPhoneMissing": "The seller has not added a WhatsApp number.",
-    "whatsappMessage": "Hello, I saw your listing on Chuo Market: {title}. Is it still available?",
+    "whatsappMessage": "Hello, I saw your listing on Chuobasket: {title}. Is it still available?",
     "reportListing": "Report this listing",
     "reportReason": "Reason for report",
     "reportDetails": "Additional details (optional)",
@@ -189,7 +189,9 @@
     "savedEyebrow": "YOUR SHORTLIST",
     "savedTitle": "Saved listings",
     "savedEmpty": "You have not saved any listings yet. Tap Save on an item to keep it here.",
-    "sortBy": "Sort listings"
+    "sortBy": "Sort listings",
+    "allUniversities": "All universities",
+    "universityFilter": "Filter by university"
   },
   "Payments": {
     "eyebrow": "SELLER SUBSCRIPTIONS",
@@ -429,7 +431,6 @@
     "roommatesTab": "Roommate requests",
     "report": "Report",
     "details": "View details"
-
   },
   "Library": {
     "eyebrow": "CHUO LIBRARY",
@@ -458,7 +459,7 @@
     "titleField": "Material title",
     "description": "Description",
     "file": "PDF file",
-    "fileHelp": "PDF only, up to 10MB. Files remain private and downloads are served through Chuo Market.",
+    "fileHelp": "PDF only, up to 10MB. Files remain private and downloads are served through Chuobasket.",
     "submit": "Submit for review",
     "submitting": "Uploadingâ€¦",
     "pending": "Your material was submitted and is waiting for moderation.",
@@ -541,7 +542,7 @@
     "range": "TSh {from} â€“ {to}",
     "startingAt": "From TSh {price}",
     "priceOnRequest": "Price by agreement",
-    "disclaimer": "Chuo Market connects students with independent service providers. We do not guarantee the quality, availability or outcome of services. Verify terms before paying.",
+    "disclaimer": "Chuobasket connects students with independent service providers. We do not guarantee the quality, availability or outcome of services. Verify terms before paying.",
     "back": "Back to services",
     "notFound": "This service is unavailable.",
     "providerProfile": "Student service provider",
@@ -576,6 +577,5 @@
     "material": "Study material",
     "alert": "Campus alert",
     "service": "Student service"
-
   }
 }

@@ -1,6 +1,8 @@
 
 import 'server-only';
 
+import { createHash } from 'node:crypto';
+
 import { sql } from 'drizzle-orm';
 import { db } from '@/db';
 
@@ -53,7 +55,16 @@ export async function enforceRateLimit(
 ): Promise<boolean> {
   const key = `${scope}:${requestIdentity(request)}`.slice(0, 200);
 
-  return checkLimit(key, limit, windowSeconds);
+  const allowed = await checkLimit(key, limit, windowSeconds);
+  if (!allowed) {
+    const ip = requestIp(request);
+    console.warn('[security] rate_limit_exceeded', {
+      scope,
+      ipFingerprint: ip ? createHash('sha256').update(ip).digest('hex').slice(0, 16) : null,
+      occurredAt: new Date().toISOString(),
+    });
+  }
+  return allowed;
 }
 
 // User-based limit plus an additional IP-based protection.
@@ -84,5 +95,14 @@ export async function enforceUserRateLimit(
       )
     : true;
 
+  if (!userAllowed || !ipAllowed) {
+    const ip = requestIp(request);
+    console.warn('[security] user_rate_limit_exceeded', {
+      scope,
+      userId,
+      ipFingerprint: ip ? createHash('sha256').update(ip).digest('hex').slice(0, 16) : null,
+      occurredAt: new Date().toISOString(),
+    });
+  }
   return userAllowed && ipAllowed;
 }

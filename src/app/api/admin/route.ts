@@ -191,7 +191,7 @@ export async function POST(request: Request) {
         .update(authUsers)
         .set({
           banned,
-          banReason: banned ? 'Suspended by Chuo Market administration.' : null,
+          banReason: banned ? 'Suspended by Chuobasket administration.' : null,
           banExpires: null,
           updatedAt: new Date(),
         })

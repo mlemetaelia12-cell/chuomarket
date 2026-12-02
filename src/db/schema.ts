@@ -174,6 +174,21 @@ const timestamps = () => ({
 });
 
 // ============================================================
+// MULTI-UNIVERSITY DIRECTORY
+// ============================================================
+export const universities = pgTable('universities', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  slug: varchar('slug', { length: 80 }).notNull().unique(),
+  name: varchar('name', { length: 180 }).notNull(),
+  acronym: varchar('acronym', { length: 32 }).notNull(),
+  region: varchar('region', { length: 80 }).notNull(),
+  campus: varchar('campus', { length: 120 }).notNull(),
+  sortOrder: integer('sort_order').notNull().default(0),
+  active: boolean('active').notNull().default(true),
+  ...timestamps(),
+});
+
+// ============================================================
 // MARKETPLACE USERS
 // ============================================================
 
@@ -183,6 +198,8 @@ export const users = pgTable(
     id: uuid('id').defaultRandom().primaryKey(),
 
     authUserId: text('auth_user_id').unique(),
+
+    universityId: uuid('university_id').references(() => universities.id, { onDelete: 'set null' }),
 
     username: varchar('username', { length: 32 })
       .notNull()
@@ -219,6 +236,7 @@ export const users = pgTable(
   },
   (t) => [
     index('users_referred_by_idx').on(t.referredBy),
+    index('users_university_idx').on(t.universityId),
   ],
 );
 
@@ -310,6 +328,8 @@ export const listings = pgTable(
         onDelete: 'cascade',
       }),
 
+    universityId: uuid('university_id').references(() => universities.id, { onDelete: 'set null' }),
+
     title: varchar('title', { length: 140 }).notNull(),
 
     description: text('description').notNull(),
@@ -357,6 +377,7 @@ export const listings = pgTable(
     ),
 
     index('listings_created_at_idx').on(t.createdAt),
+    index('listings_university_status_idx').on(t.universityId, t.status),
   ],
 );
 
@@ -996,9 +1017,15 @@ export const serviceImagesRelations = relations(serviceImages, ({ one }) => ({
   listing: one(serviceListings, { fields: [serviceImages.serviceListingId], references: [serviceListings.id] }),
 }));
 
+export const universitiesRelations = relations(universities, ({ many }) => ({
+  users: many(users),
+  listings: many(listings),
+}));
+
 export const usersRelations = relations(
   users,
   ({ many, one }) => ({
+    university: one(universities, { fields: [users.universityId], references: [universities.id] }),
     referrer: one(users, {
       fields: [users.referredBy],
       references: [users.id],
@@ -1026,6 +1053,8 @@ export const listingsRelations = relations(
       fields: [listings.ownerId],
       references: [users.id],
     }),
+
+    university: one(universities, { fields: [listings.universityId], references: [universities.id] }),
 
     images: many(listingImages),
 

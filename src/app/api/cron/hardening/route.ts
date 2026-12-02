@@ -72,7 +72,7 @@ export async function GET(request: Request) {
         userId: subscription.userId,
         subscriptionId: subscription.id,
         kind: 'plan_expiring_soon',
-        message: 'Your Chuo Market plan expires within 3 days. Renew to keep your listings active.',
+        message: 'Your Chuobasket plan expires within 3 days. Renew to keep your listings active.',
       })
       .onConflictDoNothing();
   }

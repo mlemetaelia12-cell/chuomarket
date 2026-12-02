@@ -116,7 +116,7 @@ export async function verifyAndFulfilPesapalOrder(
     providerCode === 1 &&
     providerDescription === 'COMPLETED'
   ) {
-    const receiptNumber = `CM-${order.id.toUpperCase()}`;
+    const receiptNumber = `CB-${order.id.toUpperCase()}`;
 
     // The SQL function updates the order and creates the entitlement
     // atomically. It only fulfils orders that are still pending.

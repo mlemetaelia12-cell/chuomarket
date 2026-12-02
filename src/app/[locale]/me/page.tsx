@@ -80,7 +80,7 @@ export default async function ProfilePage() {
 
             <span className="inline-flex items-center gap-2 rounded-full border border-divider bg-canvas px-3 py-2 text-xs font-bold text-ink">
               <ShieldCheck className="size-4 text-brand-700" />
-              CHUO MARKET
+              CHUOBASKET™
             </span>
           </div>
         </header>

@@ -7,6 +7,7 @@ import { requireMarketplaceUser } from '@/lib/marketplace-user';
 import { BrowseFilters } from '@/components/browse/browse-filters';
 import { ListingCard } from '@/components/browse/listing-card';
 import { Link } from '@/i18n/navigation';
+import { universities } from '@/data/universities';
 
 type SearchParams = Promise<{
   q?: string;
@@ -15,6 +16,7 @@ type SearchParams = Promise<{
   max?: string;
   sort?: string;
   page?: string;
+  university?: string;
 }>;
 
 const validCategories = ['books', 'electronics', 'clothes', 'utensils', 'other'] as const;
@@ -36,6 +38,8 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
     ? params.category!
     : '';
 
+  const selectedUniversity = universities.find((item) => item.slug === params.university);
+
   const minPrice = params.min && /^\d+$/.test(params.min) ? Number(params.min) : undefined;
 
   const maxPrice = params.max && /^\d+$/.test(params.max) ? Number(params.max) : undefined;
@@ -47,6 +51,8 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
 
   const pageSize = 12;
   const conditions = [eq(listings.status, 'published')];
+
+  if (selectedUniversity) conditions.push(eq(listings.universityId, selectedUniversity.id));
 
   if (search) {
     conditions.push(
@@ -81,9 +87,12 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
         ? [featuredPriority, sql`${listings.priceTsh} desc`, boostedRecency]
         : [featuredPriority, boostedRecency];
 
+  const featuredConditions = [eq(listings.status, 'published'), sql`${listings.featuredUntil} > now()`];
+  if (selectedUniversity) featuredConditions.push(eq(listings.universityId, selectedUniversity.id));
+
   const [featured, rows, totalRows, favoriteRows] = await Promise.all([
     db.query.listings.findMany({
-      where: and(eq(listings.status, 'published'), sql`${listings.featuredUntil} > now()`),
+      where: and(...featuredConditions),
       orderBy: [desc(listings.featuredUntil)],
       limit: 4,
       with: { images: true },
@@ -116,6 +125,7 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
 
   if (search) queryString.set('q', search);
   if (category) queryString.set('category', category);
+  if (selectedUniversity) queryString.set('university', selectedUniversity.slug);
   if (params.min) queryString.set('min', params.min);
   if (params.max) queryString.set('max', params.max);
   if (sort !== 'newest') queryString.set('sort', sort);
@@ -176,7 +186,7 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
           </div>
           <div className="hidden min-w-52 flex-col items-start gap-3 rounded-2xl bg-canvas p-5 text-sm text-ink-muted sm:flex lg:min-w-60">
             <span className="flex size-11 items-center justify-center rounded-xl bg-white text-brand-700 shadow-sm">
-              <span className="text-lg font-black">CM</span>
+              <span className="text-lg font-black">CB</span>
             </span>
             <p className="font-bold text-ink">
               {isSwahili ? 'Soko la wanafunzi' : 'The student marketplace'}
@@ -210,6 +220,7 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
           minPrice={params.min ?? ''}
           search={search}
           sort={sort}
+          university={selectedUniversity?.slug ?? ''}
         />
       </section>
 

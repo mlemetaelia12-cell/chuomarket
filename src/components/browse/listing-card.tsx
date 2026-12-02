@@ -26,9 +26,9 @@ export async function ListingCard({
 }: Props) {
   const t = await getTranslations('Browse');
 
-  const imageUrl = listing.images[0]?.id
-  ? `/api/listings/images/${listing.images[0].id}`
-  : null;
+  // Published listing images are served directly from the public R2 URL.
+  // This avoids requiring private S3 credentials for public storefront images.
+  const imageUrl = listing.images[0]?.fileUrl ?? null;
 
   return (
     <article className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-violet/30 hover:shadow-lg">

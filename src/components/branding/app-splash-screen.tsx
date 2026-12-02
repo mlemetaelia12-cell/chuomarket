@@ -3,34 +3,13 @@
 import Image from 'next/image';
 import { useEffect, useState } from 'react';
 
-const SPLASH_KEY = 'chuo-market-splash-shown';
-const SPLASH_DURATION_MS = 2800;
+const SPLASH_DURATION_MS = 3200;
 
 export function AppSplashScreen() {
   const [visible, setVisible] = useState(true);
 
   useEffect(() => {
-    try {
-      if (window.sessionStorage.getItem(SPLASH_KEY) === 'true') {
-        setVisible(false);
-        return;
-      }
-    } catch {
-      // Continue showing the splash when browser storage is unavailable.
-    }
-
-    // Save the flag only after the timer finishes. This also behaves correctly
-    // when React Strict Mode runs the effect setup/cleanup cycle in development.
-    const timeout = window.setTimeout(() => {
-      try {
-        window.sessionStorage.setItem(SPLASH_KEY, 'true');
-      } catch {
-        // The splash can still close normally when browser storage is unavailable.
-      }
-
-      setVisible(false);
-    }, SPLASH_DURATION_MS);
-
+    const timeout = window.setTimeout(() => setVisible(false), SPLASH_DURATION_MS);
     return () => window.clearTimeout(timeout);
   }, []);
 
@@ -38,24 +17,31 @@ export function AppSplashScreen() {
 
   return (
     <div
-      aria-label="Loading Chuo Market"
+      aria-label="Loading Chuobasket"
       aria-live="polite"
-      className="fixed inset-0 z-[9999] overflow-hidden bg-[#160044]"
+      className="fixed inset-0 z-[9999] overflow-hidden bg-[#061A4D]"
       role="status"
     >
-      <Image
-        alt="Chuo Market — Buy, Sell, Connect"
-        className="object-cover md:object-contain"
-        fill
-        priority
-        sizes="100vw"
-        src="/chuo-market-splash-screen.jpg"
-      />
+      <div className="absolute inset-0 md:left-1/2 md:w-[min(560px,70vw)] md:-translate-x-1/2">
+        <Image
+          alt="Chuobasket cinematic student splash screen"
+          className="object-cover"
+          fill
+          priority
+          sizes="(max-width: 767px) 100vw, 560px"
+          src="/chuo-market-splash-screen.jpg"
+          unoptimized
+        />
+      </div>
 
-      <span
-        aria-hidden="true"
-        className="absolute bottom-[9.3%] left-1/2 size-11 -translate-x-1/2 rounded-full border-[4px] border-white/20 border-r-lime-400 border-t-white animate-spin motion-reduce:animate-none"
-      />
+      <div
+        aria-label="Loading"
+        className="absolute bottom-[5.3%] left-1/2 flex -translate-x-1/2 items-center gap-3 rounded-full bg-[#061A4D] px-4 py-2"
+      >
+        <span className="size-3 rounded-full bg-white animate-chuobasket-dot" />
+        <span className="size-3 rounded-full bg-white animate-chuobasket-dot [animation-delay:180ms]" />
+        <span className="size-3 rounded-full bg-white animate-chuobasket-dot [animation-delay:360ms]" />
+      </div>
     </div>
   );
 }

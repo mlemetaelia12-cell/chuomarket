@@ -337,7 +337,7 @@ export function ListingEditor({ initial }: Props) {
             <section className="space-y-5">
               <div>
                 <p className="text-xs font-bold uppercase tracking-[0.18em] text-violet">
-                  CHUO MARKET
+                  CHUOBASKET™
                 </p>
                 <h2 className="mt-2 text-xl font-extrabold text-ink">
                   {t('createTitle')}
@@ -613,7 +613,7 @@ export function ListingEditor({ initial }: Props) {
               <div className="flex items-center justify-between border-b border-divider px-5 py-4">
                 <div>
                   <p className="text-xs font-bold uppercase tracking-[0.16em] text-violet">
-                    CHUO MARKET
+                    CHUOBASKET™
                   </p>
                   <h2 className="mt-1 text-sm font-extrabold text-ink">
                     {t('imagePreview')}
@@ -639,7 +639,7 @@ export function ListingEditor({ initial }: Props) {
                   <div className="flex h-full flex-col items-center justify-center bg-gradient-to-br from-brand-950 via-brand-900 to-violet-700 text-white">
                     <ImagePlus className="size-12 text-lime/80" />
                     <p className="mt-3 text-xs font-bold uppercase tracking-[0.18em] text-white/60">
-                      CHUO MARKET
+                      CHUOBASKET™
                     </p>
                   </div>
                 )}
@@ -694,7 +694,7 @@ export function ListingEditor({ initial }: Props) {
 
                 <div>
                   <p className="text-sm font-extrabold">
-                    CHUO MARKET
+                    CHUOBASKET™
                   </p>
                   <p className="mt-1 text-xs text-white/60">
                     {t('draftLabel')}

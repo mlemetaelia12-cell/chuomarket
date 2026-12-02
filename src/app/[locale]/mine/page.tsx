@@ -290,7 +290,7 @@ export default async function MyListingsPage() {
           <div className="relative mt-8 flex flex-wrap items-center gap-4 border-t border-white/10 pt-5 text-xs font-semibold text-white/55">
             <span className="flex items-center gap-2">
               <span className="size-2 rounded-full bg-lime shadow-[0_0_10px_#C7F36B]" />
-              CHUO MARKET
+              CHUOBASKET™
             </span>
             <span>
               {locale === 'sw' ? 'Dashibodi ya muuzaji' : 'Seller workspace'}

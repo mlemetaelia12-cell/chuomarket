@@ -7,7 +7,7 @@ export default async function SuperadminPage() {
     <section className="space-y-6">
       <header className="rounded-3xl border border-divider bg-white p-6 shadow-card sm:p-8">
         <p className="text-xs font-bold uppercase tracking-[0.18em] text-brand-700">
-          Chuo Market · Platform operations
+          Chuobasket · Platform operations
         </p>
         <h1 className="mt-2 text-2xl font-extrabold text-ink sm:text-3xl">Superadmin workspace</h1>
         <p className="mt-2 text-sm leading-6 text-slate-500">

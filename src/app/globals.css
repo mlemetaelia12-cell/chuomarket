@@ -169,3 +169,9 @@ input[type='file'] {
     transition-duration: 0.01ms !important;
   }
 }
+
+@keyframes chuobasket-dot {
+  0%, 60%, 100% { opacity: .35; transform: translateY(0) scale(.82); }
+  30% { opacity: 1; transform: translateY(-7px) scale(1); }
+}
+.animate-chuobasket-dot { animation: chuobasket-dot 900ms ease-in-out infinite; }
