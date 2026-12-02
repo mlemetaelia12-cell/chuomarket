@@ -22,10 +22,10 @@ export function AppSplashScreen() {
       className="fixed inset-0 z-[9999] overflow-hidden bg-[#061A4D]"
       role="status"
     >
-      <div className="absolute inset-0 md:left-1/2 md:top-1/2 md:h-[85vh] md:w-[min(560px,70vw)] md:-translate-x-1/2 md:-translate-y-1/2">
+      <div className="absolute inset-0 md:left-1/2 md:w-[min(560px,70vw)] md:-translate-x-1/2">
         <Image
           alt="Chuobasket cinematic student splash screen"
-          className="object-cover md:object-contain"
+          className="object-cover"
           fill
           priority
           sizes="(max-width: 767px) 100vw, 560px"
