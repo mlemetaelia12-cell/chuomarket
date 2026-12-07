@@ -14,7 +14,6 @@ export function CommunityPostForm({ kind }: { kind: Kind }) {
   const [year, setYear] = useState(String(new Date().getFullYear()));
   const [location, setLocation] = useState('');
   const [lostFound, setLostFound] = useState<'lost' | 'found'>('lost');
-  const [postStatus, setPostStatus] = useState<'open' | 'resolved'>('open');
   const [file, setFile] = useState<File | null>(null);
   const [pdfPreviewUrl, setPdfPreviewUrl] = useState('');
   const [photo, setPhoto] = useState<File | null>(null);
@@ -87,7 +86,7 @@ export function CommunityPostForm({ kind }: { kind: Kind }) {
       if (kind === 'lost_found') {
         body.meetingPlace = location;
         body.lostFoundType = lostFound;
-        body.postStatus = postStatus;
+        body.postStatus = 'open';
         if (photo) {
           if (!photo.type.startsWith('image/')) throw new Error(t('photoLimit'));
           body.photoUrl = await upload(await compressPhoto(photo), 'photo');
@@ -202,17 +201,6 @@ export function CommunityPostForm({ kind }: { kind: Kind }) {
             >
               <option value="lost">{t('lost')}</option>
               <option value="found">{t('found')}</option>
-            </select>
-          </label>
-          <label className="block space-y-2 text-sm">
-            <span>{t('postStatus')}</span>
-            <select
-              className="w-full rounded-xl border border-divider bg-canvas p-3 text-ink outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-600/10"
-              onChange={(e) => setPostStatus(e.target.value as 'open' | 'resolved')}
-              value={postStatus}
-            >
-              <option value="open">{t('open')}</option>
-              <option value="resolved">{t('resolved')}</option>
             </select>
           </label>
           <label className="block space-y-2 text-sm">
