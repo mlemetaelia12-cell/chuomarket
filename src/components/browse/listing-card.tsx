@@ -25,7 +25,7 @@ export async function ListingCard({ listing, loggedIn, favoriteIds }: Props) {
   return (
     <article className="group flex min-w-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition duration-300 hover:-translate-y-1 hover:border-brand-300 hover:shadow-xl hover:shadow-slate-900/10">
       <Link aria-label={listing.title} className="block min-w-0" href={`/listing/${listing.id}`}>
-        <div className="relative aspect-[4/3] w-full overflow-hidden bg-gradient-to-br from-slate-50 to-slate-100">
+        <div className="relative aspect-[5/4] w-full overflow-hidden bg-gradient-to-br from-slate-50 to-slate-100">
           {imageUrl ? (
             <Image
               alt={listing.title}
@@ -51,13 +51,13 @@ export async function ListingCard({ listing, loggedIn, favoriteIds }: Props) {
           </span>
         </div>
 
-        <div className="flex min-h-[100px] flex-col justify-between gap-2 p-3">
+        <div className="flex min-h-[84px] flex-col justify-between gap-1.5 p-2.5">
           <h3 className="line-clamp-2 min-h-9 break-words text-xs font-bold leading-[1.15rem] text-slate-800 transition-colors group-hover:text-brand-700 sm:text-sm">
             {listing.title}
           </h3>
           <div className="flex items-end justify-between gap-2">
-            <p className="min-w-0 truncate text-sm font-black tracking-tight text-ink sm:text-base">
-              <span className="mr-1 text-[9px] font-bold text-slate-400">TSh</span>
+            <p className="min-w-0 truncate text-xs font-black tracking-tight text-ink sm:text-sm">
+              <span className="mr-1 hidden text-[9px] font-bold text-slate-400 sm:inline">TSh</span>
               {listing.priceTsh.toLocaleString('en-TZ')}
             </p>
             <span className="shrink-0 text-[9px] font-medium text-slate-400">{t('latest')}</span>
