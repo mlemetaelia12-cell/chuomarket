@@ -477,7 +477,9 @@
     "report": "Report material",
     "filter": "Filter materials",
     "yearOption": "Year {year}",
-    "downloadLogin": "Log in to download study materials."
+    "downloadLogin": "Log in to download study materials.",
+    "preview": "PDF first-page preview",
+    "previewReady": "Preview ready"
   },
   "Alerts": {
     "eyebrow": "SMART CAMPUS ALERTS",
