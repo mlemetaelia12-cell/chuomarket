@@ -17,6 +17,8 @@ const actionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('delete_community_post'), postId: z.string().uuid() }),
   z.object({ action: z.literal('ban_user'), userId: z.string().uuid() }),
   z.object({ action: z.literal('unban_user'), userId: z.string().uuid() }),
+  z.object({ action: z.literal('suspend_user'), userId: z.string().uuid(), durationDays: z.number().int().min(1).max(90) }),
+  z.object({ action: z.literal('delete_user'), userId: z.string().uuid() }),
   z.object({
     action: z.literal('update_plan'),
     planId: z.string().uuid(),
@@ -108,9 +110,11 @@ export async function GET() {
       username: users.username,
       role: users.role,
       banned: users.banned,
+      banExpires: authUsers.banExpires,
       createdAt: users.createdAt,
     })
     .from(users)
+    .leftJoin(authUsers, eq(users.authUserId, authUsers.id))
     .orderBy(desc(users.createdAt))
     .limit(100);
   return NextResponse.json(
@@ -138,7 +142,7 @@ export async function POST(request: Request) {
   const parsed = actionSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: 'invalid_request' }, { status: 400 });
   const data = parsed.data;
-  const superOnly = ['update_plan', 'set_role', 'reset_password'].includes(data.action);
+  const superOnly = ['update_plan', 'set_role', 'reset_password', 'delete_user'].includes(data.action);
   if (superOnly && actor.role !== 'superadmin')
     return NextResponse.json({ error: 'forbidden' }, { status: 403 });
 
@@ -170,7 +174,7 @@ export async function POST(request: Request) {
       ? NextResponse.json({ ok: true })
       : NextResponse.json({ error: 'not_found' }, { status: 404 });
   }
-  if (data.action === 'ban_user' || data.action === 'unban_user') {
+  if (data.action === 'ban_user' || data.action === 'unban_user' || data.action === 'suspend_user') {
     const target = await db.query.users.findFirst({ where: eq(users.id, data.userId) });
     if (
       !target ||
@@ -181,23 +185,40 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'not_allowed' }, { status: 403 });
     }
 
-    const banned = data.action === 'ban_user';
+    const banned = data.action !== 'unban_user';
+    const banExpires = data.action === 'suspend_user'
+      ? new Date(Date.now() + data.durationDays * 24 * 60 * 60 * 1000)
+      : null;
+    const banReason = data.action === 'suspend_user'
+      ? `Temporarily suspended for ${data.durationDays} day(s) by Chuobasket administration.`
+      : banned ? 'Suspended by Chuobasket administration.' : null;
     await db.update(users).set({ banned, updatedAt: new Date() }).where(eq(users.id, target.id));
 
-    // Keep Better Auth's own ban state in sync so its built-in session and
-    // admin-plugin checks agree with the marketplace authorization guards.
+    // Keep Better Auth and marketplace ban guards in sync.
     if (target.authUserId) {
       await db
         .update(authUsers)
-        .set({
-          banned,
-          banReason: banned ? 'Suspended by Chuobasket administration.' : null,
-          banExpires: null,
-          updatedAt: new Date(),
-        })
+        .set({ banned, banReason, banExpires, updatedAt: new Date() })
         .where(eq(authUsers.id, target.authUserId));
     }
 
+    return NextResponse.json({ ok: true, banExpires: banExpires?.toISOString() ?? null });
+  }
+  if (data.action === 'delete_user') {
+    const target = await db.query.users.findFirst({ where: eq(users.id, data.userId) });
+    if (!target || target.role === 'superadmin' || target.authUserId === actor.id) {
+      return NextResponse.json({ error: 'not_allowed' }, { status: 403 });
+    }
+
+    // Orders restrict user deletion, so explicitly remove the buyer's records
+    // before deleting the marketplace profile. Other owned rows cascade.
+    await db.transaction(async (tx) => {
+      await tx.delete(orders).where(eq(orders.userId, target.id));
+      await tx.delete(users).where(eq(users.id, target.id));
+      if (target.authUserId) {
+        await tx.delete(authUsers).where(eq(authUsers.id, target.authUserId!));
+      }
+    });
     return NextResponse.json({ ok: true });
   }
   if (data.action === 'update_plan') {
