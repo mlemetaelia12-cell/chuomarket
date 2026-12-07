@@ -18,6 +18,7 @@ import { db } from '@/db';
 import { plans, subscriptions } from '@/db/schema';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
 import { PlanCheckout } from '@/components/payments/plan-checkout';
+import { BrellCard } from '@/components/payments/brell-card';
 import { Link } from '@/i18n/navigation';
 
 type SearchParams = Promise<{
@@ -56,6 +57,7 @@ export default async function PlansPage({
           until: subscriptions.subscriptionUntil,
           startsAt: subscriptions.startsAt,
           planName: plans.name,
+          durationDays: plans.durationDays,
         })
         .from(subscriptions)
         .innerJoin(
@@ -105,6 +107,12 @@ export default async function PlansPage({
       : undefined;
 
   const currentSubscription = activeSubscriptions[0];
+  const activeDaysRemaining = currentSubscription
+    ? Math.max(0, Math.ceil((currentSubscription.until.getTime() - now.getTime()) / 86_400_000))
+    : 0;
+  const activeProgress = currentSubscription
+    ? Math.max(0, Math.min(100, Math.round((activeDaysRemaining / currentSubscription.durationDays) * 100)))
+    : 0;
 
   const formatDate = (date: Date) =>
     date.toLocaleDateString(locale, {
@@ -197,35 +205,16 @@ export default async function PlansPage({
 
         {/* Current subscription */}
         {currentSubscription && (
-          <section className="rounded-[26px] border border-divider bg-white p-5 shadow-card sm:p-6">
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div className="flex items-start gap-3">
-                <span className="flex size-11 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700">
-                  <BadgeCheck className="size-6" />
-                </span>
-
-                <div>
-                  <p className="text-xs font-bold uppercase tracking-[0.16em] text-emerald-700">
-                    {isSwahili ? 'MPANGO UNAOTUMIKA' : 'CURRENT ACTIVE PLAN'}
-                  </p>
-
-                  <h2 className="mt-2 text-xl font-extrabold text-ink">
-                    {currentSubscription.planName}
-                  </h2>
-
-                  <p className="mt-2 text-sm text-slate-500">
-                    {t('activeUntil', {
-                      date: formatDate(currentSubscription.until),
-                    })}
-                  </p>
-                </div>
-              </div>
-
-              <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700">
-                {isSwahili ? 'Unaendelea' : 'Active'}
-              </span>
-            </div>
-          </section>
+          <BrellCard
+            daysRemaining={activeDaysRemaining}
+            expiresAt={currentSubscription.until}
+            planName={currentSubscription.planName}
+            progress={activeProgress}
+            renewLabel={isSwahili ? 'Ongeza muda' : 'Renew plan'}
+            showRenew={false}
+            startsAt={currentSubscription.startsAt}
+            swahili={isSwahili}
+          />
         )}
 
         {/* Queued subscriptions */}
