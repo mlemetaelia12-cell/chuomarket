@@ -81,10 +81,10 @@ export function ListingStatusTabs({ items }: { items: ListingItem[] }) {
             <p className="mt-4 text-xs font-semibold text-slate-500">{t('emptyTab')}</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-2 sm:gap-3 xl:grid-cols-3">
             {visible.map((item) => (
               <article className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-divider bg-white shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-slate-900/10" key={item.id}>
-                <div className="relative aspect-[4/3] w-full overflow-hidden bg-gradient-to-br from-slate-50 to-slate-100">
+                <div className="relative aspect-[5/4] w-full overflow-hidden bg-gradient-to-br from-slate-50 to-slate-100">
                   {item.imageUrl ? (
                     <Image alt={item.title} className="object-cover transition duration-700 group-hover:scale-105" fill sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 33vw" src={item.imageUrl} unoptimized />
                   ) : (
@@ -96,7 +96,7 @@ export function ListingStatusTabs({ items }: { items: ListingItem[] }) {
                   <span className="absolute bottom-3 left-3 text-[9px] font-black tracking-[0.16em] text-white">CHUOBASKET™</span>
                 </div>
 
-                <div className="flex flex-1 flex-col p-3.5">
+                <div className="flex flex-1 flex-col p-2.5 sm:p-3.5">
                   <h3 className="line-clamp-2 min-h-10 text-sm font-extrabold leading-5 text-ink">{item.title}</h3>
                   <p className="mt-2 text-lg font-black tracking-tight text-brand-700"><span className="mr-1 text-[10px] font-bold text-slate-400">TSh</span>{item.priceTsh.toLocaleString('en-TZ')}</p>
 
