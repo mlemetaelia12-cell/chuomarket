@@ -218,36 +218,42 @@ export default async function MyListingsPage() {
   const statCards = [
     {
       key: 'published',
+      label: t('counts.published'),
       value: counts.published,
       icon: Package,
       iconClass: 'bg-emerald-50 text-emerald-700',
     },
     {
       key: 'draft',
+      label: t('counts.draft'),
       value: counts.draft,
       icon: Clock3,
       iconClass: 'bg-amber-50 text-amber-700',
     },
     {
       key: 'sold',
+      label: t('counts.sold'),
       value: counts.sold,
       icon: CheckCircle2,
       iconClass: 'bg-violet/10 text-violet',
     },
     {
       key: 'hidden',
+      label: t('counts.hidden'),
       value: counts.hidden,
       icon: Eye,
       iconClass: 'bg-slate-100 text-slate-600',
     },
     {
       key: 'views',
+      label: t('views'),
       value: totalViews,
       icon: Eye,
       iconClass: 'bg-sky-50 text-sky-700',
     },
     {
       key: 'whatsappClicks',
+      label: t('whatsappClicks'),
       value: totalWhatsappClicks,
       icon: MessageCircle,
       iconClass: 'bg-emerald-50 text-emerald-700',
@@ -386,7 +392,7 @@ export default async function MyListingsPage() {
               >
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-[10px] font-semibold leading-4 text-slate-500">
-                    {stat.key === 'views' ? t('views') : stat.key === 'whatsappClicks' ? t('whatsappClicks') : t(`counts.${stat.key}`)}
+                    {stat.label}
                   </p>
 
                   <span className={`flex size-9 items-center justify-center rounded-xl ${stat.iconClass}`}>
