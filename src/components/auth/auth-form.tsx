@@ -339,11 +339,17 @@ export function AuthForm({ mode }: AuthFormProps) {
             </span>
             <ArrowRight className="size-4 shrink-0 text-slate-400" />
           </button>
-          {isSignup && (
+          {isSignup ? (
             <p className="mt-2 text-center text-[10px] leading-4 text-slate-400">
               {isSwahili
                 ? 'Kwa Google, utaombwa kuchagua chuo chako baada ya uthibitisho.'
                 : 'With Google, you will choose your university after verification.'}
+            </p>
+          ) : (
+            <p className="mt-2 text-center text-[10px] leading-4 text-slate-400">
+              {isSwahili
+                ? 'Google hutumika kwa akaunti zilizofunguliwa kwa Google au zilizounganishwa. Akaunti za zamani za username tumia jina la mtumiaji na nenosiri.'
+                : 'Google is for accounts created with Google or already linked. Older username-only accounts should use username and password.'}
             </p>
           )}
 
