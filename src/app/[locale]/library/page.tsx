@@ -57,8 +57,9 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
                   <span className="rounded-full bg-amber-50 px-2.5 py-1 text-[9px] font-extrabold uppercase text-amber-800">{material.moderationStatus}</span>
                   <span className="text-[9px] font-semibold text-slate-400">{currencyDate(material.createdAt)}</span>
                 </div>
-                <div className="mx-3 overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
-                  <iframe className="h-44 w-full bg-white" loading="lazy" src={`/api/library/${material.id}/download?preview=1#page=1&toolbar=0&navpanes=0`} title={`${material.title} PDF cover preview`} />
+                <div className="relative mx-3 overflow-hidden rounded-xl border border-slate-200 bg-slate-100 shadow-sm">
+                  <span className="pointer-events-none absolute right-2 top-2 z-10 rounded-full border border-white/20 bg-slate-950/75 px-2 py-1 text-[8px] font-black tracking-wider text-white">PDF · PAGE 1</span>
+                  <iframe className="h-48 w-full bg-white" loading="lazy" src={`/api/library/${material.id}/download?preview=1#page=1&toolbar=0&navpanes=0`} title={`${material.title} PDF cover preview`} />
                 </div>
                 <div className="space-y-2 p-3">
                   <h3 className="line-clamp-2 text-xs font-extrabold leading-5 text-ink">{material.title}</h3>
@@ -87,9 +88,10 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
         <div className="space-y-3"><div className="flex items-center justify-between"><h2 className="text-xl font-extrabold text-ink">{t('recent')}</h2><span className="text-xs text-ink-muted">{materials.length}</span></div>
           {materials.length === 0 ? <p className="rounded-2xl border border-divider bg-white p-5 text-sm text-ink-muted">{t('empty')}</p> : materials.map((material) => (
             <article className="space-y-3 rounded-2xl border border-divider bg-white p-3 shadow-sm sm:p-4" key={material.id}>
-              <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
+              <div className="relative overflow-hidden rounded-xl border border-slate-200 bg-slate-100 shadow-sm">
+                <span className="pointer-events-none absolute right-2 top-2 z-10 rounded-full border border-white/20 bg-slate-950/75 px-2 py-1 text-[8px] font-black tracking-wider text-white">PDF · PAGE 1</span>
                 {user ? (
-                  <iframe className="h-44 w-full bg-white" loading="lazy" src={`/api/library/${material.id}/download?preview=1#page=1&toolbar=0&navpanes=0`} title={`${material.title} PDF cover preview`} />
+                  <iframe className="h-52 w-full bg-white" loading="lazy" src={`/api/library/${material.id}/download?preview=1#page=1&toolbar=0&navpanes=0`} title={`${material.title} PDF cover preview`} />
                 ) : (
                   <div className="flex h-32 items-center justify-center text-xs font-semibold text-slate-400">{t('downloadLogin')}</div>
                 )}
