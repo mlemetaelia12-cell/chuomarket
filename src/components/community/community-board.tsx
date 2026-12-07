@@ -4,7 +4,7 @@
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { BookOpen, House, Search, ShieldAlert } from 'lucide-react';
-import { Link } from '@/i18n/navigation';
+import { Link, useRouter } from '@/i18n/navigation';
 
 type Post = {
   id: string;
@@ -32,6 +32,7 @@ export function CommunityBoard({
   currentUserId: string | null;
 }) {
   const t = useTranslations('Community');
+  const router = useRouter();
   const [busy, setBusy] = useState('');
   const [courseFilter, setCourseFilter] = useState('');
   const [yearFilter, setYearFilter] = useState('');
@@ -91,6 +92,7 @@ export function CommunityBoard({
 
       setAnswerDrafts((current) => ({ ...current, [id]: '' }));
       setNotice(t('answerReward'));
+      router.refresh();
     } catch {
       setNotice(t('actionError'));
     } finally {
