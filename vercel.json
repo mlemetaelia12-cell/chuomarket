@@ -2,7 +2,7 @@
   "crons": [
     {
       "path": "/api/cron/hardening",
-      "schedule": "0 * * * *"
+      "schedule": "15 2 * * *"
     }
   ]
 }
