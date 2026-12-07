@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, ilike, isNull, or, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, ilike, isNotNull, isNull, lte, or, sql } from 'drizzle-orm';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { db } from '@/db';
 import { campusAlerts } from '@/db/schema';
@@ -9,6 +9,7 @@ export default async function AlertsPage({ searchParams }: { searchParams: Promi
   const params = await searchParams;
   const [t, locale] = await Promise.all([getTranslations('Alerts'), getLocale()]);
   const now = new Date();
+  await db.delete(campusAlerts).where(and(isNotNull(campusAlerts.expiresAt), lte(campusAlerts.expiresAt, now)));
   const conditions = [eq(campusAlerts.status, 'published'), or(isNull(campusAlerts.expiresAt), gt(campusAlerts.expiresAt, now))!, sql`${campusAlerts.publishedAt} IS NOT NULL`];
   const search = (params.q ?? '').trim().slice(0, 100);
   const campus = (params.campus ?? '').trim().slice(0, 160);
