@@ -298,27 +298,6 @@ export function CommunityBoard({
                   </p>
                 )}
 
-                {post.answers.length > 0 && (
-                  <div className="mt-3 space-y-2 rounded-xl bg-canvas p-3">
-                    <p className="text-xs font-bold text-slate-600">
-                      {t('answers')}
-                    </p>
-                    {post.answers.map((answer, index) => (
-                      <div
-                        className="border-t border-divider pt-2 text-xs"
-                        key={`${post.id}-${index}`}
-                      >
-                        <p className="whitespace-pre-wrap text-brand-700">
-                          {answer.body}
-                        </p>
-                        <p className="mt-1 text-slate-400">
-                          @{answer.username}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
                 <div className="mt-3 rounded-xl bg-slate-50 p-3">
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-[10px] font-extrabold text-slate-600">
