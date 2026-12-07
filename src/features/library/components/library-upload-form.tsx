@@ -29,7 +29,8 @@ export function LibraryUploadForm() {
     setBusy(true);
     setError('');
     setNotice('');
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     const file = form.get('file');
     try {
       if (!(file instanceof File) || file.type !== 'application/pdf' || file.size < 1 || file.size > 10 * 1024 * 1024) throw new Error('invalid_file');
@@ -51,7 +52,7 @@ export function LibraryUploadForm() {
       });
       if (!response.ok) throw new Error('save_failed');
       setNotice(t('pending'));
-      event.currentTarget.reset();
+      formElement.reset();
       setSelectedFile(null);
       router.refresh();
     } catch {
