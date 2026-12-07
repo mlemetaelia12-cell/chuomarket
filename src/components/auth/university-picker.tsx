@@ -28,12 +28,12 @@ export function UniversityPicker({ value, onChange, isSwahili = false, id = 'uni
       <button
         aria-expanded={open}
         aria-haspopup="listbox"
-        className="flex min-h-12 w-full items-center gap-3 rounded-2xl border border-divider bg-white px-3.5 text-left shadow-sm transition hover:border-brand-300 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-600/10"
+        className="flex min-h-12 w-full items-center gap-3 rounded-2xl border border-divider bg-white px-3.5 text-left shadow-sm transition hover:border-violet-300 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-600/10"
         id={id}
         onClick={() => setOpen((current) => !current)}
         type="button"
       >
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-800">
           <GraduationCap className="size-5" />
         </span>
         <span className="min-w-0 flex-1">
@@ -54,7 +54,7 @@ export function UniversityPicker({ value, onChange, isSwahili = false, id = 'uni
               <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
               <input
                 autoFocus
-                className="min-h-10 w-full rounded-xl border border-divider bg-white pl-9 pr-3 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10"
+                className="min-h-10 w-full rounded-xl border border-divider bg-white pl-9 pr-3 text-sm outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-500/10"
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder={isSwahili ? 'Tafuta chuo au mkoa…' : 'Search university or region…'}
                 value={query}
@@ -73,13 +73,13 @@ export function UniversityPicker({ value, onChange, isSwahili = false, id = 'uni
                   return (
                     <button
                       aria-selected={active}
-                      className={`flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-left transition hover:bg-slate-50 ${active ? 'bg-brand-50' : ''}`}
+                      className={`flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-left transition hover:bg-slate-50 ${active ? 'bg-violet-50' : ''}`}
                       key={item.id}
                       onClick={() => { onChange(item.id); setOpen(false); setQuery(''); }}
                       role="option"
                       type="button"
                     >
-                      <span className={`flex size-8 shrink-0 items-center justify-center rounded-lg text-[10px] font-black ${active ? 'bg-brand-700 text-white' : 'bg-slate-100 text-slate-600'}`}>{item.acronym.slice(0, 4)}</span>
+                      <span className={`flex size-8 shrink-0 items-center justify-center rounded-lg text-[10px] font-black ${active ? 'bg-violet-700 text-white' : 'bg-slate-100 text-slate-600'}`}>{item.acronym.slice(0, 4)}</span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-xs font-bold text-ink">{item.name}</span>
                         <span className="mt-0.5 block truncate text-[10px] text-slate-500">{item.campus}</span>
