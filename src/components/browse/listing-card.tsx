@@ -1,5 +1,5 @@
 import Image from 'next/image';
-import { ArrowUpRight, ImageIcon, MapPin } from 'lucide-react';
+import { ArrowUpRight, ImageIcon } from 'lucide-react';
 import { Link } from '@/i18n/navigation';
 import { getTranslations } from 'next-intl/server';
 
