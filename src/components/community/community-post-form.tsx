@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useTranslations } from 'next-intl';
 import { useRouter } from '@/i18n/navigation';
 
@@ -15,20 +15,14 @@ export function CommunityPostForm({ kind }: { kind: Kind }) {
   const [location, setLocation] = useState('');
   const [lostFound, setLostFound] = useState<'lost' | 'found'>('lost');
   const [file, setFile] = useState<File | null>(null);
-  const [pdfPreviewUrl, setPdfPreviewUrl] = useState('');
   const [photo, setPhoto] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    if (!file) {
-      setPdfPreviewUrl('');
-      return;
-    }
-    const url = URL.createObjectURL(file);
-    setPdfPreviewUrl(url);
-    return () => URL.revokeObjectURL(url);
-  }, [file]);
+  const pdfPreviewUrl = useMemo(() => file ? URL.createObjectURL(file) : '', [file]);
+  useEffect(() => () => {
+    if (pdfPreviewUrl) URL.revokeObjectURL(pdfPreviewUrl);
+  }, [pdfPreviewUrl]);
   async function compressPhoto(selected: File): Promise<File> {
     const bitmap = await createImageBitmap(selected);
     const scale = Math.min(1, 1080 / bitmap.width);
