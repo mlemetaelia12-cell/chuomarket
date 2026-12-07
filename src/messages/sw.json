@@ -477,7 +477,9 @@
     "report": "Ripoti nyenzo",
     "filter": "Chuja nyenzo",
     "yearOption": "Mwaka wa {year}",
-    "downloadLogin": "Ingia ili kupakua nyenzo za masomo."
+    "downloadLogin": "Ingia ili kupakua nyenzo za masomo.",
+    "preview": "Muonekano wa ukurasa wa kwanza wa PDF",
+    "previewReady": "Muonekano uko tayari"
   },
   "Alerts": {
     "eyebrow": "MATANGAZO MAHIRI YA CHUO",
