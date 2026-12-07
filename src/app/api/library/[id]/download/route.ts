@@ -4,6 +4,7 @@ import { NextResponse } from 'next/server';
 import { db } from '@/db';
 import { studyMaterials } from '@/db/schema';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
+import { getAdminActor } from '@/lib/admin';
 import { getPrivateR2Bucket, getR2Client } from '@/lib/r2';
 import { verifyPrivatePdf } from '@/features/shared/storage';
 
@@ -16,7 +17,12 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
     columns: { id: true, uploaderId: true, objectKey: true, fileName: true, fileSize: true, mimeType: true, moderationStatus: true },
   });
   const preview = new URL(request.url).searchParams.get('preview') === '1';
-  const canPreview = material && (material.moderationStatus === 'approved' || material.uploaderId === user.id);
+  const admin = preview ? await getAdminActor() : null;
+  const canPreview = material && (
+    material.moderationStatus === 'approved' ||
+    material.uploaderId === user.id ||
+    Boolean(admin)
+  );
   if (!material || (preview ? !canPreview : material.moderationStatus !== 'approved')) return NextResponse.json({ error: 'not_found' }, { status: 404, headers: { 'Cache-Control': 'no-store' } });
   const bucket = getPrivateR2Bucket();
   if (!bucket || !(await verifyPrivatePdf(material.uploaderId, material.objectKey, material.fileSize))) {
