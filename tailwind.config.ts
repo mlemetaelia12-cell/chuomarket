@@ -34,20 +34,20 @@ const config: Config = {
           elevated: '#FFFFFF',
         },
         canvas: {
-          DEFAULT: '#F5F7FA',
-          subtle: '#EDF2F7',
+          DEFAULT: '#F8F7FC',
+          subtle: '#F1EEF8',
         },
         ink: {
-          DEFAULT: '#172B3A',
+          DEFAULT: '#20243A',
           secondary: '#334155',
           muted: '#64748B',
           subtle: '#94A3B8',
         },
         violet: {
-          DEFAULT: '#1769AA',
-          dark: '#12558C',
-          soft: '#E7F1F8',
-          subtle: '#F1F7FB',
+          DEFAULT: '#6D28D9',
+          dark: '#5B21B6',
+          soft: '#F3E8FF',
+          subtle: '#FAF5FF',
         },
         lime: {
           DEFAULT: '#239B62',
@@ -61,8 +61,8 @@ const config: Config = {
           dark: '#B96B12',
         },
         divider: {
-          DEFAULT: '#E5EAF0',
-          dark: '#D6DEE7',
+          DEFAULT: '#E9E6F1',
+          dark: '#D8D2E5',
         },
       },
 
@@ -109,23 +109,23 @@ const config: Config = {
 
       backgroundImage: {
         // Original cinematic brand background.
-        'brand-gradient': 'linear-gradient(135deg, #1769AA 0%, #12558C 100%)',
+        'brand-gradient': 'linear-gradient(135deg, #173B70 0%, #49378C 58%, #713B83 100%)',
 
         // Main lime CTA gradient.
-        'button-gradient': 'linear-gradient(135deg, #247DBB 0%, #1769AA 100%)',
+        'button-gradient': 'linear-gradient(120deg, #2369A8 0%, #6542B5 68%, #A63C78 100%)',
 
         // Premium cinematic hero.
-        'cinematic-gradient': 'linear-gradient(135deg, #1769AA 0%, #12558C 100%)',
+        'cinematic-gradient': 'linear-gradient(125deg, #15376A 0%, #403580 52%, #843D79 100%)',
 
         // Primary blue action gradient.
-        'violet-gradient': 'linear-gradient(135deg, #247DBB 0%, #1769AA 100%)',
+        'violet-gradient': 'linear-gradient(135deg, #6D28D9 0%, #A33C91 100%)',
 
         // Light shopping surface.
         'surface-gradient': 'linear-gradient(180deg, #FFFFFF 0%, #F5F7FA 100%)',
 
         // Restrained blue and green page accents.
         'hero-glow':
-          'radial-gradient(ellipse at 80% 20%, rgba(23,105,170,0.18) 0%, transparent 45%), radial-gradient(ellipse at 15% 85%, rgba(35,155,98,0.08) 0%, transparent 38%)',
+          'radial-gradient(ellipse at 80% 18%, rgba(109,40,217,0.16) 0%, transparent 44%), radial-gradient(ellipse at 12% 84%, rgba(219,39,119,0.09) 0%, transparent 38%), radial-gradient(ellipse at 92% 90%, rgba(245,158,11,0.08) 0%, transparent 30%)',
       },
 
       // =====================================================
