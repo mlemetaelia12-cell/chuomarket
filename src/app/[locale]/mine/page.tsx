@@ -307,17 +307,170 @@ export default async function MyListingsPage() {
           </div>
         </header>
 
-        {/* Brell Card — live subscription membership card */}
+        {/* Brell Card — active subscription and expiry */}
         {currentPlan ? (
           <BrellCard
-              daysRemaining={daysRemaining}
-              expiresAt={currentPlan.until}
-              planName={currentPlan.planName}
-              progress={progress}
-              renewLabel={t('renew')}
-              startsAt={currentPlan.startsAt}
-              swahili={locale === 'sw'}
-            />
+            daysRemaining={daysRemaining}
+            expiresAt={currentPlan.until}
+            planName={currentPlan.planName}
+            progress={progress}
+            renewLabel={t('renew')}
+            startsAt={currentPlan.startsAt}
+            swahili={locale === 'sw'}
+          />
+        ) : (
+          <section className="relative isolate overflow-hidden rounded-[24px] bg-brand-950 p-5 text-white shadow-cinematic sm:p-6">
+            <div className="pointer-events-none absolute -right-12 -top-16 -z-10 size-56 rounded-full bg-violet/35 blur-3xl" />
+            <div className="pointer-events-none absolute -bottom-24 left-1/3 -z-10 size-56 rounded-full bg-lime/15 blur-3xl" />
+            <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex min-w-0 items-start gap-3">
+                <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/10 text-lime"><Sparkles className="size-5" /></span>
+                <div className="min-w-0">
+                  <p className="text-[9px] font-black uppercase tracking-[0.18em] text-lime">{locale === 'sw' ? 'ANZA KUUZA' : 'READY TO GROW'}</p>
+                  <h2 className="mt-1 text-lg font-black">{t('noActivePlan')}</h2>
+                  <p className="mt-1 max-w-lg text-xs leading-5 text-white/65">{locale === 'sw' ? 'Huna kifurushi kinachoendelea. Chagua mpango unaokufaa ili uchapishe matangazo na kukuza biashara yako.' : 'You do not have an active plan yet. Explore seller plans to publish listings and grow your store.'}</p>
+                </div>
+              </div>
+              <Link className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-full bg-lime px-5 py-2.5 text-xs font-black text-brand-950 transition hover:-translate-y-0.5 hover:brightness-105" href="/plans">{locale === 'sw' ? 'Angalia vifurushi' : 'Explore plans'}<ArrowRight className="size-4" /></Link>
+            </div>
+            <p className="relative mt-4 border-t border-white/10 pt-3 text-[10px] text-white/45">{locale === 'sw' ? 'Unaweza kuanza kuandaa tangazo lako kabla ya kuchagua mpango.' : 'You can prepare a draft listing before selecting a plan.'}</p>
+          </section>
+        )}
+
+        {/* Ending soon warning */}
+        {endingSoon && (
+          <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+            <AlertTriangle className="mt-0.5 size-5 shrink-0" />
+            <p>{t('planEndingNotice', { days: daysRemaining })}</p>
+          </div>
+        )}
+
+        {/* Open reports */}
+        {openReports.length > 0 && (
+          <section className="rounded-[24px] border border-rose-200 bg-rose-50 p-5">
+            <div className="flex items-center gap-3">
+              <span className="flex size-10 items-center justify-center rounded-xl bg-rose-100 text-rose-700">
+                <AlertTriangle className="size-5" />
+              </span>
+
+              <p className="text-sm font-extrabold text-rose-800">
+                {t('reportedNotice')}
+              </p>
+            </div>
+
+            <ul className="mt-4 space-y-2">
+              {openReports.map((report) => (
+                <li
+                  className="rounded-xl border border-rose-200/70 bg-white/70 px-4 py-3 text-sm text-rose-800"
+                  key={report.id}
+                >
+                  {report.title}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {/* Listing statistics */}
+        <section className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-6 sm:gap-3">
+          {statCards.map((stat) => {
+            const Icon = stat.icon;
+
+            return (
+              <article
+                className="rounded-2xl border border-divider bg-white p-3.5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-card-hover sm:p-4"
+                key={stat.key}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[10px] font-semibold leading-4 text-slate-500">
+                    {stat.label}
+                  </p>
+
+                  <span className={`flex size-9 items-center justify-center rounded-xl ${stat.iconClass}`}>
+                    <Icon className="size-4.5" />
+                  </span>
+                </div>
+
+                <p className="mt-3 text-2xl font-black tracking-tight text-ink tabular-nums">
+                  {stat.value}
+                </p>
+              </article>
+            );
+          })}
+        </section>
+
+        {/* Seller listings */}
+        <section className="space-y-4">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.18em] text-violet">
+                {locale === 'sw' ? 'SOKO LA CHUO' : 'YOUR MARKETPLACE'}
+              </p>
+
+              <h2 className="mt-2 text-xl font-black tracking-tight text-ink sm:text-2xl">
+                {t('yourListings')}
+              </h2>
+            </div>
+
+            <Link
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-violet transition hover:gap-2.5"
+              href="/payments/history"
+            >
+              {t('paymentHistory')}
+              <ArrowRight className="size-4" />
+            </Link>
+          </div>
+
+          <ListingStatusTabs items={items} />
+        </section>
+
+        {/* Recent payments — compact grid */}
+        <section className="space-y-4">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.18em] text-violet">
+                {locale === 'sw' ? 'SHUGHULI ZA AKAUNTI' : 'ACCOUNT ACTIVITY'}
+              </p>
+              <h2 className="mt-2 text-xl font-black tracking-tight text-ink sm:text-2xl">
+                {t('recentPayments')}
+              </h2>
+            </div>
+            <Link className="inline-flex items-center gap-1.5 text-xs font-bold text-violet transition hover:gap-2.5" href="/payments/history">
+              {t('viewAllPayments')}<ArrowRight className="size-4" />
+            </Link>
+          </div>
+
+          {recentPayments.length > 0 ? (
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+              {recentPayments.map((payment) => (
+                <article className="min-w-0 rounded-2xl border border-divider bg-white p-3 shadow-sm transition hover:-translate-y-0.5 hover:shadow-card-hover sm:p-4" key={payment.id}>
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-violet-100 to-pink-100 text-violet-800">
+                      <CreditCard className="size-4" />
+                    </span>
+                    <span className={`max-w-[70%] truncate rounded-full px-2 py-1 text-[8px] font-extrabold uppercase tracking-wide ${
+                      payment.status === 'completed'
+                        ? 'bg-emerald-50 text-emerald-700'
+                        : payment.status === 'pending'
+                          ? 'bg-amber-50 text-amber-800'
+                          : 'bg-rose-50 text-rose-700'
+                    }`}>
+                      {pt(`status.${payment.status}`)}
+                    </span>
+                  </div>
+                  <p className="mt-3 line-clamp-2 min-h-8 text-[11px] font-extrabold leading-4 text-ink sm:text-xs">
+                    {payment.planName ?? pt(`orderTypes.${payment.type}`)}
+                  </p>
+                  <p className="mt-2 truncate text-sm font-black text-ink tabular-nums">
+                    <span className="mr-0.5 text-[9px] font-bold text-slate-400">TSh</span>
+                    {payment.amountTsh.toLocaleString('en-TZ')}
+                  </p>
+                  <p className="mt-1 truncate text-[9px] text-slate-400">
+                    {payment.createdAt.toLocaleDateString(locale)} · {payment.receiptNumber ?? payment.id.slice(0, 8).toUpperCase()}
+                  </p>
+                </article>
+              ))}
+            </div>
           ) : (
             <div className="rounded-[26px] border border-divider bg-white px-5 py-10 text-center shadow-card">
               <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-500">
