@@ -280,10 +280,11 @@ export function CommunityBoard({
 
                 <h3 className="mt-2 text-sm font-extrabold leading-5 text-ink">{post.title}</h3>
                 {post.type === 'material' ? (
-                  <div className="mt-3 overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
+                  <div className="relative mt-3 overflow-hidden rounded-xl border border-slate-200 bg-slate-100 shadow-sm">
+                    <span className="pointer-events-none absolute right-2 top-2 z-10 rounded-full border border-white/20 bg-slate-950/75 px-2 py-1 text-[8px] font-black tracking-wider text-white">PDF · PAGE 1</span>
                     {loggedIn ? (
                       <iframe
-                        className="h-52 w-full bg-white"
+                        className="h-56 w-full bg-white"
                         loading="lazy"
                         src={`/api/community/${post.id}/download?preview=1#page=1&toolbar=0&navpanes=0`}
                         title={`${post.title} · PDF first-page preview`}
