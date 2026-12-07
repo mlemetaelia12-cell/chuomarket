@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import {
   ArrowRight,
+  CheckCircle2,
   Eye,
   EyeOff,
   LoaderCircle,
@@ -14,7 +15,7 @@ import {
 
 import { Link, useRouter } from '@/i18n/navigation';
 import { authClient } from '@/lib/auth-client';
-import { universities } from '@/data/universities';
+import { UniversityPicker } from '@/components/auth/university-picker';
 
 type AuthFormProps = {
   mode: 'login' | 'signup';
@@ -44,14 +45,16 @@ export function AuthForm({ mode }: AuthFormProps) {
 
     setError('');
 
-    const normalizedUsername = username.trim().toLowerCase();
+    const submittedUsername = username.trim();
+    const normalizedUsername = submittedUsername.toLowerCase();
 
-    if (!/^[a-z0-9_]{3,32}$/.test(normalizedUsername)) {
+    // Better Auth's username plugin supports letters, numbers, dots and underscores.
+    if (!/^[a-z0-9_.]{3,32}$/i.test(submittedUsername)) {
       setError(t('invalidUsername'));
       return;
     }
 
-    if (password.length < 8) {
+    if (password.length < 6) {
       setError(t('shortPassword'));
       return;
     }
@@ -71,13 +74,13 @@ export function AuthForm({ mode }: AuthFormProps) {
     try {
       const result = isSignup
         ? await authClient.signUp.email({
-            username: normalizedUsername,
-            name: normalizedUsername,
+            username: submittedUsername,
+            name: submittedUsername,
             email: `${normalizedUsername}@accounts.chuobasket.invalid`,
             password,
           })
         : await authClient.signIn.username({
-            username: normalizedUsername,
+            username: submittedUsername,
             password,
           });
 
@@ -135,7 +138,16 @@ export function AuthForm({ mode }: AuthFormProps) {
         console.warn('Daily login tracking failed:', trackingError);
       }
 
-      router.replace('/mine');
+      // Older accounts may not have a university yet. Require this once after login.
+      try {
+        const profileResponse = await fetch('/api/profile/university', { cache: 'no-store' });
+        const profile = profileResponse.ok
+          ? (await profileResponse.json()) as { universityId?: string | null }
+          : null;
+        router.replace(profile && !profile.universityId ? '/choose-university' : '/mine');
+      } catch {
+        router.replace('/mine');
+      }
       router.refresh();
     } catch (authError) {
       console.error('Authentication failed:', authError);
@@ -233,16 +245,7 @@ export function AuthForm({ mode }: AuthFormProps) {
             {isSignup && (
               <div>
                 <label className={labelClass} htmlFor="auth-university">{isSwahili ? 'Chuo unachosoma' : 'Your university'}</label>
-                <select id="auth-university" className={inputClass} onChange={(event) => setUniversityId(event.target.value)} required value={universityId}>
-                  <option value="">{isSwahili ? 'Chagua chuo chako' : 'Select your university'}</option>
-                  {Array.from(new Set(universities.map((item) => item.region))).map((region) => (
-                    <optgroup key={region} label={region}>
-                      {universities.filter((item) => item.region === region).map((item) => (
-                        <option key={item.id} value={item.id}>{item.name} ({item.acronym})</option>
-                      ))}
-                    </optgroup>
-                  ))}
-                </select>
+                <UniversityPicker id="auth-university" isSwahili={isSwahili} onChange={setUniversityId} value={universityId} />
               </div>
             )}
             {/* Username */}
@@ -262,6 +265,7 @@ export function AuthForm({ mode }: AuthFormProps) {
                   maxLength={32}
                   minLength={3}
                   onChange={(event) => setUsername(event.target.value)}
+                  pattern="[A-Za-z0-9_.]{3,32}"
                   placeholder={isSwahili ? 'Jina la mtumiaji' : 'Your username'}
                   required
                   spellCheck={false}
@@ -271,8 +275,8 @@ export function AuthForm({ mode }: AuthFormProps) {
 
               <p className="mt-2 text-[11px] leading-5 text-slate-400">
                 {isSwahili
-                  ? 'Herufi ndogo, namba na underscore pekee.'
-                  : 'Use lowercase letters, numbers and underscores only.'}
+                  ? 'Herufi 3–32, namba, nukta au underscore. Chagua username unayoipenda.'
+                  : 'Choose your own 3–32 character username using letters, numbers, dots or underscores.'}
               </p>
             </div>
 
@@ -289,7 +293,7 @@ export function AuthForm({ mode }: AuthFormProps) {
                   autoComplete={isSignup ? 'new-password' : 'current-password'}
                   className={`${inputClass} pl-11 pr-12`}
                   id="auth-password"
-                  minLength={8}
+                  minLength={6}
                   onChange={(event) => setPassword(event.target.value)}
                   placeholder={isSwahili ? 'Weka nywila yako' : 'Enter your password'}
                   required
@@ -315,9 +319,19 @@ export function AuthForm({ mode }: AuthFormProps) {
                 </button>
               </div>
 
-              <p className="mt-2 text-[11px] text-slate-400">
-                {isSwahili ? 'Angalau herufi 6.' : 'At least 6 characters.'}
-              </p>
+              {isSignup && (
+                <div className="mt-3 rounded-xl bg-slate-50 px-3 py-2.5">
+                  <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                    {isSwahili ? 'Vigezo vya nywila' : 'Password checklist'}
+                  </p>
+                  <div className="flex items-center gap-2 text-xs">
+                    <CheckCircle2 className={`size-4 ${password.length >= 6 ? 'text-emerald-600' : 'text-slate-300'}`} />
+                    <span className={password.length >= 6 ? 'font-semibold text-emerald-700' : 'text-slate-500'}>
+                      {isSwahili ? 'Angalau herufi 6' : 'At least 6 characters'}
+                    </span>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Confirm password */}
@@ -361,6 +375,12 @@ export function AuthForm({ mode }: AuthFormProps) {
                       <Eye className="size-4" />
                     )}
                   </button>
+                </div>
+                <div className="mt-3 flex items-center gap-2 text-xs">
+                  <CheckCircle2 className={`size-4 ${confirmPassword.length > 0 && confirmPassword === password ? 'text-emerald-600' : 'text-slate-300'}`} />
+                  <span className={confirmPassword.length > 0 && confirmPassword === password ? 'font-semibold text-emerald-700' : 'text-slate-500'}>
+                    {isSwahili ? 'Nywila zinafanana' : 'Passwords match'}
+                  </span>
                 </div>
               </div>
             )}
