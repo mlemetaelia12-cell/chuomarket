@@ -63,8 +63,30 @@ export async function GET() {
     .orderBy(desc(reports.createdAt))
     .limit(100);
   if (actor.role !== 'superadmin') {
+    const [userCount] = await db.select({ count: sql<number>`count(*)::int` }).from(users);
+    const [newUsers] = await db.select({ count: sql<number>`count(*)::int` }).from(users)
+      .where(gte(users.createdAt, sql`now() - interval '30 days'`));
+    const userRows = await db
+      .select({
+        id: users.id,
+        authUserId: users.authUserId,
+        username: users.username,
+        role: users.role,
+        banned: users.banned,
+        banExpires: authUsers.banExpires,
+        createdAt: users.createdAt,
+      })
+      .from(users)
+      .leftJoin(authUsers, eq(users.authUserId, authUsers.id))
+      .where(eq(users.role, 'user'))
+      .orderBy(desc(users.createdAt))
+      .limit(100);
     return NextResponse.json(
-      { reports: reportRows },
+      {
+        reports: reportRows,
+        stats: { users: userCount?.count ?? 0, newUsers30Days: newUsers?.count ?? 0, revenueTsh: 0 },
+        users: userRows,
+      },
       { headers: { 'Cache-Control': 'private, no-store, max-age=0' } },
     );
   }
