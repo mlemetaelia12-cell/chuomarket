@@ -293,28 +293,33 @@ export default async function PlansPage({
                 const isBusiness = plan.businessBadge;
                 const isUnlimited = plan.listingLimit === null;
                 const cardTones = [
-                  { surface: 'border-cyan-200 bg-cyan-50 text-slate-950', icon: 'bg-cyan-100 text-cyan-800', price: 'text-cyan-800', divider: 'bg-cyan-200', check: 'bg-cyan-100 text-cyan-800' },
-                  { surface: 'border-violet-200 bg-violet-50 text-slate-950', icon: 'bg-violet-100 text-violet-800', price: 'text-violet-800', divider: 'bg-violet-200', check: 'bg-violet-100 text-violet-800' },
-                  { surface: 'border-emerald-200 bg-emerald-50 text-slate-950', icon: 'bg-emerald-100 text-emerald-800', price: 'text-emerald-800', divider: 'bg-emerald-200', check: 'bg-emerald-100 text-emerald-800' },
-                  { surface: 'border-amber-200 bg-amber-50 text-slate-950', icon: 'bg-amber-100 text-amber-900', price: 'text-amber-900', divider: 'bg-amber-200', check: 'bg-amber-100 text-amber-900' },
-                  { surface: 'border-rose-200 bg-rose-50 text-slate-950', icon: 'bg-rose-100 text-rose-800', price: 'text-rose-800', divider: 'bg-rose-200', check: 'bg-rose-100 text-rose-800' },
+                  { surface: 'border-cyan-200 bg-gradient-to-br from-cyan-50 to-white text-slate-950', icon: 'bg-cyan-100 text-cyan-800', price: 'text-cyan-800', divider: 'bg-cyan-200', check: 'bg-cyan-100 text-cyan-800' },
+                  { surface: 'border-violet-200 bg-gradient-to-br from-violet-50 to-white text-slate-950', icon: 'bg-violet-100 text-violet-800', price: 'text-violet-800', divider: 'bg-violet-200', check: 'bg-violet-100 text-violet-800' },
+                  { surface: 'border-emerald-200 bg-gradient-to-br from-emerald-50 to-white text-slate-950', icon: 'bg-emerald-100 text-emerald-800', price: 'text-emerald-800', divider: 'bg-emerald-200', check: 'bg-emerald-100 text-emerald-800' },
+                  { surface: 'border-amber-200 bg-gradient-to-br from-amber-50 to-white text-slate-950', icon: 'bg-amber-100 text-amber-900', price: 'text-amber-900', divider: 'bg-amber-200', check: 'bg-amber-100 text-amber-900' },
+                  { surface: 'border-pink-200 bg-gradient-to-br from-pink-50 to-white text-slate-950', icon: 'bg-pink-100 text-pink-800', price: 'text-pink-800', divider: 'bg-pink-200', check: 'bg-pink-100 text-pink-800' },
+                  { surface: 'border-sky-200 bg-gradient-to-br from-sky-50 to-white text-slate-950', icon: 'bg-sky-100 text-sky-800', price: 'text-sky-800', divider: 'bg-sky-200', check: 'bg-sky-100 text-sky-800' },
+                  { surface: 'border-fuchsia-200 bg-gradient-to-br from-fuchsia-50 to-white text-slate-950', icon: 'bg-fuchsia-100 text-fuchsia-800', price: 'text-fuchsia-800', divider: 'bg-fuchsia-200', check: 'bg-fuchsia-100 text-fuchsia-800' },
+                  { surface: 'border-orange-200 bg-gradient-to-br from-orange-50 to-white text-slate-950', icon: 'bg-orange-100 text-orange-800', price: 'text-orange-800', divider: 'bg-orange-200', check: 'bg-orange-100 text-orange-800' },
+                  { surface: 'border-teal-200 bg-gradient-to-br from-teal-50 to-white text-slate-950', icon: 'bg-teal-100 text-teal-800', price: 'text-teal-800', divider: 'bg-teal-200', check: 'bg-teal-100 text-teal-800' },
+                  { surface: 'border-yellow-200 bg-gradient-to-br from-yellow-50 to-white text-slate-950', icon: 'bg-yellow-100 text-yellow-900', price: 'text-yellow-900', divider: 'bg-yellow-200', check: 'bg-yellow-100 text-yellow-900' },
                 ] as const;
-                const tone = cardTones[Math.min(index, cardTones.length - 1)];
+                const tone = cardTones[index % cardTones.length];
 
                 return (
                   <article
                     className={`relative flex flex-col overflow-hidden rounded-2xl border p-4 shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-xl sm:p-5 ${
                       isBusiness
-                        ? 'border-brand-800 bg-brand-950 text-white'
+                        ? 'border-white/15 bg-gradient-to-br from-[#111A3D] via-violet-950 to-rose-950 text-white'
                         : tone.surface
                     }`}
                     key={plan.id}
                   >
                     {isBusiness && (
                       <>
-                        <div className="pointer-events-none absolute -right-16 -top-16 size-48 rounded-full bg-violet/30 blur-3xl" />
+                        <div className="pointer-events-none absolute -right-16 -top-16 size-48 rounded-full bg-pink-400/25 blur-3xl" />
 
-                        <div className="absolute right-5 top-5 rounded-full border border-lime/20 bg-lime/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-lime">
+                        <div className="absolute right-5 top-5 rounded-full border border-lime/20 bg-amber-300/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-amber-200">
                           {isSwahili ? 'Beji ya biashara' : 'Business seller badge'}
                         </div>
                       </>
