@@ -15,17 +15,26 @@ export async function getAdminActor() {
   });
   if (!authUser) return null;
 
-  const currentlyBanned = Boolean(
-    authUser.banned && (!authUser.banExpires || authUser.banExpires > new Date()),
-  );
+  const now = new Date();
+  const suspensionExpired = Boolean(authUser.banned && authUser.banExpires && authUser.banExpires <= now);
+  const currentlyBanned = Boolean(authUser.banned && !suspensionExpired);
   if (currentlyBanned || (authUser.role !== 'admin' && authUser.role !== 'superadmin')) {
     return null;
+  }
+
+  if (suspensionExpired) {
+    await db.update(authUsers)
+      .set({ banned: false, banReason: null, banExpires: null, updatedAt: now })
+      .where(eq(authUsers.id, authUser.id));
   }
 
   const profile = await db.query.users.findFirst({
     where: eq(users.authUserId, authUser.id),
   });
-  if (profile?.banned) return null;
+  if (profile?.banned && !suspensionExpired) return null;
+  if (profile?.banned && suspensionExpired) {
+    await db.update(users).set({ banned: false, updatedAt: now }).where(eq(users.id, profile.id));
+  }
 
   return {
     id: authUser.id,
