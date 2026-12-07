@@ -309,8 +309,7 @@ export default async function MyListingsPage() {
 
         {/* Brell Card — live subscription membership card */}
         {currentPlan ? (
-          <section className="grid items-stretch gap-3 lg:grid-cols-[minmax(0,1.25fr)_minmax(250px,.75fr)]">
-            <BrellCard
+          <BrellCard
               daysRemaining={daysRemaining}
               expiresAt={currentPlan.until}
               planName={currentPlan.planName}
