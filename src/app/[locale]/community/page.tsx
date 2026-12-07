@@ -66,6 +66,7 @@ export default async function CommunityPage({
     lostFoundType: post.lostFoundType,
     createdAt: post.createdAt.toISOString(),
 
+    authorId: post.authorId,
     author: {
       username: post.author.username,
       createdAt: post.author.createdAt.toISOString(),
