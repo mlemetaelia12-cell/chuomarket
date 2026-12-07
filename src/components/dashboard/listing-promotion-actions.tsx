@@ -39,7 +39,7 @@ export function ListingPromotionActions({ listingId, featured }: Props) {
     <div className="mt-3 flex flex-wrap items-center gap-2">
       {!featured && (
         <button
-          className="rounded-full border border-brand-500 px-3 py-1.5 text-xs font-semibold"
+          className="rounded-full border border-brand-500 px-2.5 py-1.5 text-[10px] font-semibold"
           disabled={busy !== null}
           onClick={() => void purchase('featured')}
           type="button"
