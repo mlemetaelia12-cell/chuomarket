@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, isNull, ilike, or, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, isNotNull, isNull, ilike, lte, or, sql } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { db } from '@/db';
@@ -20,6 +20,10 @@ const schema = z.object({
 });
 
 export async function GET(request: Request) {
+  const now = new Date();
+  // A feed read also purges any expired alerts immediately; the daily cron
+  // remains a backstop when nobody opens the alerts page.
+  await db.delete(campusAlerts).where(and(isNotNull(campusAlerts.expiresAt), lte(campusAlerts.expiresAt, now)));
   const params = new URL(request.url).searchParams;
   const search = (params.get('q') ?? '').trim().slice(0, 100);
   const campus = (params.get('campus') ?? '').trim().slice(0, 160);
