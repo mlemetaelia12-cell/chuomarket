@@ -514,7 +514,14 @@
     "report": "Ripoti tangazo",
     "safety": "Usisambaze madai ambayo hayajathibitishwa kama ukweli. Thibitisha tarehe, malipo na ufadhili kupitia chuo au chanzo cha awali.",
     "filter": "Chuja matangazo",
-    "allCampuses": "Kampasi zote"
+    "allCampuses": "Kampasi zote",
+    "expiresInOneDay": "Siku 1",
+    "expiresInThreeDays": "Siku 3",
+    "expiresInSevenDays": "Siku 7",
+    "expiresInFourteenDays": "Siku 14",
+    "expiresInThirtyDays": "Siku 30",
+    "expiresInSixtyDays": "Siku 60",
+    "expiryAutoDelete": "Tangazo litafutwa kabisa muda uliochagua utakapofika."
   },
   "Services": {
     "eyebrow": "HUDUMA ZA WANAFUNZI",
