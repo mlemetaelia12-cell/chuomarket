@@ -348,7 +348,14 @@
     "points": "pointi",
     "answers": "Majibu",
     "alreadyAnswered": "Umesha jibu chapisho hili",
-    "oneAnswerReward": "Unaweza kutuma jibu moja kwa chapisho hili. Pointi hutolewa mara moja tu."
+    "oneAnswerReward": "Unaweza kutuma jibu moja kwa chapisho hili. Pointi hutolewa mara moja tu.",
+    "previewReady": "Muonekano wa PDF uko tayari",
+    "confirmFound": "Umefanikiwa kuipata bidhaa? Hatua hii itafuta tangazo na picha yake kabisa.",
+    "confirmDeleteMaterial": "Ufute tangazo hili la PDF na faili lake kabisa?",
+    "foundRemoved": "Imethibitishwa kuwa bidhaa imepatikana. Tangazo na picha yake vimefutwa.",
+    "deletedByOwner": "Tangazo lako la PDF na faili lake vimefutwa.",
+    "deleteMyPdf": "Futa PDF yangu",
+    "foundIt": "Nimeipata"
   },
   "Growth": {
     "eyebrow": "ZAWADI ZA CHUO",
