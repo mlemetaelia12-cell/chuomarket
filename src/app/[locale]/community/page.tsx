@@ -41,6 +41,7 @@ export default async function CommunityPage({
       body: communityAnswers.body,
       createdAt: communityAnswers.createdAt,
       username: users.username,
+      authorId: communityAnswers.authorId,
     })
     .from(communityAnswers)
     .innerJoin(users, eq(communityAnswers.authorId, users.id))
@@ -76,12 +77,13 @@ export default async function CommunityPage({
         body: answer.body,
         createdAt: answer.createdAt.toISOString(),
         username: answer.username,
+        authorId: answer.authorId,
       })),
   }));
 
   return (
     <div className="space-y-4">
-      <CommunityBoard loggedIn={Boolean(user)} posts={safePosts} />
+      <CommunityBoard currentUserId={user?.id ?? null} loggedIn={Boolean(user)} posts={safePosts} />
       <p className="text-xs leading-5 text-brand-400">{t('safety')}</p>
     </div>
   );
