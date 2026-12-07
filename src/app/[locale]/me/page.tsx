@@ -36,6 +36,7 @@ export default async function ProfilePage() {
       where: and(eq(listings.ownerId, user.id), eq(listings.status, 'published')),
       columns: {
         id: true,
+        title: true,
       },
     }),
 
@@ -189,7 +190,7 @@ export default async function ProfilePage() {
             username={user.username}
             points={user.points}
             featuredDaysCredit={user.featuredDaysCredit}
-            listingIds={boostable.map((listing) => listing.id)}
+            listingIds={boostable.map((listing) => ({ id: listing.id, title: listing.title }))}
           />
         </section>
 
