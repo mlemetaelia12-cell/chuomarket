@@ -158,10 +158,13 @@ export async function GET(
       }
     }
 
+    const range = request.headers.get('range') ?? undefined;
+    const preview = new URL(request.url).searchParams.get('preview') === '1';
     const object = await getR2Client().send(
       new GetObjectCommand({
         Bucket: bucket,
         Key: key,
+        Range: range,
       }),
     );
 
@@ -188,33 +191,20 @@ export async function GET(
       );
     }
 
-    const preview = new URL(request.url).searchParams.get('preview') === '1';
-    const disposition = preview ? 'inline' : 'attachment';
     const headers = new Headers({
       'Content-Type': 'application/pdf',
-      'Content-Disposition':
-        `${disposition}; filename="chuobasket-material-${post.id.slice(0, 8)}.pdf"`,
+      'Content-Disposition': `${preview ? 'inline' : 'attachment'}; filename="chuobasket-material-${post.id.slice(0, 8)}.pdf"`,
       'Cache-Control': 'private, no-store, max-age=0',
       'X-Content-Type-Options': 'nosniff',
-      'Content-Security-Policy': preview
-        ? "default-src 'none'; sandbox allow-same-origin"
-        : "default-src 'none'; sandbox",
+      'Accept-Ranges': 'bytes',
+      'Cross-Origin-Resource-Policy': 'same-origin',
     });
-
-    if (typeof object.ContentLength === 'number') {
-      headers.set(
-        'Content-Length',
-        String(object.ContentLength),
-      );
-    }
-
-    return new Response(
-      object.Body.transformToWebStream(),
-      {
-        status: 200,
-        headers,
-      },
-    );
+    if (typeof object.ContentLength === 'number') headers.set('Content-Length', String(object.ContentLength));
+    if (object.ContentRange) headers.set('Content-Range', object.ContentRange);
+    return new Response(object.Body.transformToWebStream(), {
+      status: object.ContentRange ? 206 : 200,
+      headers,
+    });
   } catch (error) {
     console.error('Community material download failed.', {
       error,
