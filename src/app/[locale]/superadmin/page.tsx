@@ -1,4 +1,5 @@
 import { AdminConsole } from '@/components/admin/admin-console';
+import { V2Moderation } from '@/components/admin/v2-moderation';
 import { requireRole } from '@/lib/session';
 
 export default async function SuperadminPage() {
@@ -18,6 +19,7 @@ export default async function SuperadminPage() {
         </div>
       </header>
       <AdminConsole superadmin />
+      <V2Moderation />
     </section>
   );
 }
