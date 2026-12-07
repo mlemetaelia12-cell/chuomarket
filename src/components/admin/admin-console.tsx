@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useLocale } from 'next-intl';
-import { Activity, Ban, Clock3, CreditCard, ShieldAlert, Trash2, Users, Wallet } from 'lucide-react';
+import { Activity, Clock3, Trash2 } from 'lucide-react';
 
 function formatTsh(value: number): string {
   return `TSh ${Math.round(value).toLocaleString('en-TZ')}`;
@@ -422,7 +422,7 @@ export function AdminConsole({ superadmin }: { superadmin: boolean }) {
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {data.users?.map((user) => {
                 const timed = Boolean(user.banned && user.banExpires);
-                const isActiveSuspension = Boolean(user.banned && user.banExpires && new Date(user.banExpires).getTime() > Date.now());
+                const isActiveSuspension = Boolean(user.banned && (!user.banExpires || new Date(user.banExpires).getTime() > Date.now()));
                 return (
                 <article
                   className="relative flex min-w-0 flex-col gap-3 overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-cyan-200 hover:shadow-lg"
