@@ -13,7 +13,7 @@ import {
 } from '@/lib/r2';
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
@@ -188,13 +188,17 @@ export async function GET(
       );
     }
 
+    const preview = new URL(request.url).searchParams.get('preview') === '1';
+    const disposition = preview ? 'inline' : 'attachment';
     const headers = new Headers({
       'Content-Type': 'application/pdf',
       'Content-Disposition':
-        `attachment; filename="chuo-market-material-${post.id.slice(0, 8)}.pdf"`,
+        `${disposition}; filename="chuobasket-material-${post.id.slice(0, 8)}.pdf"`,
       'Cache-Control': 'private, no-store, max-age=0',
       'X-Content-Type-Options': 'nosniff',
-      'Content-Security-Policy': "default-src 'none'; sandbox",
+      'Content-Security-Policy': preview
+        ? "default-src 'none'; sandbox allow-same-origin"
+        : "default-src 'none'; sandbox",
     });
 
     if (typeof object.ContentLength === 'number') {
