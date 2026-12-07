@@ -81,29 +81,29 @@ export function ListingStatusTabs({ items }: { items: ListingItem[] }) {
             <p className="mt-4 text-xs font-semibold text-slate-500">{t('emptyTab')}</p>
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-2 sm:gap-3 xl:grid-cols-3">
+          <div className="grid grid-cols-2 gap-2 sm:gap-2.5 md:grid-cols-3 xl:grid-cols-4">
             {visible.map((item) => (
               <article className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-divider bg-white shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-slate-900/10" key={item.id}>
-                <div className="relative aspect-[5/4] w-full overflow-hidden bg-gradient-to-br from-slate-50 to-slate-100">
+                <div className="relative aspect-[4/3] w-full overflow-hidden bg-gradient-to-br from-slate-50 to-slate-100">
                   {item.imageUrl ? (
                     <Image alt={item.title} className="object-cover transition duration-700 group-hover:scale-105" fill sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 33vw" src={item.imageUrl} unoptimized />
                   ) : (
                     <div className="flex h-full flex-col items-center justify-center gap-2 text-slate-400"><ImageIcon className="size-8" strokeWidth={1.5} /><span className="text-[9px] font-bold uppercase tracking-wider">No image</span></div>
                   )}
                   <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-slate-950/35 to-transparent" />
-                  <span className={`absolute left-3 top-3 rounded-full border px-2.5 py-1 text-[9px] font-extrabold shadow-sm ${statusStyles[item.status]}`}>{l(`status.${item.status}`)}</span>
-                  {item.featured && <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-amber-300 px-2.5 py-1 text-[9px] font-extrabold text-amber-950"><Sparkles className="size-3" />Featured</span>}
-                  <span className="absolute bottom-3 left-3 text-[9px] font-black tracking-[0.16em] text-white">CHUOBASKET™</span>
+                  <span className={`absolute left-2 top-2 rounded-full border px-2 py-1 text-[8px] font-extrabold shadow-sm ${statusStyles[item.status]}`}>{l(`status.${item.status}`)}</span>
+                  {item.featured && <span className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-full bg-amber-300 px-2 py-1 text-[8px] font-extrabold text-amber-950"><Sparkles className="size-3" />Featured</span>}
+                  <span className="absolute bottom-2 left-2 text-[8px] font-black tracking-[0.16em] text-white">CHUOBASKET™</span>
                 </div>
 
-                <div className="flex flex-1 flex-col p-2.5 sm:p-3.5">
-                  <h3 className="line-clamp-2 min-h-10 text-sm font-extrabold leading-5 text-ink">{item.title}</h3>
-                  <p className="mt-2 text-lg font-black tracking-tight text-brand-700"><span className="mr-1 text-[10px] font-bold text-slate-400">TSh</span>{item.priceTsh.toLocaleString('en-TZ')}</p>
+                <div className="flex flex-1 flex-col p-2 sm:p-3">
+                  <h3 className="line-clamp-2 min-h-8 text-xs font-extrabold leading-4 sm:text-sm sm:leading-5 text-ink">{item.title}</h3>
+                  <p className="mt-1.5 text-sm font-black tracking-tight text-brand-700 sm:text-base"><span className="mr-1 text-[10px] font-bold text-slate-400">TSh</span>{item.priceTsh.toLocaleString('en-TZ')}</p>
 
-                  <div className="mt-3 grid grid-cols-2 gap-2">
-                    <div className="rounded-xl bg-slate-50 px-2.5 py-2">
-                      <p className="flex items-center gap-1 text-[9px] font-semibold text-slate-400"><Eye className="size-3" />{t('views')}</p>
-                      <p className="mt-1 text-xs font-black tabular-nums text-ink">{item.views.toLocaleString('en-TZ')}</p>
+                  <div className="mt-2 grid grid-cols-2 gap-1.5">
+                    <div className="rounded-lg bg-slate-50 px-2 py-1.5">
+                      <p className="flex items-center gap-1 text-[8px] font-semibold text-slate-400"><Eye className="size-3" />{t('views')}</p>
+                      <p className="mt-0.5 text-[10px] font-black tabular-nums text-ink">{item.views.toLocaleString('en-TZ')}</p>
                     </div>
                     <div className="rounded-xl bg-slate-50 px-2.5 py-2">
                       <p className="flex items-center gap-1 text-[9px] font-semibold text-slate-400"><MessageCircle className="size-3" />{t('whatsappClicks')}</p>
@@ -112,7 +112,7 @@ export function ListingStatusTabs({ items }: { items: ListingItem[] }) {
                   </div>
 
                   {(item.featuredUntilLabel || item.boostedAtLabel) && (
-                    <div className="mt-3 flex flex-wrap gap-1.5">
+                    <div className="mt-2 flex flex-wrap gap-1">
                       {item.featuredUntilLabel && <span className="inline-flex items-center gap-1 rounded-lg bg-violet/5 px-2 py-1.5 text-[9px] font-bold text-violet"><Sparkles className="size-3" />{t(item.featured ? 'featuredUntil' : 'featuredExpired', { date: item.featuredUntilLabel })}</span>}
                       {item.boostedAtLabel && <span className="inline-flex items-center gap-1 rounded-lg bg-lime/20 px-2 py-1.5 text-[9px] font-bold text-brand-950"><TrendingUp className="size-3" />{t('boostedOn', { date: item.boostedAtLabel })}</span>}
                     </div>
