@@ -22,6 +22,8 @@ import {
  * Authentication environment configuration.
  */
 const authSecret = process.env.BETTER_AUTH_SECRET;
+const googleClientId = process.env.GOOGLE_CLIENT_ID;
+const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET;
 
 if (!authSecret || authSecret.length < 32) {
   throw new Error(
@@ -107,6 +109,56 @@ export const auth = betterAuth({
     minPasswordLength: 6,
     maxPasswordLength: 128,
     requireEmailVerification: false,
+  },
+
+  // Google OAuth is enabled only after both credentials are configured.
+  ...(googleClientId && googleClientSecret
+    ? {
+        socialProviders: {
+          google: {
+            clientId: googleClientId,
+            clientSecret: googleClientSecret,
+            prompt: 'select_account',
+          },
+        },
+      }
+    : {}),
+
+  // Username is NOT NULL in the existing auth_users table. Google does not
+  // provide our marketplace username, so create a unique internal username
+  // for first-time OAuth users without changing existing password accounts.
+  databaseHooks: {
+    user: {
+      create: {
+        before: async (user) => {
+          const authUser = user as typeof user & {
+            username?: string;
+            displayUsername?: string | null;
+          };
+
+          if (authUser.username) return { data: user };
+
+          const emailPrefix = (user.email.split('@')[0] ?? 'student')
+            .toLowerCase()
+            .replace(/[^a-z0-9_.]/g, '')
+            .replace(/^[._]+|[._]+$/g, '')
+            .slice(0, 18) || 'student';
+          const uniqueSuffix = user.id
+            .replace(/[^a-z0-9]/gi, '')
+            .slice(-10)
+            .toLowerCase();
+          const generatedUsername = `${emailPrefix}_${uniqueSuffix}`.slice(0, 32);
+
+          return {
+            data: {
+              ...user,
+              username: generatedUsername,
+              displayUsername: authUser.displayUsername ?? user.name.slice(0, 32),
+            },
+          };
+        },
+      },
+    },
   },
 
   user: {
