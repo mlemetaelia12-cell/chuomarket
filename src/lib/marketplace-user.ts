@@ -16,19 +16,26 @@ export async function requireMarketplaceUser() {
   });
   if (!authProfile) return null;
 
-  const currentlyBanned = Boolean(
-    authProfile.banned && (!authProfile.banExpires || authProfile.banExpires > new Date()),
-  );
+  const now = new Date();
+  const suspensionExpired = Boolean(authProfile.banned && authProfile.banExpires && authProfile.banExpires <= now);
+  const currentlyBanned = Boolean(authProfile.banned && !suspensionExpired);
   if (currentlyBanned) return null;
+
+  if (suspensionExpired) {
+    await db.update(authUsers)
+      .set({ banned: false, banReason: null, banExpires: null, updatedAt: now })
+      .where(eq(authUsers.id, authProfile.id));
+  }
 
   const existing = await db.query.users.findFirst({
     where: eq(users.authUserId, authProfile.id),
   });
 
   if (existing) {
-    if (existing.banned) return null;
+    if (existing.banned && !suspensionExpired) return null;
 
     const changes: Partial<typeof users.$inferInsert> = {};
+    if (suspensionExpired && existing.banned) changes.banned = false;
     if (existing.role !== authProfile.role) changes.role = authProfile.role;
     if (authProfile.whatsapp && existing.whatsapp !== authProfile.whatsapp) {
       changes.whatsapp = authProfile.whatsapp;
