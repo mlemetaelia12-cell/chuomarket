@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useTranslations } from 'next-intl';
 import { useRouter } from '@/i18n/navigation';
 
@@ -16,9 +16,20 @@ export function CommunityPostForm({ kind }: { kind: Kind }) {
   const [lostFound, setLostFound] = useState<'lost' | 'found'>('lost');
   const [postStatus, setPostStatus] = useState<'open' | 'resolved'>('open');
   const [file, setFile] = useState<File | null>(null);
+  const [pdfPreviewUrl, setPdfPreviewUrl] = useState('');
   const [photo, setPhoto] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!file) {
+      setPdfPreviewUrl('');
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    setPdfPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
   async function compressPhoto(selected: File): Promise<File> {
     const bitmap = await createImageBitmap(selected);
     const scale = Math.min(1, 1080 / bitmap.width);
@@ -149,11 +160,23 @@ export function CommunityPostForm({ kind }: { kind: Kind }) {
             <input
               accept="application/pdf,.pdf"
               className="block w-full text-xs"
-              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+              onChange={(e) => {
+                const selected = e.target.files?.[0] ?? null;
+                setFile(selected);
+              }}
               required
               type="file"
             />
             <span className="text-xs text-slate-500">{t('pdfLimit')}</span>
+            {pdfPreviewUrl && (
+              <div className="mt-3 overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
+                <div className="flex items-center justify-between gap-2 px-3 py-2">
+                  <span className="truncate text-xs font-bold text-slate-700">{file?.name}</span>
+                  <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-1 text-[10px] font-bold text-emerald-700">{t('previewReady')}</span>
+                </div>
+                <iframe className="h-64 w-full bg-white" src={pdfPreviewUrl} title={`${file?.name ?? 'PDF'} cover preview`} />
+              </div>
+            )}
           </label>
         </>
       )}
