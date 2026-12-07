@@ -19,7 +19,6 @@ type Post = {
   postStatus: string;
   lostFoundType: string | null;
   createdAt: string;
-  authorId: string;
   author: { username: string; createdAt: string };
   answers: { body: string; createdAt: string; username: string; authorId: string }[];
 };
