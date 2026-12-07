@@ -78,6 +78,16 @@ export const auth = betterAuth({
     process.env.BETTER_AUTH_URL ??
     (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'http://localhost:3000'),
 
+  // Allow requests from both the canonical production site and the stable
+  // preview alias. Preview deployments may otherwise reject the production
+  // origin when Better Auth resolves its base URL from Vercel environment.
+  trustedOrigins: [
+    'https://chuobasket.vercel.app',
+    'https://chuomarket-git-feat-chuobasket-cinemat-20bc48-brellbook-company.vercel.app',
+    ...(process.env.BETTER_AUTH_URL ? [process.env.BETTER_AUTH_URL] : []),
+    ...(process.env.VERCEL_URL ? [`https://${process.env.VERCEL_URL}`] : []),
+  ],
+
   rateLimit: {
     enabled: true,
     window: 60,
