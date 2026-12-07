@@ -13,7 +13,7 @@ export function GrowthPanel({
   username: string;
   points: number;
   featuredDaysCredit: number;
-  listingIds: string[];
+  listingIds: { id: string; title: string }[];
 }) {
   const t = useTranslations('Growth');
   const locale = useLocale();
@@ -21,6 +21,7 @@ export function GrowthPanel({
   const [credits, setCredits] = useState(featuredDaysCredit);
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
+  const [selectedListing, setSelectedListing] = useState(listingIds[0]?.id ?? '');
   const referralPath = `/${locale}/signup?ref=${encodeURIComponent(username)}`;
 
   async function redeemBoost(listingId: string) {
@@ -121,8 +122,11 @@ export function GrowthPanel({
           <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-[10px] font-bold text-slate-600">{t('featuredCredit', { days: credits })}</p>
           {listingIds.length ? (
             <div className="mt-2 grid grid-cols-1 gap-2">
-              <button className="min-h-9 rounded-xl bg-brand-700 px-3 py-2 text-[10px] font-extrabold text-white transition hover:bg-brand-800 disabled:opacity-40" disabled={busy || balance < 100} onClick={() => void redeemBoost(listingIds[0])} type="button">{t('redeemBoost')}</button>
-              <button className="min-h-9 rounded-xl border border-brand-200 bg-white px-3 py-2 text-[10px] font-extrabold text-brand-700 transition hover:bg-brand-50 disabled:opacity-40" disabled={busy || credits < 2} onClick={() => void redeemFeatured(listingIds[0])} type="button">{t('redeemFeatured')}</button>
+              <select aria-label={locale === 'sw' ? 'Chagua tangazo' : 'Select listing'} className="min-h-9 w-full rounded-xl border border-divider bg-white px-3 text-[10px] font-semibold text-slate-700 outline-none focus:border-brand-500" onChange={(event) => setSelectedListing(event.target.value)} value={selectedListing}>
+                {listingIds.map((listing, index) => <option key={listing.id} value={listing.id}>{listing.title || (locale === 'sw' ? `Tangazo ${index + 1}` : `Listing ${index + 1}`)}</option>)}
+              </select>
+              <button className="min-h-9 rounded-xl bg-brand-700 px-3 py-2 text-[10px] font-extrabold text-white transition hover:bg-brand-800 disabled:opacity-40" disabled={busy || balance < 100} onClick={() => void redeemBoost(selectedListing)} type="button">{t('redeemBoost')}</button>
+              <button className="min-h-9 rounded-xl border border-brand-200 bg-white px-3 py-2 text-[10px] font-extrabold text-brand-700 transition hover:bg-brand-50 disabled:opacity-40" disabled={busy || credits < 2} onClick={() => void redeemFeatured(selectedListing)} type="button">{t('redeemFeatured')}</button>
             </div>
           ) : (
             <p className="mt-3 text-[10px] text-slate-400">{t('noListings')}</p>
