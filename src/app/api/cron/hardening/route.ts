@@ -12,6 +12,9 @@ import {
   studyMaterials,
   subscriptions,
   userNotifications,
+  campusAlerts,
+  authUsers,
+  users,
 } from '@/db/schema';
 import { getPrivateR2Bucket, getR2Client, r2Bucket, r2PublicUrl } from '@/lib/r2';
 
@@ -33,6 +36,27 @@ export async function GET(request: Request) {
   await db.execute(sql`
     SELECT public.sync_subscription_listings()
   `);
+
+  // Permanently remove campus alerts once their chosen expiry time has passed.
+  const expiredAlerts = await db
+    .delete(campusAlerts)
+    .where(and(sql`${campusAlerts.expiresAt} IS NOT NULL`, lte(campusAlerts.expiresAt, now)))
+    .returning({ id: campusAlerts.id });
+
+  // Reactivate accounts whose temporary suspension period has elapsed.
+  const expiredSuspensions = await db
+    .select({ id: authUsers.id })
+    .from(authUsers)
+    .where(and(eq(authUsers.banned, true), sql`${authUsers.banExpires} IS NOT NULL`, lte(authUsers.banExpires, now)));
+  if (expiredSuspensions.length) {
+    const authIds = expiredSuspensions.map((row) => row.id);
+    await db.update(authUsers)
+      .set({ banned: false, banReason: null, banExpires: null, updatedAt: now })
+      .where(inArray(authUsers.id, authIds));
+    await db.update(users)
+      .set({ banned: false, updatedAt: now })
+      .where(inArray(users.authUserId, authIds));
+  }
 
   // Delete drafts older than 30 days.
   const staleDrafts = await db
@@ -183,6 +207,8 @@ export async function GET(request: Request) {
     ok: true,
     synchronizedSubscriptions: true,
     deletedDrafts: staleDrafts.length,
+    deletedExpiredCampusAlerts: expiredAlerts.length,
+    reactivatedTimedSuspensions: expiredSuspensions.length,
     deletedOrphanedR2Files: deletedOrphans,
     planExpiryRemindersCreated: expiring.length,
   });
