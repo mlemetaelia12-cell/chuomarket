@@ -19,15 +19,17 @@ type Post = {
   lostFoundType: string | null;
   createdAt: string;
   author: { username: string; createdAt: string };
-  answers: { body: string; createdAt: string; username: string }[];
+  answers: { body: string; createdAt: string; username: string; authorId: string }[];
 };
 
 export function CommunityBoard({
   posts,
   loggedIn,
+  currentUserId,
 }: {
   posts: Post[];
   loggedIn: boolean;
+  currentUserId: string | null;
 }) {
   const t = useTranslations('Community');
   const [busy, setBusy] = useState('');
@@ -178,19 +180,21 @@ export function CommunityBoard({
         <p className="text-sm text-slate-500">{t('intro')}</p>
       </header>
 
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3">
         {cards.map(({ type, title, description, Icon, href }) => (
           <Link
-            className="rounded-2xl border border-divider bg-white p-4 shadow-card transition hover:border-brand-300 hover:shadow-card-hover"
+            className="group rounded-2xl border border-divider bg-white p-3 shadow-sm transition hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-card-hover sm:p-4"
             href={href}
             key={type}
           >
-            <Icon className="mb-4 h-6 w-6 text-slate-600" />
-            <h2 className="font-bold">{title}</h2>
-            <p className="mt-2 text-xs leading-5 text-slate-500">
+            <span className="mb-3 flex size-9 items-center justify-center rounded-xl bg-brand-50 text-brand-700 transition group-hover:bg-brand-700 group-hover:text-white">
+              <Icon className="size-5" />
+            </span>
+            <h2 className="text-xs font-extrabold leading-5 text-ink sm:text-sm">{title}</h2>
+            <p className="mt-1.5 line-clamp-2 text-[10px] leading-4 text-slate-500 sm:text-xs">
               {description}
             </p>
-            <span className="mt-4 inline-block text-xs font-bold text-brand-700">
+            <span className="mt-3 inline-block text-[10px] font-extrabold text-brand-700 sm:text-xs">
               {t('postFree')} →
             </span>
           </Link>
@@ -238,13 +242,14 @@ export function CommunityBoard({
             {t('empty')}
           </p>
         ) : (
-          <div className="grid gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {visiblePosts.map((post) => (
               <article
-                className="rounded-2xl border border-divider bg-white p-4 shadow-card"
+                className="group overflow-hidden rounded-2xl border border-divider bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-card-hover"
                 key={post.id}
               >
-                <div className="flex flex-wrap items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                <div className="p-4 pb-3">
+                <div className="flex flex-wrap items-center gap-2 text-[9px] font-extrabold uppercase tracking-wider text-slate-500">
                   <span>{t(`types.${post.type}`)}</span>
                   {post.lostFoundType && (
                     <span>· {t(post.lostFoundType)}</span>
@@ -254,8 +259,30 @@ export function CommunityBoard({
                   </span>
                 </div>
 
-                <h3 className="mt-2 font-bold">{post.title}</h3>
-                <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-500">
+                <h3 className="mt-2 text-sm font-extrabold leading-5 text-ink">{post.title}</h3>
+                {post.type === 'material' ? (
+                  <div className="mt-3 overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
+                    {loggedIn ? (
+                      <iframe
+                        className="h-52 w-full bg-white"
+                        loading="lazy"
+                        src={`/api/community/${post.id}/download?preview=1#page=1&toolbar=0&navpanes=0`}
+                        title={`${post.title} · PDF first-page preview`}
+                      />
+                    ) : (
+                      <div className="flex h-52 flex-col items-center justify-center gap-2 px-4 text-center">
+                        <BookOpen className="size-8 text-slate-400" />
+                        <p className="text-xs font-semibold text-slate-600">{t('loginDownload')}</p>
+                      </div>
+                    )}
+                  </div>
+                ) : post.photoUrl ? (
+                  <div className="relative mt-3 h-44 w-full overflow-hidden rounded-xl bg-slate-100">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img alt={t('postPhoto')} className="h-full w-full object-cover" loading="lazy" src={post.photoUrl} />
+                  </div>
+                ) : null}
+                <p className="mt-3 line-clamp-4 whitespace-pre-wrap text-xs leading-5 text-slate-600">
                   {post.description}
                 </p>
 
@@ -292,52 +319,54 @@ export function CommunityBoard({
                   </div>
                 )}
 
-                {post.photoUrl && (
-                 <div className="relative mt-3 h-56 w-full overflow-hidden rounded-xl">
-                    {/* Private R2 image served through our authenticated API */}
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      alt={t('postPhoto')}
-                      className="h-full w-full object-cover"
-                      loading="lazy"
-                      src={post.photoUrl}
-                    />
+                <div className="mt-3 rounded-xl bg-slate-50 p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[10px] font-extrabold text-slate-600">
+                      {t('answers')} <span className="text-slate-400">({post.answers.length})</span>
+                    </p>
+                    {post.answers.some((item) => item.authorId === currentUserId) && (
+                      <span className="rounded-full bg-emerald-50 px-2 py-1 text-[9px] font-bold text-emerald-700">
+                        {t('alreadyAnswered')}
+                      </span>
+                    )}
                   </div>
-                )}
-
-                <div className="mt-4 space-y-2">
-                  <label className="block text-xs text-slate-500">
-                    {t('answerPrompt')}
-                    <textarea
-                      className="mt-1 w-full rounded-xl border border-divider bg-canvas p-2 text-sm"
-                      maxLength={2000}
-                      onChange={(event) =>
-                        setAnswerDrafts((current) => ({
-                          ...current,
-                          [post.id]: event.target.value,
-                        }))
-                      }
-                      value={answerDrafts[post.id] ?? ''}
-                    />
-                  </label>
-
-                  <button
-                    className="rounded-full border border-brand-200 px-3 py-1.5 text-xs font-bold"
-                    disabled={
-                      busy === post.id ||
-                      !(answerDrafts[post.id] ?? '').trim()
-                    }
-                    onClick={() => void answer(post.id)}
-                    type="button"
-                  >
-                    {t('submitAnswer')} · +5 {t('points')}
-                  </button>
+                  {post.answers.length > 0 && (
+                    <div className="mt-2 space-y-2">
+                      {post.answers.slice(0, 2).map((item, index) => (
+                        <div className="rounded-lg bg-white px-2.5 py-2" key={`${post.id}-${index}`}>
+                          <p className="text-[10px] font-bold text-brand-700">@{item.username}</p>
+                          <p className="mt-1 line-clamp-3 whitespace-pre-wrap text-xs leading-5 text-slate-600">{item.body}</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {loggedIn && !post.answers.some((item) => item.authorId === currentUserId) ? (
+                    <details className="mt-2 group/comment">
+                      <summary className="cursor-pointer list-none rounded-full border border-brand-200 bg-white px-3 py-2 text-center text-[10px] font-extrabold text-brand-700 transition hover:bg-brand-50">
+                        {t('answerPrompt')}
+                      </summary>
+                      <div className="mt-2 space-y-2">
+                        <textarea
+                          className="min-h-20 w-full rounded-xl border border-divider bg-white p-2.5 text-xs outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10"
+                          maxLength={2000}
+                          onChange={(event) => setAnswerDrafts((current) => ({ ...current, [post.id]: event.target.value }))}
+                          placeholder={t('answerPrompt')}
+                          value={answerDrafts[post.id] ?? ''}
+                        />
+                        <button className="w-full rounded-full bg-brand-700 px-3 py-2.5 text-[10px] font-extrabold text-white disabled:opacity-50" disabled={busy === post.id || !(answerDrafts[post.id] ?? '').trim()} onClick={() => void answer(post.id)} type="button">
+                          {busy === post.id ? t('working') : t('submitAnswer')}
+                        </button>
+                        <p className="text-[9px] leading-4 text-slate-400">{t('oneAnswerReward')}</p>
+                      </div>
+                    </details>
+                  ) : !loggedIn ? (
+                    <Link className="mt-2 inline-flex text-[10px] font-bold text-brand-700 underline" href="/login">{t('loginDownload')}</Link>
+                  ) : null}
                 </div>
 
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-                  <span className="text-xs text-slate-400">
-                    @{post.author.username} ·{' '}
-                    {new Date(post.createdAt).toLocaleDateString()}
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-divider pt-3">
+                  <span className="text-[10px] text-slate-400">
+                    @{post.author.username} · {new Date(post.createdAt).toLocaleDateString()}
                   </span>
 
                   <div className="flex gap-3">
@@ -362,6 +391,7 @@ export function CommunityBoard({
                       </button>
                     )}
                   </div>
+                </div>
                 </div>
               </article>
             ))}
