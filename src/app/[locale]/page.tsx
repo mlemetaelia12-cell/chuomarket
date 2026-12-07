@@ -204,14 +204,19 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
       {/* SEARCH AND FILTERS                                  */}
       {/* ================================================== */}
 
-      <section className="rounded-3xl border border-divider bg-surface p-4 shadow-card sm:p-5">
-        <div className="mb-4">
-          <p className="text-xs font-bold uppercase tracking-[0.16em] text-ink-muted">
-            {isSwahili ? 'Gundua' : 'Explore'}
-          </p>
-          <h2 className="mt-1 text-lg font-extrabold text-ink">
-            {isSwahili ? 'Tafuta unachohitaji' : 'Find what you need'}
-          </h2>
+      <section className="rounded-2xl border border-divider bg-white p-3 shadow-sm sm:p-4">
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <div>
+            <p className="text-[9px] font-black uppercase tracking-[0.18em] text-brand-700">
+              {isSwahili ? 'GUNDUA SOKO' : 'EXPLORE MARKETPLACE'}
+            </p>
+            <h2 className="mt-1 text-base font-extrabold tracking-tight text-ink">
+              {isSwahili ? 'Tafuta unachohitaji' : 'Find what you need'}
+            </h2>
+          </div>
+          <span className="hidden rounded-full bg-slate-50 px-3 py-1.5 text-[10px] font-bold text-slate-500 sm:inline-flex">
+            {isSwahili ? 'Chuja bidhaa' : 'Refine results'}
+          </span>
         </div>
 
         <BrowseFilters
