@@ -120,7 +120,7 @@ export default async function PlansPage({
       <div className="mx-auto max-w-6xl space-y-7">
 
         {/* Cinematic plans header */}
-        <header className="relative isolate overflow-hidden rounded-[30px] bg-cinematic-gradient p-6 text-white shadow-cinematic sm:p-9">
+        <header className="relative isolate overflow-hidden rounded-[26px] bg-cinematic-gradient p-5 text-white shadow-cinematic sm:p-7">
           <div className="pointer-events-none absolute -right-20 -top-24 -z-10 size-80 rounded-full bg-violet/35 blur-3xl" />
           <div className="pointer-events-none absolute -bottom-28 left-1/3 -z-10 size-72 rounded-full bg-lime/10 blur-3xl" />
 
@@ -299,14 +299,14 @@ export default async function PlansPage({
           </div>
 
           {availablePlans.length > 0 ? (
-            <div className="grid items-stretch gap-5 md:grid-cols-2 xl:grid-cols-3">
+            <div className="grid items-stretch gap-3 md:grid-cols-2 xl:grid-cols-3">
               {availablePlans.map((plan) => {
                 const isBusiness = plan.businessBadge;
                 const isUnlimited = plan.listingLimit === null;
 
                 return (
                   <article
-                    className={`relative flex flex-col overflow-hidden rounded-[28px] border p-5 shadow-card transition duration-200 hover:-translate-y-1 hover:shadow-card-hover sm:p-6 ${
+                    className={`relative flex flex-col overflow-hidden rounded-2xl border p-4 shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-xl sm:p-5 ${
                       isBusiness
                         ? 'border-brand-800 bg-brand-950 text-white'
                         : 'border-divider bg-white text-ink'
@@ -318,7 +318,7 @@ export default async function PlansPage({
                         <div className="pointer-events-none absolute -right-16 -top-16 size-48 rounded-full bg-violet/30 blur-3xl" />
 
                         <div className="absolute right-5 top-5 rounded-full border border-lime/20 bg-lime/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-lime">
-                          {isSwahili ? 'Biashara' : 'Business'}
+                          {isSwahili ? 'Beji ya biashara' : 'Business seller badge'}
                         </div>
                       </>
                     )}
@@ -336,7 +336,7 @@ export default async function PlansPage({
                         )}
                       </div>
 
-                      <h3 className="mt-5 text-xl font-extrabold">
+                      <h3 className="mt-4 text-lg font-extrabold">
                         {plan.name}
                       </h3>
 
@@ -348,25 +348,25 @@ export default async function PlansPage({
                         })}
                       </p>
 
-                      <div className="mt-6 flex items-baseline gap-1">
+                      <div className="mt-4 flex items-baseline gap-1">
                         <span className={`text-sm font-bold ${
                           isBusiness ? 'text-white/55' : 'text-slate-400'
                         }`}>
                           TSh
                         </span>
 
-                        <span className={`text-3xl font-black tracking-tight sm:text-4xl ${
+                        <span className={`text-2xl font-black tracking-tight sm:text-3xl ${
                           isBusiness ? 'text-lime' : 'text-violet'
                         }`}>
                           {plan.priceTsh.toLocaleString('en-TZ')}
                         </span>
                       </div>
 
-                      <div className={`my-6 h-px ${
+                      <div className={`my-4 h-px ${
                         isBusiness ? 'bg-white/10' : 'bg-divider'
                       }`} />
 
-                      <ul className="space-y-4">
+                      <ul className="space-y-2.5">
                         <li className="flex items-start gap-3">
                           <span className={`mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full ${
                             isBusiness
@@ -434,7 +434,7 @@ export default async function PlansPage({
                       </ul>
                     </div>
 
-                    <div className="relative mt-auto pt-8">
+                    <div className="relative mt-auto pt-5">
                       <PlanCheckout
                         planCode={plan.code}
                         listingId={listingId}
