@@ -346,7 +346,9 @@
     "submitAnswer": "Post answer",
     "answerReward": "Answer posted. You earned 5 points.",
     "points": "points",
-    "answers": "Answers"
+    "answers": "Answers",
+    "alreadyAnswered": "You have already answered this post",
+    "oneAnswerReward": "One answer per post. Points are awarded once only."
   },
   "Growth": {
     "eyebrow": "CHUO REWARDS",
