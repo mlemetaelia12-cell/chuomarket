@@ -181,22 +181,13 @@ export default async function MyListingsPage() {
     : 0;
 
   const counts = {
-    published: rows.filter(
-      (item) => item.status === 'published',
-    ).length,
-
-    draft: rows.filter(
-      (item) => item.status === 'draft',
-    ).length,
-
-    sold: rows.filter(
-      (item) => item.status === 'sold',
-    ).length,
-
-    hidden: rows.filter(
-      (item) => item.status === 'hidden',
-    ).length,
+    published: rows.filter((item) => item.status === 'published').length,
+    draft: rows.filter((item) => item.status === 'draft').length,
+    sold: rows.filter((item) => item.status === 'sold').length,
+    hidden: rows.filter((item) => item.status === 'hidden').length,
   };
+  const totalViews = rows.reduce((sum, item) => sum + Number(item.views), 0);
+  const totalWhatsappClicks = rows.reduce((sum, item) => sum + Number(item.whatsappClicks), 0);
 
   const items = rows.map((item) => ({
     id: item.id,
@@ -249,6 +240,18 @@ export default async function MyListingsPage() {
       icon: Eye,
       iconClass: 'bg-slate-100 text-slate-600',
     },
+    {
+      key: 'views',
+      value: totalViews,
+      icon: Eye,
+      iconClass: 'bg-sky-50 text-sky-700',
+    },
+    {
+      key: 'whatsappClicks',
+      value: totalWhatsappClicks,
+      icon: MessageCircle,
+      iconClass: 'bg-emerald-50 text-emerald-700',
+    },
   ] as const;
 
   return (
@@ -256,7 +259,7 @@ export default async function MyListingsPage() {
       <div className="mx-auto max-w-6xl space-y-7">
 
         {/* Dashboard header */}
-        <header className="relative isolate overflow-hidden rounded-[30px] bg-cinematic-gradient p-6 text-white shadow-cinematic sm:p-9">
+        <header className="relative isolate overflow-hidden rounded-[26px] bg-cinematic-gradient p-5 text-white shadow-cinematic sm:p-7">
           <div className="pointer-events-none absolute -right-20 -top-24 -z-10 size-80 rounded-full bg-violet/35 blur-3xl" />
           <div className="pointer-events-none absolute -bottom-28 left-1/3 -z-10 size-72 rounded-full bg-lime/10 blur-3xl" />
 
@@ -287,85 +290,55 @@ export default async function MyListingsPage() {
             </Link>
           </div>
 
-          <div className="relative mt-8 flex flex-wrap items-center gap-4 border-t border-white/10 pt-5 text-xs font-semibold text-white/55">
-            <span className="flex items-center gap-2">
-              <span className="size-2 rounded-full bg-lime shadow-[0_0_10px_#C7F36B]" />
-              CHUOBASKET™
-            </span>
-            <span>
-              {locale === 'sw' ? 'Dashibodi ya muuzaji' : 'Seller workspace'}
-            </span>
+          <div className="relative mt-5 flex items-center gap-2 border-t border-white/10 pt-4 text-[10px] font-bold text-white/55">
+            <span className="size-2 rounded-full bg-lime shadow-[0_0_10px_#C7F36B]" />
+            CHUOBASKET™
+            <span className="text-white/25">/</span>
+            {locale === 'sw' ? 'Dashibodi ya muuzaji' : 'Seller workspace'}
           </div>
         </header>
 
         {/* Current subscription */}
-        <section className="relative overflow-hidden rounded-[28px] border border-divider bg-white p-5 shadow-card sm:p-7">
-          <div className="pointer-events-none absolute -right-14 -top-20 size-56 rounded-full bg-violet/10 blur-3xl" />
-
-          <div className="relative flex flex-wrap items-start justify-between gap-4">
-            <div className="flex min-w-0 items-start gap-4">
-              <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-violet/10 text-violet">
-                <CreditCard className="size-6" />
+        {currentPlan ? (
+          <section className="relative overflow-hidden rounded-[24px] border border-emerald-200 bg-white p-4 shadow-sm sm:p-5">
+            <div className="pointer-events-none absolute -right-10 -top-14 size-48 rounded-full bg-emerald-100/70 blur-3xl" />
+            <div className="relative flex flex-wrap items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700"><CheckCircle2 className="size-5" /></span>
+                <div className="min-w-0">
+                  <p className="text-[9px] font-black uppercase tracking-[0.16em] text-emerald-700">{locale === 'sw' ? 'MPANGO UNAOTUMIKA' : 'ACTIVE SELLER PLAN'}</p>
+                  <h2 className="mt-1 truncate text-base font-extrabold text-ink">{currentPlan.planName}</h2>
+                  <p className="mt-0.5 text-xs text-slate-500">{t('daysRemaining', { days: daysRemaining })}</p>
+                </div>
               </div>
-
-              <div className="min-w-0">
-                <p className="text-xs font-bold uppercase tracking-[0.16em] text-slate-400">
-                  {t('currentPlan')}
-                </p>
-
-                <h2 className="mt-2 text-xl font-extrabold text-ink">
-                  {currentPlan?.planName ?? t('noActivePlan')}
-                </h2>
-
-                <p className="mt-1 text-sm leading-6 text-slate-500">
-                  {currentPlan
-                    ? t('daysRemaining', { days: daysRemaining })
-                    : t('choosePlan')}
-                </p>
-              </div>
+              <Link className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-[10px] font-extrabold text-emerald-800 transition hover:bg-emerald-100" href="/plans">{t('renew')}<ArrowRight className="size-3.5" /></Link>
             </div>
-
-            <Link
-              className="inline-flex items-center gap-2 rounded-full border border-violet/30 bg-violet/5 px-4 py-2.5 text-sm font-bold text-violet transition hover:bg-violet/10"
-              href="/plans"
-            >
-              {t('renew')}
-              <ArrowRight className="size-4" />
-            </Link>
-          </div>
-
-          <div className="relative mt-6">
-            <div className="h-3 overflow-hidden rounded-full bg-slate-100">
-              <div
-                className="h-full rounded-full bg-button-gradient transition-all duration-500"
-                style={{ width: `${progress}%` }}
-              />
+            <div className="relative mt-4 h-2 overflow-hidden rounded-full bg-slate-100">
+              <div className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-lime transition-all" style={{ width: `${progress}%` }} />
             </div>
-
-            {currentPlan ? (
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-                <span>
-                  {locale === 'sw'
-                    ? `${progress}% ya muda wa mpango imebaki`
-                    : `${progress}% of plan duration remaining`}
-                </span>
-
-                <span className="flex items-center gap-1.5">
-                  <CalendarDays className="size-3.5" />
-                  {t('planExpires', {
-                    date: currentPlan.until.toLocaleDateString(locale),
-                  })}
-                </span>
+            <div className="mt-2 flex flex-wrap justify-between gap-2 text-[10px] text-slate-500">
+              <span>{locale === 'sw' ? `${progress}% ya muda imebaki` : `${progress}% time remaining`}</span>
+              <span className="inline-flex items-center gap-1"><CalendarDays className="size-3" />{t('planExpires', { date: currentPlan.until.toLocaleDateString(locale) })}</span>
+            </div>
+          </section>
+        ) : (
+          <section className="relative isolate overflow-hidden rounded-[24px] bg-brand-950 p-5 text-white shadow-cinematic sm:p-6">
+            <div className="pointer-events-none absolute -right-12 -top-16 -z-10 size-56 rounded-full bg-violet/35 blur-3xl" />
+            <div className="pointer-events-none absolute -bottom-24 left-1/3 -z-10 size-56 rounded-full bg-lime/15 blur-3xl" />
+            <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex min-w-0 items-start gap-3">
+                <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/10 text-lime"><Sparkles className="size-5" /></span>
+                <div className="min-w-0">
+                  <p className="text-[9px] font-black uppercase tracking-[0.18em] text-lime">{locale === 'sw' ? 'ANZA KUUZA' : 'READY TO GROW'}</p>
+                  <h2 className="mt-1 text-lg font-black">{t('noActivePlan')}</h2>
+                  <p className="mt-1 max-w-lg text-xs leading-5 text-white/65">{locale === 'sw' ? 'Huna kifurushi kinachoendelea. Chagua mpango unaokufaa ili uchapishe matangazo na kukuza biashara yako.' : 'You do not have an active plan yet. Explore seller plans to publish listings and grow your store.'}</p>
+                </div>
               </div>
-            ) : (
-              <p className="mt-3 text-xs leading-5 text-slate-400">
-                {locale === 'sw'
-                  ? 'Unaweza kuendelea kuandaa tangazo lako kabla ya kuchagua mpango wa kuchapisha.'
-                  : 'You can prepare your listing before choosing a plan to publish it.'}
-              </p>
-            )}
-          </div>
-        </section>
+              <Link className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-full bg-lime px-5 py-2.5 text-xs font-black text-brand-950 transition hover:-translate-y-0.5 hover:brightness-105" href="/plans">{locale === 'sw' ? 'Angalia vifurushi' : 'Explore plans'}<ArrowRight className="size-4" /></Link>
+            </div>
+            <p className="relative mt-4 border-t border-white/10 pt-3 text-[10px] text-white/45">{locale === 'sw' ? 'Unaweza kuanza kuandaa tangazo lako kabla ya kuchagua mpango.' : 'You can prepare a draft listing before selecting a plan.'}</p>
+          </section>
+        )}
 
         {/* Ending soon warning */}
         {endingSoon && (
@@ -402,18 +375,18 @@ export default async function MyListingsPage() {
         )}
 
         {/* Listing statistics */}
-        <section className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
+        <section className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-6 sm:gap-3">
           {statCards.map((stat) => {
             const Icon = stat.icon;
 
             return (
               <article
-                className="rounded-[24px] border border-divider bg-white p-4 shadow-card transition hover:-translate-y-0.5 hover:shadow-card-hover sm:p-5"
+                className="rounded-2xl border border-divider bg-white p-3.5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-card-hover sm:p-4"
                 key={stat.key}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-xs font-semibold leading-5 text-slate-500">
-                    {t(`counts.${stat.key}`)}
+                  <p className="text-[10px] font-semibold leading-4 text-slate-500">
+                    {stat.key === 'views' ? t('views') : stat.key === 'whatsappClicks' ? t('whatsappClicks') : t(`counts.${stat.key}`)}
                   </p>
 
                   <span className={`flex size-9 items-center justify-center rounded-xl ${stat.iconClass}`}>
@@ -421,7 +394,7 @@ export default async function MyListingsPage() {
                   </span>
                 </div>
 
-                <p className="mt-4 text-3xl font-black tracking-tight text-ink tabular-nums">
+                <p className="mt-3 text-2xl font-black tracking-tight text-ink tabular-nums">
                   {stat.value}
                 </p>
               </article>
@@ -532,35 +505,17 @@ export default async function MyListingsPage() {
         </section>
 
         {/* Seller support footer */}
-        <section className="overflow-hidden rounded-[26px] bg-cinematic-gradient p-5 text-white shadow-cinematic sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-4">
+        <section className="relative isolate overflow-hidden rounded-2xl bg-gradient-to-r from-brand-950 via-brand-900 to-violet-900 p-4 text-white shadow-cinematic sm:p-5">
+          <div className="pointer-events-none absolute -right-10 -top-16 -z-10 size-40 rounded-full bg-violet/30 blur-3xl" />
+          <div className="relative flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3">
-              <span className="flex size-11 items-center justify-center rounded-2xl bg-white/10 text-lime">
-                <MessageCircle className="size-5" />
-              </span>
-
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/10 text-lime"><TrendingUp className="size-5" /></span>
               <div>
-                <p className="text-sm font-extrabold">
-                  {locale === 'sw'
-                    ? 'Endelea kukuza biashara yako.'
-                    : 'Keep growing your marketplace.'}
-                </p>
-
-                <p className="mt-1 text-xs text-white/60">
-                  {locale === 'sw'
-                    ? 'Ongeza tangazo jipya sokoni.'
-                    : 'Add another item to your marketplace.'}
-                </p>
+                <p className="text-sm font-extrabold">{locale === 'sw' ? 'Endelea kukuza soko lako' : 'Keep growing your marketplace'}</p>
+                <p className="mt-1 text-[10px] leading-4 text-white/60">{locale === 'sw' ? 'Ongeza bidhaa mpya na uwafikie wanunuzi zaidi.' : 'Add another item and reach more campus buyers.'}</p>
               </div>
             </div>
-
-            <Link
-              className="inline-flex items-center gap-2 rounded-full bg-lime px-5 py-2.5 text-xs font-extrabold text-brand-950 transition hover:brightness-105"
-              href="/sell"
-            >
-              <Plus className="size-4" />
-              {t('createListing')}
-            </Link>
+            <Link className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-lime px-4 py-2.5 text-[10px] font-black text-brand-950 transition hover:brightness-105" href="/sell"><Plus className="size-4" />{t('createListing')}</Link>
           </div>
         </section>
       </div>
