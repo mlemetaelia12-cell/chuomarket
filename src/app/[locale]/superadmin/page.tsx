@@ -5,14 +5,17 @@ export default async function SuperadminPage() {
   await requireRole(['superadmin'] as const);
   return (
     <section className="space-y-6">
-      <header className="rounded-3xl border border-divider bg-white p-6 shadow-card sm:p-8">
-        <p className="text-xs font-bold uppercase tracking-[0.18em] text-brand-700">
-          Chuobasket · Platform operations
-        </p>
-        <h1 className="mt-2 text-2xl font-extrabold text-ink sm:text-3xl">Superadmin workspace</h1>
-        <p className="mt-2 text-sm leading-6 text-slate-500">
-          Platform-level reports, users, subscription plan pricing and order oversight.
-        </p>
+      <header className="relative isolate overflow-hidden rounded-[28px] bg-gradient-to-br from-[#070F28] via-[#172554] to-[#312E81] p-5 text-white shadow-2xl sm:p-8">
+        <div className="pointer-events-none absolute -right-20 -top-20 size-72 rounded-full bg-fuchsia-500/20 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-24 left-1/3 size-60 rounded-full bg-cyan-400/20 blur-3xl" />
+        <div className="relative flex flex-wrap items-end justify-between gap-5">
+          <div>
+            <p className="inline-flex items-center gap-2 rounded-full border border-fuchsia-200/20 bg-white/10 px-3 py-1.5 text-[9px] font-black uppercase tracking-[0.2em] text-fuchsia-100">CHUOBASKET · ROOT ACCESS</p>
+            <h1 className="mt-4 text-2xl font-black tracking-tight sm:text-4xl">Superadmin command center</h1>
+            <p className="mt-2 max-w-2xl text-xs leading-5 text-white/65">Platform intelligence, user governance, subscription plans and payment oversight.</p>
+          </div>
+          <span className="rounded-2xl border border-fuchsia-200/20 bg-white/10 px-4 py-3 text-[10px] font-extrabold uppercase tracking-widest text-fuchsia-100">PRIVILEGED</span>
+        </div>
       </header>
       <AdminConsole superadmin />
     </section>
