@@ -4,7 +4,6 @@ import Image from 'next/image';
 import { useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import {
-  CheckCircle2,
   Eye,
   ImageIcon,
   MessageCircle,
