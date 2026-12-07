@@ -24,7 +24,7 @@ export function UniversityPicker({ value, onChange, isSwahili = false, id = 'uni
   const regions = Array.from(new Set(filtered.map((item) => item.region)));
 
   return (
-    <div className="relative">
+    <div className={`relative ${open ? "z-[100]" : "z-0"}`}>
       <button
         aria-expanded={open}
         aria-haspopup="listbox"
@@ -48,7 +48,7 @@ export function UniversityPicker({ value, onChange, isSwahili = false, id = 'uni
       </button>
 
       {open && (
-        <div className="absolute left-0 right-0 top-[calc(100%+8px)] z-50 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl shadow-slate-900/15">
+        <div className="absolute left-0 right-0 top-[calc(100%+8px)] z-[110] overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900 opacity-100 shadow-2xl shadow-slate-900/20 [backdrop-filter:none]">
           <div className="border-b border-divider bg-slate-50/80 p-3">
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
@@ -73,7 +73,7 @@ export function UniversityPicker({ value, onChange, isSwahili = false, id = 'uni
                   return (
                     <button
                       aria-selected={active}
-                      className={`flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-left transition hover:bg-slate-50 ${active ? 'bg-violet-50' : ''}`}
+                      className={`flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-left text-slate-900 transition hover:bg-slate-50 ${active ? 'bg-violet-50' : 'bg-white'}`}
                       key={item.id}
                       onClick={() => { onChange(item.id); setOpen(false); setQuery(''); }}
                       role="option"
