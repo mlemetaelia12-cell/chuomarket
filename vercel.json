@@ -1,5 +1,8 @@
 {
   "crons": [
-    { "path": "/api/cron/hardening", "schedule": "15 2 * * *" }
+    {
+      "path": "/api/cron/hardening",
+      "schedule": "0 * * * *"
+    }
   ]
 }
