@@ -22,13 +22,13 @@ export function AppSplashScreen() {
       className="fixed inset-0 z-[9999] overflow-hidden bg-[#061A4D]"
       role="status"
     >
-      <div className="absolute inset-0 md:left-1/2 md:w-[min(560px,70vw)] md:-translate-x-1/2">
+      <div className="absolute inset-0 flex items-center justify-center px-2 py-10 sm:px-4">
         <Image
           alt="Chuobasket cinematic student splash screen"
-          className="object-cover"
+          className="object-contain"
           fill
           priority
-          sizes="(max-width: 767px) 100vw, 560px"
+          sizes="100vw"
           src="/chuo-market-splash-screen.jpg"
           unoptimized
         />
