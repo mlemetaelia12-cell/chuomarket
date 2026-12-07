@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Check, ChevronDown, Globe2 } from 'lucide-react';
-import { useSearchParams } from 'next/navigation';
 import { usePathname, useRouter } from '@/i18n/navigation';
 
 export function LanguageSwitcher() {
@@ -11,15 +10,12 @@ export function LanguageSwitcher() {
   const t = useTranslations('Navigation');
   const pathname = usePathname();
   const router = useRouter();
-  const searchParams = useSearchParams();
   const [open, setOpen] = useState(false);
 
   function changeLanguage(nextLocale: 'en' | 'sw') {
     setOpen(false);
     if (nextLocale === locale) return;
-    const query = searchParams.toString();
-    const href = query ? `${pathname}?${query}` : pathname;
-    router.replace(href, { locale: nextLocale, scroll: false });
+    router.replace(pathname, { locale: nextLocale, scroll: false });
   }
 
   return (
