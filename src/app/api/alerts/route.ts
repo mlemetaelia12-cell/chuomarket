@@ -16,7 +16,7 @@ const schema = z.object({
   trustLabel: z.enum(['community', 'unverified', 'official']).optional(),
   sourceName: z.string().trim().max(180).optional().nullable(),
   sourceUrl: z.string().url().max(1000).refine((value) => new URL(value).protocol === 'https:', 'HTTPS is required').optional().nullable(),
-  expiresAt: z.string().datetime().optional().nullable(),
+  expiresAt: z.string().datetime(),
 });
 
 export async function GET(request: Request) {
@@ -44,8 +44,12 @@ export async function POST(request: Request) {
   const requestedTrust = parsed.data.trustLabel ?? 'community';
   if (requestedTrust === 'official' && !admin) return NextResponse.json({ error: 'official_permission_required' }, { status: 403 });
   if (requestedTrust === 'official' && !parsed.data.sourceName && !parsed.data.sourceUrl) return NextResponse.json({ error: 'official_source_required' }, { status: 400 });
-  const expiresAt = parsed.data.expiresAt ? new Date(parsed.data.expiresAt) : null;
-  if (expiresAt && expiresAt <= new Date()) return NextResponse.json({ error: 'expiry_must_be_future' }, { status: 400 });
+  const now = new Date();
+  const expiresAt = new Date(parsed.data.expiresAt);
+  const maximumExpiry = new Date(now.getTime() + 60 * 24 * 60 * 60 * 1000);
+  if (expiresAt <= now || expiresAt > maximumExpiry) {
+    return NextResponse.json({ error: 'expiry_out_of_range' }, { status: 400 });
+  }
   const [created] = await db.insert(campusAlerts).values({
     publisherId: user.id, title: parsed.data.title, description: parsed.data.description,
     category: parsed.data.category, university: parsed.data.university || null, campus: parsed.data.campus || null,
