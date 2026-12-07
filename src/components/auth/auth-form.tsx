@@ -298,7 +298,7 @@ export function AuthForm({ mode }: AuthFormProps) {
           </div>
         </header>
 
-        <section className="overflow-hidden rounded-[28px] border border-white bg-white p-4 shadow-[0_18px_65px_rgba(35,30,70,.08)] sm:p-7">
+        <section className="relative overflow-visible rounded-[28px] border border-white bg-white p-4 shadow-[0_18px_65px_rgba(35,30,70,.08)] sm:p-7">
           <div className="mb-5">
             <div className="inline-flex items-center gap-1.5 rounded-full border border-violet-100 bg-violet-50 px-2.5 py-1 text-[9px] font-black uppercase tracking-[0.16em] text-violet-800">
               <GraduationCap className="size-3.5" />
@@ -363,7 +363,7 @@ export function AuthForm({ mode }: AuthFormProps) {
 
           <form className="space-y-4" onSubmit={submit}>
             {isSignup && (
-              <div className="auth-field">
+              <div className="auth-field relative z-30">
                 <label className={labelClass} htmlFor="auth-university">
                   <span className="flex size-5 items-center justify-center rounded-md bg-amber-100 text-[9px] font-black text-amber-900">01</span>
                   {isSwahili ? 'Chuo unachosoma' : 'Your university'}
