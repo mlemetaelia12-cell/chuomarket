@@ -346,7 +346,9 @@
     "submitAnswer": "Tuma jibu",
     "answerReward": "Jibu limetumwa. Umepata pointi 5.",
     "points": "pointi",
-    "answers": "Majibu"
+    "answers": "Majibu",
+    "alreadyAnswered": "Umesha jibu chapisho hili",
+    "oneAnswerReward": "Unaweza kutuma jibu moja kwa chapisho hili. Pointi hutolewa mara moja tu."
   },
   "Growth": {
     "eyebrow": "ZAWADI ZA CHUO",
