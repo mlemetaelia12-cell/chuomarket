@@ -514,7 +514,14 @@
     "report": "Report alert",
     "safety": "Do not forward unverified claims as facts. Confirm deadlines, payment instructions and scholarship details with the university or original source.",
     "filter": "Filter alerts",
-    "allCampuses": "All campuses"
+    "allCampuses": "All campuses",
+    "expiresInOneDay": "1 day",
+    "expiresInThreeDays": "3 days",
+    "expiresInSevenDays": "7 days",
+    "expiresInFourteenDays": "14 days",
+    "expiresInThirtyDays": "30 days",
+    "expiresInSixtyDays": "60 days",
+    "expiryAutoDelete": "This alert will be permanently removed after the selected expiry."
   },
   "Services": {
     "eyebrow": "STUDENT SERVICES",
