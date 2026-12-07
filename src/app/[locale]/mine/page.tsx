@@ -22,6 +22,7 @@ import {
   Package,
   Plus,
   Sparkles,
+  TrendingUp,
 } from 'lucide-react';
 
 import { db } from '@/db';
