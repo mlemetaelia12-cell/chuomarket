@@ -109,7 +109,14 @@ export function V2Moderation() {
         {data.pendingMaterials.length === 0 ? <p className="rounded-2xl border border-divider bg-white p-4 text-sm text-ink-muted">{t('noPendingMaterials')}</p> : (
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{data.pendingMaterials.map((material) => (
           <article className="flex min-w-0 flex-col justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg" key={material.id}>
-            <div className="min-w-0"><h3 className="font-bold text-ink">{material.title}</h3><p className="mt-1 text-xs text-ink-muted">{material.university} · {material.program} · {material.subject}</p><p className="text-xs text-ink-muted">{t('uploadedBy', { name: material.uploader.username })}</p></div>
+            <div className="min-w-0 space-y-2">
+              <h3 className="font-bold text-ink">{material.title}</h3>
+              <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
+                <iframe className="h-52 w-full bg-white" loading="lazy" src={`/api/library/${material.id}/download?preview=1#page=1&toolbar=0&navpanes=0`} title={`${material.title} PDF cover preview`} />
+              </div>
+              <p className="text-xs text-ink-muted">{material.university} · {material.program} · {material.subject}</p>
+              <p className="text-xs text-ink-muted">{t('uploadedBy', { name: material.uploader.username })}</p>
+            </div>
             <div className="flex flex-wrap gap-2"><button className="rounded-lg bg-electric px-3 py-2 text-xs font-bold text-navy-950" disabled={busy} onClick={() => void run({ action: 'moderate_material', materialId: material.id, status: 'approved' })} type="button">{t('approve')}</button><button className="rounded-lg border border-divider px-3 py-2 text-xs font-semibold" disabled={busy} onClick={() => void run({ action: 'moderate_material', materialId: material.id, status: 'rejected' })} type="button">{t('reject')}</button></div>
           </article>
           ))}</div>
