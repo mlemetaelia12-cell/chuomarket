@@ -151,7 +151,7 @@ export function ListingActions({ id, status }: Props) {
         {status === 'draft' && (
           <>
             <button
-              className="inline-flex items-center justify-center gap-2 rounded-full border border-blue-200 bg-white px-4 py-2 text-xs font-bold text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex items-center justify-center gap-2 rounded-full border border-blue-200 bg-white px-2.5 py-1.5 text-[10px] font-bold text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
               disabled={busy}
               onClick={() => router.push(`/sell/${id}/edit`)}
               type="button"
@@ -160,7 +160,7 @@ export function ListingActions({ id, status }: Props) {
             </button>
 
             <button
-              className="inline-flex items-center justify-center gap-2 rounded-full bg-blue-700 px-4 py-2 text-xs font-bold text-white shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex items-center justify-center gap-2 rounded-full bg-blue-700 px-2.5 py-1.5 text-[10px] font-bold text-white shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
               disabled={busy}
               onClick={openPublishDialog}
               type="button"
@@ -170,7 +170,7 @@ export function ListingActions({ id, status }: Props) {
             </button>
 
             <button
-              className="inline-flex items-center justify-center gap-2 rounded-full border border-rose-200 bg-white px-4 py-2 text-xs font-semibold text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex items-center justify-center gap-2 rounded-full border border-rose-200 bg-white px-2.5 py-1.5 text-[10px] font-semibold text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 disabled:cursor-not-allowed disabled:opacity-50"
               disabled={busy}
               onClick={() => void run(`/api/listings/${id}`, 'DELETE')}
               type="button"
