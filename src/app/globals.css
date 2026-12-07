@@ -8,11 +8,11 @@
   --cm-blue-deep: #12558c;
   --cm-green: #239b62;
   --cm-orange: #f39a32;
-  --cm-canvas: #f5f7fa;
+  --cm-canvas: #f8f7fc;
   --cm-white: #ffffff;
-  --cm-ink: #172b3a;
+  --cm-ink: #20243a;
   --cm-muted: #64748b;
-  --cm-border: #e5eaf0;
+  --cm-border: #e9e6f1;
 }
 
 * {
@@ -79,7 +79,7 @@ a {
 }
 
 ::selection {
-  background: var(--cm-blue);
+  background: #6d28d9;
   color: var(--cm-white);
 }
 
