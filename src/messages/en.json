@@ -348,7 +348,14 @@
     "points": "points",
     "answers": "Answers",
     "alreadyAnswered": "You have already answered this post",
-    "oneAnswerReward": "One answer per post. Points are awarded once only."
+    "oneAnswerReward": "One answer per post. Points are awarded once only.",
+    "previewReady": "PDF preview ready",
+    "confirmFound": "Have you successfully found the item? This will permanently remove the post and its photo.",
+    "confirmDeleteMaterial": "Permanently delete this PDF post and file?",
+    "foundRemoved": "Marked as found. The post and its uploaded photo have been deleted.",
+    "deletedByOwner": "Your PDF post and uploaded file have been deleted.",
+    "deleteMyPdf": "Delete my PDF",
+    "foundIt": "I found it"
   },
   "Growth": {
     "eyebrow": "CHUO REWARDS",
