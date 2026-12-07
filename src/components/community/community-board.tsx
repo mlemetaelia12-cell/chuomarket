@@ -8,6 +8,7 @@ import { Link, useRouter } from '@/i18n/navigation';
 
 type Post = {
   id: string;
+  authorId: string;
   type: 'material' | 'room' | 'lost_found';
   title: string;
   description: string;
@@ -92,6 +93,22 @@ export function CommunityBoard({
 
       setAnswerDrafts((current) => ({ ...current, [id]: '' }));
       setNotice(t('answerReward'));
+      router.refresh();
+    } catch {
+      setNotice(t('actionError'));
+    } finally {
+      setBusy('');
+    }
+  }
+
+  async function removeOwnPost(id: string, found = false) {
+    const message = found ? t('confirmFound') : t('confirmDeleteMaterial');
+    if (!window.confirm(message)) return;
+    setBusy(id);
+    try {
+      const response = await fetch(`/api/community/${id}`, { method: 'DELETE' });
+      if (!response.ok) throw new Error();
+      setNotice(found ? t('foundRemoved') : t('deletedByOwner'));
       router.refresh();
     } catch {
       setNotice(t('actionError'));
@@ -350,8 +367,18 @@ export function CommunityBoard({
                     @{post.author.username} · {new Date(post.createdAt).toLocaleDateString()}
                   </span>
 
-                  <div className="flex gap-3">
-                    <button
+                  <div className="flex flex-wrap items-center justify-end gap-3">
+                    {post.authorId === currentUserId && post.type === 'material' && (
+                      <button className="text-xs font-bold text-rose-700 underline" disabled={busy === post.id} onClick={() => void removeOwnPost(post.id)} type="button">
+                        {t('deleteMyPdf')}
+                      </button>
+                    )}
+                    {post.authorId === currentUserId && post.type === 'lost_found' && post.postStatus !== 'resolved' && (
+                      <button className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-1.5 text-[10px] font-extrabold text-emerald-700" disabled={busy === post.id} onClick={() => void removeOwnPost(post.id, true)} type="button">
+                        {t('foundIt')}
+                      </button>
+                    )}
+                    {post.authorId !== currentUserId && <button
                       className="text-xs font-semibold text-slate-600 underline"
                       disabled={busy === post.id}
                       onClick={() => void report(post.id)}
@@ -359,7 +386,7 @@ export function CommunityBoard({
                     >
                       <ShieldAlert className="mr-1 inline h-3.5 w-3.5" />
                       {t('report')}
-                    </button>
+                    </button>}
 
                     {post.type === 'material' && (
                       <button
