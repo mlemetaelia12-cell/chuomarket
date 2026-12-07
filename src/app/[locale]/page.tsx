@@ -47,7 +47,7 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
   const sort: 'newest' | 'price_asc' | 'price_desc' =
     params.sort === 'price_asc' || params.sort === 'price_desc' ? params.sort : 'newest';
 
-  const page = Math.max(1, Math.min(10000, Number(params.page) || 1));
+  const page = Math.max(1, Math.min(50, Number(params.page) || 1));
 
   const pageSize = 12;
   const conditions = [eq(listings.status, 'published')];
@@ -101,8 +101,8 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
     db.query.listings.findMany({
       where,
       orderBy,
-      limit: pageSize,
-      offset: (page - 1) * pageSize,
+      limit: pageSize * page,
+      offset: 0,
       with: { images: true },
     }),
 
@@ -330,34 +330,14 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
         {/* Pagination */}
         {totalPages > 1 && (
           <nav aria-label={t('pagination')} className="flex items-center justify-center gap-4 pt-4">
-            {page > 1 ? (
+            {page < totalPages && (
               <Link
-                className="rounded-full border border-divider bg-surface px-4 py-2 text-sm font-semibold text-ink transition hover:border-violet hover:text-violet"
-                href={`/?${queryString.toString()}${queryString.toString() ? '&' : ''}page=${page - 1}`}
-              >
-                {t('previous')}
-              </Link>
-            ) : (
-              <span className="rounded-full border border-divider px-4 py-2 text-sm text-ink-subtle">
-                {t('previous')}
-              </span>
-            )}
-
-            <span className="text-xs font-medium text-ink-muted">
-              {t('pageOf', { page, total: totalPages })}
-            </span>
-
-            {page < totalPages ? (
-              <Link
-                className="rounded-full border border-divider bg-surface px-4 py-2 text-sm font-semibold text-ink transition hover:border-violet hover:text-violet"
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-brand-950 px-6 py-3 text-xs font-extrabold text-white shadow-lg transition hover:-translate-y-0.5 hover:bg-brand-800"
                 href={`/?${queryString.toString()}${queryString.toString() ? '&' : ''}page=${page + 1}`}
               >
-                {t('next')}
+                {isSwahili ? 'Ona bidhaa zaidi' : 'View more products'}
+                <span aria-hidden="true">→</span>
               </Link>
-            ) : (
-              <span className="rounded-full border border-divider px-4 py-2 text-sm text-ink-subtle">
-                {t('next')}
-              </span>
             )}
           </nav>
         )}
@@ -367,17 +347,11 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
       {/* SAFETY INFORMATION                                 */}
       {/* ================================================== */}
 
-      <aside className="relative isolate overflow-hidden rounded-3xl bg-cinematic-gradient p-6 shadow-card sm:p-8">
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-hero-glow" />
-
-        <div className="relative">
-          <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-lime">
-            Shop with confidence
-          </p>
-
-          <h2 className="mt-2 text-lg font-extrabold text-white">{t('safetyTitle')}</h2>
-
-          <p className="mt-2 max-w-2xl text-sm leading-7 text-slate-300">{t('safetySummary')}</p>
+      <aside className="flex items-center gap-3 rounded-2xl border border-emerald-100 bg-emerald-50/80 px-3.5 py-3 sm:px-4">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-white text-emerald-700 shadow-sm">🛡️</span>
+        <div className="min-w-0">
+          <h2 className="text-xs font-extrabold text-emerald-950">{t('safetyTitle')}</h2>
+          <p className="mt-0.5 line-clamp-2 text-[10px] leading-4 text-emerald-900/75">{t('safetySummary')}</p>
         </div>
       </aside>
     </main>
