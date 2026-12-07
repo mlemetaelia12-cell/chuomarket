@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useRouter } from '@/i18n/navigation';
 
@@ -13,6 +13,15 @@ export function LibraryUploadForm() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const pdfPreviewUrl = useMemo(
+    () => selectedFile ? URL.createObjectURL(selectedFile) : '',
+    [selectedFile],
+  );
+
+  useEffect(() => () => {
+    if (pdfPreviewUrl) URL.revokeObjectURL(pdfPreviewUrl);
+  }, [pdfPreviewUrl]);
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -43,6 +52,7 @@ export function LibraryUploadForm() {
       if (!response.ok) throw new Error('save_failed');
       setNotice(t('pending'));
       event.currentTarget.reset();
+      setSelectedFile(null);
       router.refresh();
     } catch {
       setError(t('uploadError'));
@@ -62,7 +72,30 @@ export function LibraryUploadForm() {
       </div>
       <label className={label}>{t('titleField')}<input className={field} maxLength={160} minLength={5} name="title" required /></label>
       <label className={label}>{t('description')}<textarea className={`${field} min-h-24`} maxLength={1200} minLength={10} name="description" required /></label>
-      <label className={label}>{t('file')}<input accept="application/pdf,.pdf" className={field} name="file" required type="file" /><span className="text-xs font-normal text-ink-muted">{t('fileHelp')}</span></label>
+      <label className={label}>
+        {t('file')}
+        <input
+          accept="application/pdf,.pdf"
+          className={field}
+          name="file"
+          onChange={(event) => setSelectedFile(event.target.files?.[0] ?? null)}
+          required
+          type="file"
+        />
+        <span className="text-xs font-normal text-ink-muted">{t('fileHelp')}</span>
+      </label>
+      {pdfPreviewUrl && (
+        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-100">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5">
+            <div className="min-w-0">
+              <p className="text-[9px] font-black uppercase tracking-[0.16em] text-royal">{t('preview')}</p>
+              <p className="max-w-full truncate text-xs font-bold text-slate-700">{selectedFile?.name}</p>
+            </div>
+            <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[9px] font-extrabold text-emerald-700">{t('previewReady')}</span>
+          </div>
+          <iframe className="h-64 w-full border-t border-slate-200 bg-white sm:h-80" src={pdfPreviewUrl} title={`${selectedFile?.name ?? 'PDF'} first-page preview`} />
+        </section>
+      )}
       {notice && <p className="rounded-xl bg-electric-light p-3 text-sm text-navy-950" role="status">{notice}</p>}
       {error && <p className="text-sm text-rose-700" role="alert">{error}</p>}
       <button className="min-h-11 rounded-xl bg-royal px-5 py-3 text-sm font-bold text-white disabled:opacity-50" disabled={busy} type="submit">{busy ? t('submitting') : t('submit')}</button>
