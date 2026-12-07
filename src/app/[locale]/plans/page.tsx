@@ -300,16 +300,24 @@ export default async function PlansPage({
 
           {availablePlans.length > 0 ? (
             <div className="grid items-stretch gap-3 md:grid-cols-2 xl:grid-cols-3">
-              {availablePlans.map((plan) => {
+              {availablePlans.map((plan, index) => {
                 const isBusiness = plan.businessBadge;
                 const isUnlimited = plan.listingLimit === null;
+                const cardTones = [
+                  { surface: 'border-cyan-200 bg-cyan-50 text-slate-950', icon: 'bg-cyan-100 text-cyan-800', price: 'text-cyan-800', divider: 'bg-cyan-200', check: 'bg-cyan-100 text-cyan-800' },
+                  { surface: 'border-violet-200 bg-violet-50 text-slate-950', icon: 'bg-violet-100 text-violet-800', price: 'text-violet-800', divider: 'bg-violet-200', check: 'bg-violet-100 text-violet-800' },
+                  { surface: 'border-emerald-200 bg-emerald-50 text-slate-950', icon: 'bg-emerald-100 text-emerald-800', price: 'text-emerald-800', divider: 'bg-emerald-200', check: 'bg-emerald-100 text-emerald-800' },
+                  { surface: 'border-amber-200 bg-amber-50 text-slate-950', icon: 'bg-amber-100 text-amber-900', price: 'text-amber-900', divider: 'bg-amber-200', check: 'bg-amber-100 text-amber-900' },
+                  { surface: 'border-rose-200 bg-rose-50 text-slate-950', icon: 'bg-rose-100 text-rose-800', price: 'text-rose-800', divider: 'bg-rose-200', check: 'bg-rose-100 text-rose-800' },
+                ] as const;
+                const tone = cardTones[Math.min(index, cardTones.length - 1)];
 
                 return (
                   <article
                     className={`relative flex flex-col overflow-hidden rounded-2xl border p-4 shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-xl sm:p-5 ${
                       isBusiness
                         ? 'border-brand-800 bg-brand-950 text-white'
-                        : 'border-divider bg-white text-ink'
+                        : tone.surface
                     }`}
                     key={plan.id}
                   >
@@ -327,7 +335,7 @@ export default async function PlansPage({
                       <div className={`flex size-12 items-center justify-center rounded-2xl ${
                         isBusiness
                           ? 'bg-white/10 text-lime'
-                          : 'bg-violet/10 text-violet'
+                          : tone.icon
                       }`}>
                         {isBusiness ? (
                           <Crown className="size-6" />
@@ -356,14 +364,14 @@ export default async function PlansPage({
                         </span>
 
                         <span className={`text-2xl font-black tracking-tight sm:text-3xl ${
-                          isBusiness ? 'text-lime' : 'text-violet'
+                          isBusiness ? 'text-lime' : tone.price
                         }`}>
                           {plan.priceTsh.toLocaleString('en-TZ')}
                         </span>
                       </div>
 
                       <div className={`my-4 h-px ${
-                        isBusiness ? 'bg-white/10' : 'bg-divider'
+                        isBusiness ? 'bg-white/10' : tone.divider
                       }`} />
 
                       <ul className="space-y-2.5">
@@ -371,7 +379,7 @@ export default async function PlansPage({
                           <span className={`mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full ${
                             isBusiness
                               ? 'bg-lime text-brand-950'
-                              : 'bg-violet/10 text-violet'
+                              : tone.check
                           }`}>
                             <Check className="size-3.5" strokeWidth={3} />
                           </span>
