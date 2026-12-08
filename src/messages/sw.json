@@ -18,7 +18,9 @@
     "library": "Maktaba ya Chuo",
     "alerts": "Matangazo ya Chuo",
     "services": "Huduma za Wanafunzi",
-    "quickTagline": "Soko na mfumo wa huduma za wanafunzi chuoni."
+    "quickTagline": "Soko na mfumo wa huduma za wanafunzi chuoni.",
+    "messages": "Ujumbe",
+    "updates": "Taarifa"
   },
   "Home": {
     "eyebrow": "SOKO LA CHUO CHAKO",
