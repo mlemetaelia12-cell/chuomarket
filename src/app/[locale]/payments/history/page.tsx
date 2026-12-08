@@ -21,22 +21,6 @@ import { PaymentStatusCheck } from '@/components/payments/payment-status-check';
 
 type SearchParams = Promise<{ status?: string }>;
 
-function getStatusStyle(status: string) {
-  switch (status) {
-    case 'completed':
-      return 'border-emerald-200 bg-emerald-50 text-emerald-700';
-
-    case 'pending':
-      return 'border-amber-200 bg-amber-50 text-amber-700';
-
-    case 'failed':
-      return 'border-rose-200 bg-rose-50 text-rose-700';
-
-    default:
-      return 'border-slate-200 bg-slate-100 text-slate-600';
-  }
-}
-
 function getStatusIcon(status: string) {
   switch (status) {
     case 'completed':

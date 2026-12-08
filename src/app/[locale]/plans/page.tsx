@@ -4,7 +4,6 @@ import { redirect } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
 import {
   ArrowRight,
-  BadgeCheck,
   CalendarDays,
   Check,
   Clock3,

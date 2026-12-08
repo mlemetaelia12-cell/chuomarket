@@ -13,7 +13,6 @@ import { getLocale, getTranslations } from 'next-intl/server';
 import {
   AlertTriangle,
   ArrowRight,
-  CalendarDays,
   CheckCircle2,
   Clock3,
   CreditCard,
