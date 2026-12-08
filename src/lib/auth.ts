@@ -1,5 +1,7 @@
 import 'server-only';
 
+import { randomUUID } from 'node:crypto';
+
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { admin, username } from 'better-auth/plugins';
@@ -111,22 +113,34 @@ export const auth = betterAuth({
 
           if (authUser.username) return { data: user };
 
-          const emailPrefix = (user.email.split('@')[0] ?? 'student')
+          // OAuth providers may omit the adapter-generated user ID at this
+          // hook stage. Supply one explicitly so username generation never
+          // calls .replace() on undefined and the user row has a stable ID.
+          const sourceEmail = typeof user.email === 'string' ? user.email : '';
+          const sourceName = typeof user.name === 'string' ? user.name.trim() : '';
+          const emailPrefix = (sourceEmail.split('@')[0] || sourceName || 'student')
             .toLowerCase()
             .replace(/[^a-z0-9_.]/g, '')
             .replace(/^[._]+|[._]+$/g, '')
             .slice(0, 18) || 'student';
-          const uniqueSuffix = user.id
+          const userId =
+            typeof user.id === 'string' && user.id.length > 0
+              ? user.id
+              : randomUUID();
+          const uniqueSuffix = userId
             .replace(/[^a-z0-9]/gi, '')
             .slice(-10)
             .toLowerCase();
           const generatedUsername = `${emailPrefix}_${uniqueSuffix}`.slice(0, 32);
+          const displayName = sourceName || emailPrefix;
 
           return {
             data: {
               ...user,
+              id: userId,
               username: generatedUsername,
-              displayUsername: authUser.displayUsername ?? user.name.slice(0, 32),
+              displayUsername:
+                authUser.displayUsername ?? displayName.slice(0, 32),
             },
           };
         },

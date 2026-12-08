@@ -24,10 +24,23 @@ export const metadata: Metadata = {
   description: 'Tanzania’s multi-university student marketplace to buy, sell and connect.',
   manifest: '/manifest.webmanifest',
   icons: {
-    // Browser-tab favicon only. Keep the in-app header and PWA artwork unchanged.
-    icon: [{ url: '/favicon.svg?v=20261208', type: 'image/svg+xml' }],
-    shortcut: '/favicon.svg?v=20261208',
-    apple: [{ url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
+    // Use the exact Chuobasket artwork already shown in the app header.
+    // The versioned URL prompts browsers to refresh a previously cached favicon.
+    icon: [
+      {
+        url: '/icons/icon-512.png?v=chuobasket-original',
+        sizes: '512x512',
+        type: 'image/png',
+      },
+    ],
+    shortcut: '/icons/icon-512.png?v=chuobasket-original',
+    apple: [
+      {
+        url: '/icons/icon-512.png?v=chuobasket-original',
+        sizes: '512x512',
+        type: 'image/png',
+      },
+    ],
   },
   appleWebApp: {
     capable: true,
