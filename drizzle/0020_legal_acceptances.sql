@@ -8,6 +8,4 @@ CREATE TABLE IF NOT EXISTS legal_acceptances (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 --> statement-breakpoint
-CREATE INDEX IF NOT EXISTS legal_acceptances_user_idx ON legal_acceptances(user_id);
---> statement-breakpoint
 CREATE INDEX IF NOT EXISTS legal_acceptances_versions_idx ON legal_acceptances(terms_version, privacy_version);
