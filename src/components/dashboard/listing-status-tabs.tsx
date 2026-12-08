@@ -14,6 +14,7 @@ import {
 
 import { ListingActions } from '@/components/listings/listing-actions';
 import { ListingPromotionActions } from '@/components/dashboard/listing-promotion-actions';
+import { PriceDropControl } from '@/components/dashboard/price-drop-control';
 
 type ListingItem = {
   id: string;
@@ -120,7 +121,7 @@ export function ListingStatusTabs({ items }: { items: ListingItem[] }) {
 
                   <div className="mt-auto border-t border-divider pt-3">
                     <ListingActions id={item.id} status={item.status} />
-                    {item.status === 'published' && <div className="mt-2"><ListingPromotionActions featured={item.featured} listingId={item.id} /></div>}
+                    {item.status === 'published' && <><PriceDropControl currentPrice={item.priceTsh} listingId={item.id} /><div className="mt-2"><ListingPromotionActions featured={item.featured} listingId={item.id} /></div></>}
                   </div>
                 </div>
               </article>
