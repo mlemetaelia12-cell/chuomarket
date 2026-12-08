@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocale } from 'next-intl';
 import { Link } from '@/i18n/navigation';
+import { SocialTabs } from '@/components/navigation/social-tabs';
 import { MessageCircle, Package, Search, ShieldCheck } from 'lucide-react';
 
 type Conversation = {
@@ -18,21 +19,24 @@ type Conversation = {
   unreadCount: number;
 };
 
-export function MessagesInbox() {
+const conversationCache = new Map<string, Conversation[]>();
+
+export function MessagesInbox({ viewerId }: { viewerId: string }) {
   const locale = useLocale();
   const sw = locale === 'sw';
-  const [rows, setRows] = useState<Conversation[]>([]);
+  const [rows, setRows] = useState<Conversation[]>(() => conversationCache.get(viewerId) ?? []);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !conversationCache.has(viewerId));
   const [error, setError] = useState('');
 
   const load = useCallback(async (quiet = false) => {
-    if (!quiet) setLoading(true);
+    if (!quiet && !conversationCache.has(viewerId)) setLoading(true);
     try {
       const response = await fetch('/api/messages/conversations', { cache: 'no-store' });
       if (!response.ok) throw new Error('load_failed');
       const data = await response.json() as { conversations: Conversation[] };
+      conversationCache.set(viewerId, data.conversations);
       setRows(data.conversations);
       setError('');
     } catch {
@@ -40,13 +44,13 @@ export function MessagesInbox() {
     } finally {
       setLoading(false);
     }
-  }, [sw]);
+  }, [sw, viewerId]);
 
   useEffect(() => {
-    void load();
+    void load(conversationCache.has(viewerId));
     const timer = window.setInterval(() => void load(true), 7000);
     return () => window.clearInterval(timer);
-  }, [load]);
+  }, [load, viewerId]);
 
   const visible = useMemo(() => rows.filter((row) => {
     const matches = `${row.counterpartUsername} ${row.listingTitle}`.toLowerCase().includes(query.toLowerCase());
@@ -69,6 +73,8 @@ export function MessagesInbox() {
           {sw ? 'Zungumza na wanunuzi na wauzaji kuhusu bidhaa husika, sehemu moja.' : 'Talk to buyers and sellers about the exact item, all in one place.'}
         </p>
       </header>
+
+      <SocialTabs active="messages" />
 
       <section className="overflow-hidden rounded-[24px] border border-slate-200 bg-white shadow-sm">
         <div className="border-b border-slate-100 p-3 sm:p-4">
