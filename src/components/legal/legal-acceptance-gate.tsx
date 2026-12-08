@@ -16,10 +16,11 @@ export function LegalAcceptanceGate() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  const publicPage = pathname === '/terms'
-    || pathname === '/privacy'
-    || pathname === '/login'
-    || pathname === '/signup';
+  const normalizedPathname = pathname.replace(/^\/(en|sw)(?=\/|$)/, '') || '/';
+  const publicPage = normalizedPathname === '/terms'
+    || normalizedPathname === '/privacy'
+    || normalizedPathname === '/login'
+    || normalizedPathname === '/signup';
 
   const checkStatus = useCallback(async () => {
     if (publicPage) {
