@@ -63,7 +63,6 @@ export function MessagesInbox({ viewerId }: { viewerId: string }) {
       <header className="relative isolate overflow-hidden rounded-[24px] bg-gradient-to-br from-[#064f4a] via-[#087c69] to-[#64285f] p-5 text-white shadow-xl sm:p-7">
         <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-24 -z-10 size-64 rounded-full bg-emerald-300/25 blur-3xl" />
         <div aria-hidden="true" className="pointer-events-none absolute -bottom-24 left-1/3 -z-10 size-60 rounded-full bg-pink-400/20 blur-3xl" />
-        <div aria-hidden="true" className="pointer-events-none absolute -bottom-24 left-1/3 -z-10 size-60 rounded-full bg-emerald-300/15 blur-3xl" />
         <div className="flex items-center gap-3">
           <span className="flex size-11 items-center justify-center rounded-2xl border border-white/15 bg-white/10 text-emerald-50"><MessageCircle className="size-5" /></span>
           <div>
