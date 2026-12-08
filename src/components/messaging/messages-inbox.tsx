@@ -12,6 +12,7 @@ type Conversation = {
   listingTitle: string;
   listingPriceTsh: number;
   listingStatus: string;
+  listingReserved: boolean;
   counterpartUsername: string;
   lastMessage: string | null;
   lastMessageAt: string | Date | null;
@@ -114,7 +115,7 @@ export function MessagesInbox({ viewerId }: { viewerId: string }) {
                 <span className="flex shrink-0 flex-col items-end gap-2">
                   <span className="text-[10px] text-slate-400">{row.lastMessageAt ? new Date(row.lastMessageAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }) : ''}</span>
                   {row.unreadCount > 0 && <span className="flex min-w-5 items-center justify-center rounded-full bg-blue-600 px-1.5 py-1 text-[9px] font-black text-white">{row.unreadCount}</span>}
-                  <span className={`rounded-full px-2 py-1 text-[8px] font-extrabold uppercase ${row.listingStatus === 'sold' ? 'bg-slate-100 text-slate-500' : 'bg-emerald-50 text-emerald-700'}`}>{row.listingStatus === 'sold' ? (sw ? 'Imeuzwa' : 'Sold') : (sw ? 'Inapatikana' : 'Available')}</span>
+                  <span className={`rounded-full px-2 py-1 text-[8px] font-extrabold uppercase ${row.listingStatus === 'sold' ? 'bg-slate-100 text-slate-500' : row.listingReserved ? 'bg-amber-50 text-amber-700' : row.listingStatus === 'published' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>{row.listingStatus === 'sold' ? (sw ? 'Imeuzwa' : 'Sold') : row.listingReserved ? (sw ? 'Imehifadhiwa' : 'Reserved') : row.listingStatus === 'published' ? (sw ? 'Inapatikana' : 'Available') : (sw ? 'Haipatikani' : 'Unavailable')}</span>
                 </span>
               </Link>
             ))}

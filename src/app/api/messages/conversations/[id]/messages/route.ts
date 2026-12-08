@@ -67,7 +67,7 @@ export async function POST(request: Request, context: Context) {
   } else {
     const [shared] = await db.select({ id: listings.id })
       .from(listings)
-      .where(and(eq(listings.id, parsed.data.sharedListingId), eq(listings.status, 'published')))
+      .where(and(eq(listings.id, parsed.data.sharedListingId), eq(listings.ownerId, user.id), eq(listings.status, 'published')))
       .limit(1);
     if (!shared) return NextResponse.json({ error: 'shared_product_unavailable' }, { status: 404 });
     values.sharedListingId = shared.id;

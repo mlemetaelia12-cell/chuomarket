@@ -25,6 +25,7 @@ export async function GET() {
       listingTitle: listings.title,
       listingPriceTsh: listings.priceTsh,
       listingStatus: listings.status,
+      listingReserved: listings.isReserved,
       buyerId: messageConversations.buyerId,
       sellerId: messageConversations.sellerId,
       buyerUsername: buyer.username,

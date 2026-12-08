@@ -1,4 +1,4 @@
-import { desc, eq } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 import { db } from '@/db';
 import { listingImages, listings } from '@/db/schema';
@@ -18,7 +18,7 @@ export async function GET() {
     })
     .from(listings)
     .leftJoin(listingImages, eq(listingImages.listingId, listings.id))
-    .where(eq(listings.status, 'published'))
+    .where(and(eq(listings.ownerId, user.id), eq(listings.status, 'published')))
     .orderBy(desc(listings.createdAt), listingImages.sortOrder)
     .limit(60);
   const unique = new Map<string, typeof rows[number]>();
