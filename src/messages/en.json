@@ -193,7 +193,9 @@
     "savedEmpty": "You have not saved any listings yet. Tap Save on an item to keep it here.",
     "sortBy": "Sort listings",
     "allUniversities": "All universities",
-    "universityFilter": "Filter by university"
+    "universityFilter": "Filter by university",
+    "chatWithSeller": "Chat with seller",
+    "loginToChat": "Log in to chat with seller"
   },
   "Payments": {
     "eyebrow": "SELLER SUBSCRIPTIONS",
