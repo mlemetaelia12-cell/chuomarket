@@ -74,6 +74,7 @@ export async function GET() {
         role: users.role,
         banned: users.banned,
         banExpires: authUsers.banExpires,
+        banReason: authUsers.banReason,
         createdAt: users.createdAt,
       })
       .from(users)
@@ -133,6 +134,7 @@ export async function GET() {
       role: users.role,
       banned: users.banned,
       banExpires: authUsers.banExpires,
+      banReason: authUsers.banReason,
       createdAt: users.createdAt,
     })
     .from(users)
