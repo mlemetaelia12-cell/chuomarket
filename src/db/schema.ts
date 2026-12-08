@@ -3,6 +3,7 @@ import { relations, sql } from 'drizzle-orm';
 import {
   type AnyPgColumn,
   boolean,
+  check,
   date,
   index,
   integer,
@@ -1423,6 +1424,103 @@ export const userNotifications = pgTable(
       t.userId,
       t.createdAt,
     ),
+  ],
+);
+
+
+// ============================================================
+// MARKETPLACE MESSAGING
+// ============================================================
+
+export const messageConversations = pgTable(
+  'message_conversations',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    listingId: uuid('listing_id').notNull().references(() => listings.id, { onDelete: 'cascade' }),
+    buyerId: uuid('buyer_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    sellerId: uuid('seller_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex('message_conversations_listing_buyer_unique').on(t.listingId, t.buyerId),
+    index('message_conversations_buyer_updated_idx').on(t.buyerId, t.updatedAt),
+    index('message_conversations_seller_updated_idx').on(t.sellerId, t.updatedAt),
+    check('message_conversations_participants_check', sql`${t.buyerId} <> ${t.sellerId}`),
+  ],
+);
+
+export const chatMessages = pgTable(
+  'chat_messages',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    conversationId: uuid('conversation_id').notNull().references(() => messageConversations.id, { onDelete: 'cascade' }),
+    senderId: uuid('sender_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    kind: varchar('kind', { length: 20 }).notNull().default('text'),
+    body: text('body'),
+    imageUrl: text('image_url'),
+    sharedListingId: uuid('shared_listing_id').references(() => listings.id, { onDelete: 'set null' }),
+    readAt: timestamp('read_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('chat_messages_conversation_created_idx').on(t.conversationId, t.createdAt),
+    index('chat_messages_sender_read_idx').on(t.senderId, t.readAt),
+    check('chat_messages_kind_check', sql`${t.kind} IN ('text', 'image', 'product')`),
+  ],
+);
+
+// General app notifications are kept separate from subscription reminders.
+export const appNotifications = pgTable(
+  'app_notifications',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    kind: varchar('kind', { length: 40 }).notNull(),
+    title: varchar('title', { length: 140 }).notNull(),
+    message: varchar('message', { length: 280 }).notNull(),
+    href: text('href'),
+    readAt: timestamp('read_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('app_notifications_user_created_idx').on(t.userId, t.createdAt),
+    index('app_notifications_user_read_idx').on(t.userId, t.readAt),
+  ],
+);
+
+export const sellerVerifications = pgTable(
+  'seller_verifications',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    userId: uuid('user_id').notNull().unique().references(() => users.id, { onDelete: 'cascade' }),
+    status: varchar('status', { length: 20 }).notNull().default('pending'),
+    requestNote: text('request_note'),
+    reviewerId: uuid('reviewer_id').references(() => users.id, { onDelete: 'set null' }),
+    reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
+    ...timestamps(),
+  },
+  (t) => [
+    index('seller_verifications_status_created_idx').on(t.status, t.createdAt),
+    check('seller_verifications_status_check', sql`${t.status} IN ('pending', 'verified', 'rejected')`),
+  ],
+);
+
+export const sellerReviews = pgTable(
+  'seller_reviews',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    listingId: uuid('listing_id').notNull().references(() => listings.id, { onDelete: 'cascade' }),
+    sellerId: uuid('seller_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    reviewerId: uuid('reviewer_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    rating: integer('rating').notNull(),
+    comment: varchar('comment', { length: 500 }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('seller_reviews_listing_reviewer_unique').on(t.listingId, t.reviewerId),
+    index('seller_reviews_seller_created_idx').on(t.sellerId, t.createdAt),
+    check('seller_reviews_rating_range', sql`${t.rating} BETWEEN 1 AND 5`),
+    check('seller_reviews_not_self', sql`${t.sellerId} <> ${t.reviewerId}`),
   ],
 );
 
