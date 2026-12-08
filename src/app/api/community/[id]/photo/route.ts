@@ -12,6 +12,7 @@ import {
   r2Bucket,
   r2PublicUrl,
 } from '@/lib/r2';
+import { hasAcceptedCurrentLegalTerms } from '@/lib/legal';
 
 function getPhotoKey(
   photoUrl: string,
@@ -86,6 +87,9 @@ export async function GET(
           headers: { 'Cache-Control': 'no-store' },
         },
       );
+    }
+    if (!(await hasAcceptedCurrentLegalTerms(user.id))) {
+      return NextResponse.json({ error: 'terms_required' }, { status: 428, headers: { 'Cache-Control': 'no-store' } });
     }
 
     const { id } = await params;
