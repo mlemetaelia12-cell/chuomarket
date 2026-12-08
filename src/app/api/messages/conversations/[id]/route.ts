@@ -6,6 +6,7 @@ import { db } from '@/db';
 import { chatMessages, listingImages, listings, messageConversations, universities, users } from '@/db/schema';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
 import { r2PublicUrl } from '@/lib/r2';
+import { hasAcceptedCurrentLegalTerms } from '@/lib/legal';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,6 +16,9 @@ const privateKeyPattern = /^chat\/[0-9a-f-]{36}\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.w
 export async function GET(_request: Request, context: Context) {
   const user = await requireMarketplaceUser();
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+    if (!(await hasAcceptedCurrentLegalTerms(user.id))) {
+      return NextResponse.json({ error: 'terms_required' }, { status: 428, headers: { 'Cache-Control': 'no-store' } });
+    }
   const { id } = await context.params;
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
     return NextResponse.json({ error: 'not_found' }, { status: 404 });
