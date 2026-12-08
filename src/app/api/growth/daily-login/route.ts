@@ -13,34 +13,58 @@ export async function POST() {
     timeZone: 'Africa/Dar_es_Salaam',
   }).format(new Date());
 
-  const result = await db.transaction(async (tx) => {
-    const [claim] = await tx
-      .insert(dailyPointClaims)
-      .values({ userId: user.id, claimDate: date })
-      .onConflictDoNothing()
-      .returning({ userId: dailyPointClaims.userId });
+  // One atomic SQL statement replaces an interactive transaction, which the
+  // Neon HTTP driver does not support. The unique claim protects concurrent calls.
+  const result = await db.execute(sql`
+    WITH new_claim AS (
+      INSERT INTO daily_point_claims (user_id, claim_date)
+      VALUES (${user.id}, ${date}::date)
+      ON CONFLICT (user_id, claim_date) DO NOTHING
+      RETURNING user_id
+    ),
+    new_event AS (
+      INSERT INTO point_events (user_id, type, points, description)
+      SELECT user_id, 'daily_login'::point_event_type, 5, ${`Daily login ${date}`}
+      FROM new_claim
+      RETURNING user_id
+    ),
+    updated_user AS (
+      UPDATE users
+      SET points = points + 5, updated_at = now()
+      WHERE id IN (SELECT user_id FROM new_event)
+      RETURNING points
+    )
+    SELECT
+      EXISTS (SELECT 1 FROM new_claim) AS awarded,
+      (SELECT points FROM updated_user LIMIT 1) AS awarded_points
+  `);
 
-    if (!claim) return { awarded: false, points: user.points };
+  const row = result.rows[0] as
+    | { awarded: boolean; awarded_points: number | null }
+    | undefined;
 
-    await tx.insert(pointEvents).values({
-      userId: user.id,
-      type: 'daily_login',
-      points: 5,
-      description: `Daily login ${date}`,
-    });
+  if (!row) {
+    return NextResponse.json({ error: 'daily_login_failed' }, { status: 500 });
+  }
 
-    const [updated] = await tx
-      .update(users)
-      .set({ points: sql`${users.points} + 5`, updatedAt: new Date() })
+  if (!row.awarded) {
+    // Read the latest balance separately so simultaneous duplicate requests
+    // do not return a stale points value from the session object.
+    const [current] = await db
+      .select({ points: users.points })
+      .from(users)
       .where(eq(users.id, user.id))
-      .returning({ points: users.points });
+      .limit(1);
 
-    return {
-      awarded: true,
-      awardedPoints: 5,
-      points: updated?.points ?? user.points + 5,
-    };
+    return NextResponse.json({
+      awarded: false,
+      points: current?.points ?? user.points,
+    });
+  }
+
+  return NextResponse.json({
+    awarded: true,
+    awardedPoints: 5,
+    points: row.awarded_points ?? user.points + 5,
   });
-
-  return NextResponse.json(result);
 }
