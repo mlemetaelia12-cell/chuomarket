@@ -91,7 +91,7 @@ export function LegalDocument({ kind }: { kind: DocumentKind }) {
         <p className="text-[9px] font-black uppercase tracking-[0.2em] text-pink-200">{english.label}</p>
         <h1 className="mt-3 max-w-2xl text-3xl font-black tracking-tight sm:text-4xl">{english.title}</h1>
         <p className="mt-4 max-w-3xl text-xs leading-6 text-white/75">{english.intro}</p>
-        <p className="mt-2 text-[10px] font-bold text-white/55">Toleo / Version 2026-12-08</p>
+        <p className="mt-2 text-[10px] font-bold text-white/55">Toleo / Version 2026-12-08.1</p>
       </header>
       <div className="grid gap-5">
         <section className="rounded-[24px] border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
