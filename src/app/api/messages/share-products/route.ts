@@ -18,7 +18,7 @@ export async function GET() {
     })
     .from(listings)
     .leftJoin(listingImages, eq(listingImages.listingId, listings.id))
-    .where(eq(listings.ownerId, user.id))
+    .where(eq(listings.status, 'published'))
     .orderBy(desc(listings.createdAt), listingImages.sortOrder)
     .limit(60);
   const unique = new Map<string, typeof rows[number]>();
