@@ -3,9 +3,9 @@
 import Image from 'next/image';
 import { useEffect, useState } from 'react';
 
-const SPLASH_DURATION_MS = 1200;
+const SPLASH_DURATION_MS = 1500;
 
-// Keep the opening mark limited to the first app session, never tab navigation.
+// Show the opening brand moment once per app session, never on tab navigation.
 let hasShownSplashInAppSession = false;
 let splashDismissedInAppSession = false;
 
@@ -18,7 +18,6 @@ export function AppSplashScreen() {
       setVisible(true);
     }
 
-    // Schedule after Strict Mode's development cleanup as well.
     if (splashDismissedInAppSession) return;
 
     const timeout = window.setTimeout(() => {
@@ -35,16 +34,24 @@ export function AppSplashScreen() {
     <div aria-label="Opening Chuobasket" aria-live="polite" className="chuobasket-splash" role="status">
       <div aria-hidden="true" className="chuobasket-splash-glow" />
 
-      <div className="chuobasket-splash-mark">
-        <Image
-          alt="Chuobasket"
-          className="h-full w-full object-contain"
-          height={88}
-          priority
-          sizes="88px"
-          src="/chuobasket-icon.svg"
-          width={88}
-        />
+      <div className="chuobasket-splash-content">
+        <div className="chuobasket-splash-mark">
+          <Image
+            alt="Chuobasket™ — Nunua, Uza, Unganika"
+            className="h-full w-full object-contain"
+            height={512}
+            priority
+            sizes="(max-width: 640px) 176px, 208px"
+            src="/icons/icon-512.png"
+            width={512}
+          />
+        </div>
+
+        <div aria-hidden="true" className="chuobasket-splash-loader">
+          <span />
+          <span />
+          <span />
+        </div>
       </div>
 
       <div className="chuobasket-splash-brand" aria-label="from BRELLCO">
