@@ -6,6 +6,7 @@ import { serviceImages, serviceListings } from '@/db/schema';
 import { verifyPublicImageKeys } from '@/features/shared/storage';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
 import { enforceRateLimit } from '@/lib/rate-limit';
+import { hasAcceptedCurrentLegalTerms } from '@/lib/legal';
 
 const schema = z.object({
   title: z.string().trim().min(5).max(140),
@@ -36,6 +37,9 @@ export async function POST(request: Request) {
   if (!(await enforceRateLimit(request, 'service-create', 5, 3600))) return NextResponse.json({ error: 'rate_limited' }, { status: 429 });
   const user = await requireMarketplaceUser();
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+  if (!(await hasAcceptedCurrentLegalTerms(user.id))) {
+    return NextResponse.json({ error: 'terms_required' }, { status: 428 });
+  }
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: 'invalid_service', issues: parsed.error.flatten() }, { status: 400 });
   if (!(await verifyPublicImageKeys(user.id, 'services', parsed.data.imageKeys))) return NextResponse.json({ error: 'invalid_images' }, { status: 400 });
