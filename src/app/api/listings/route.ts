@@ -6,6 +6,7 @@ import { listingImages, listings } from '@/db/schema';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
 import { areOwnedListingImages } from '@/lib/listing-validation';
 import { enforceRateLimit } from '@/lib/rate-limit';
+import { hasAcceptedCurrentLegalTerms } from '@/lib/legal';
 
 const listingSchema = z.object({
   title: z.string().trim().min(3).max(140),
@@ -20,6 +21,9 @@ const listingSchema = z.object({
 export async function GET() {
   const user = await requireMarketplaceUser();
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+  if (!(await hasAcceptedCurrentLegalTerms(user.id))) {
+    return NextResponse.json({ error: 'terms_required' }, { status: 428 });
+  }
 
   const rows = await db.query.listings.findMany({
     where: eq(listings.ownerId, user.id),
@@ -32,6 +36,9 @@ export async function GET() {
 export async function POST(request: Request) {
   const user = await requireMarketplaceUser();
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+  if (!(await hasAcceptedCurrentLegalTerms(user.id))) {
+    return NextResponse.json({ error: 'terms_required' }, { status: 428 });
+  }
   if (!(await enforceRateLimit(request, 'listing-create', 8, 60))) {
     return NextResponse.json({ error: 'rate_limited' }, { status: 429 });
   }
