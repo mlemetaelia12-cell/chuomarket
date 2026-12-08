@@ -2,7 +2,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import { Link } from '@/i18n/navigation';
+import { Link, useRouter } from '@/i18n/navigation';
 import { useTranslations } from 'next-intl';
 import {
   Heart,
@@ -29,9 +29,11 @@ export function ListingInteractions({
   compact = false,
 }: Props) {
   const t = useTranslations('Browse');
+  const router = useRouter();
   const [favorited, setFavorited] = useState(initialFavorite);
   const [heartBurst, setHeartBurst] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [chatBusy, setChatBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [noticeType, setNoticeType] = useState<'success' | 'error'>('error');
   const [reason, setReason] = useState('scam');
@@ -78,6 +80,43 @@ export function ListingInteractions({
 
   function localeNoticeRemoved() {
     return 'Removed';
+  }
+
+  async function startChat() {
+    if (!loggedIn) {
+      router.push('/login');
+      return;
+    }
+    if (chatBusy) return;
+    setChatBusy(true);
+    setNotice('');
+    try {
+      const response = await fetch('/api/messages/conversations', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ listingId }),
+      });
+      const result = await response.json().catch(() => ({})) as { id?: string; error?: string };
+      if (!response.ok || !result.id) {
+        setNotice(result.error === 'own_listing'
+          ? (localeIsSw() ? 'Huwezi kuanzisha chat na tangazo lako.' : 'You cannot chat about your own listing.')
+          : (result.error === 'listing_unavailable'
+            ? (localeIsSw() ? 'Bidhaa hii haipatikani tena.' : 'This listing is no longer available.')
+            : t('actionFailed')));
+        setNoticeType('error');
+        return;
+      }
+      router.push(`/messages/${result.id}`);
+    } catch {
+      setNotice(t('actionFailed'));
+      setNoticeType('error');
+    } finally {
+      setChatBusy(false);
+    }
+  }
+
+  function localeIsSw() {
+    return typeof document !== 'undefined' && document.documentElement.lang === 'sw';
   }
 
   async function contactSeller() {
@@ -208,30 +247,35 @@ export function ListingInteractions({
           {favorited ? t('saved') : t('favorite')}
         </button>
 
-        {!compact &&
-          (loggedIn ? (
-            <button
-              className="flex min-h-14 items-center justify-center gap-2 rounded-full bg-button-gradient px-5 py-3 text-sm font-extrabold text-brand-button shadow-lime-glow transition hover:-translate-y-0.5 hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-60"
-              disabled={busy}
-              onClick={() => void contactSeller()}
-              type="button"
-            >
-              {busy ? (
-                <LoaderCircle className="size-5 animate-spin" />
-              ) : (
-                <MessageCircle className="size-5" />
-              )}
-              {t('whatsapp')}
-            </button>
-          ) : (
-            <Link
-              className="flex min-h-14 items-center justify-center gap-2 rounded-full bg-button-gradient px-5 py-3 text-center text-sm font-extrabold text-brand-button shadow-lime-glow transition hover:-translate-y-0.5 hover:brightness-105"
-              href="/login"
-            >
-              <MessageCircle className="size-5" />
-              {t('loginToContact')}
-            </Link>
-          ))}
+        {!compact && (
+          <>
+            {loggedIn ? (
+              <button
+                className="flex min-h-14 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#1259CF] via-[#1769E8] to-[#3A8BFF] px-5 py-3 text-sm font-extrabold text-white shadow-lg shadow-blue-600/20 transition hover:-translate-y-0.5 hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-60"
+                disabled={chatBusy}
+                onClick={() => void startChat()}
+                type="button"
+              >
+                {chatBusy ? <LoaderCircle className="size-5 animate-spin" /> : <MessageCircle className="size-5" />}
+                {t('chatWithSeller')}
+              </button>
+            ) : (
+              <Link className="flex min-h-14 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#1259CF] to-[#3A8BFF] px-5 py-3 text-center text-sm font-extrabold text-white shadow-lg shadow-blue-600/20 transition hover:-translate-y-0.5" href="/login">
+                <MessageCircle className="size-5" />{t('loginToChat')}
+              </Link>
+            )}
+            {loggedIn && (
+              <button
+                className="flex min-h-11 items-center justify-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-5 py-2.5 text-xs font-extrabold text-emerald-800 transition hover:bg-emerald-100 disabled:opacity-60"
+                disabled={busy}
+                onClick={() => void contactSeller()}
+                type="button"
+              >
+                <MessageCircle className="size-4" />{t('whatsapp')}
+              </button>
+            )}
+          </>
+        )}
       </div>
 
       {/* Action feedback */}
