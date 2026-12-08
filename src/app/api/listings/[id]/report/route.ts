@@ -6,6 +6,7 @@ import { db } from '@/db';
 import { listings, reports } from '@/db/schema';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
 import { enforceRateLimit } from '@/lib/rate-limit';
+import { hasAcceptedCurrentLegalTerms } from '@/lib/legal';
 
 type RouteContext = {
   params: Promise<{ id: string }>;
@@ -33,6 +34,9 @@ export async function POST(
       { error: 'login_required' },
       { status: 401 }
     );
+  }
+  if (!(await hasAcceptedCurrentLegalTerms(user.id))) {
+    return NextResponse.json({ error: 'terms_required' }, { status: 428 });
   }
 
   if (
