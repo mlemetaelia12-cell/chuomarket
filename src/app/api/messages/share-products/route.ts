@@ -3,12 +3,16 @@ import { NextResponse } from 'next/server';
 import { db } from '@/db';
 import { listingImages, listings } from '@/db/schema';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
+import { hasAcceptedCurrentLegalTerms } from '@/lib/legal';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
   const user = await requireMarketplaceUser();
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+    if (!(await hasAcceptedCurrentLegalTerms(user.id))) {
+      return NextResponse.json({ error: 'terms_required' }, { status: 428, headers: { 'Cache-Control': 'no-store' } });
+    }
   const rows = await db
     .select({
       id: listings.id,
