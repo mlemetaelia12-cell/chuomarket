@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { db } from '@/db';
 import { appNotifications, listings, users } from '@/db/schema';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
+import { hasAcceptedCurrentLegalTerms } from '@/lib/legal';
 
 const publishSchema = z.object({
   mode: z.enum(['free', 'plan']),
@@ -30,6 +31,9 @@ export async function POST(
       { error: 'unauthorized' },
       { status: 401 },
     );
+  }
+  if (!(await hasAcceptedCurrentLegalTerms(user.id))) {
+    return NextResponse.json({ error: 'terms_required' }, { status: 428 });
   }
 
   const { id } = await context.params;
