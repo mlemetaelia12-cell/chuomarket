@@ -34,6 +34,7 @@ export default async function SellerProfilePage({ params }: Props) {
     verification,
     ratingStatsRows,
     salesRows,
+    soldItems,
     reviewRows,
     reviewableRows,
     reviewedRows,
@@ -53,6 +54,7 @@ export default async function SellerProfilePage({ params }: Props) {
       count: sql<number>`count(*)::int`,
     }).from(sellerReviews).where(eq(sellerReviews.sellerId, seller.id)),
     db.select({ count: sql<number>`count(*)::int` }).from(listings).where(and(eq(listings.ownerId, seller.id), eq(listings.status, 'sold'))),
+    db.query.listings.findMany({ where: and(eq(listings.ownerId, seller.id), eq(listings.status, 'sold')), orderBy: [desc(listings.updatedAt)], limit: 8 }),
     db.select({
       id: sellerReviews.id,
       listingId: sellerReviews.listingId,
@@ -134,6 +136,13 @@ export default async function SellerProfilePage({ params }: Props) {
           <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-[9px] font-bold uppercase tracking-[0.2em] text-violet">{locale === 'sw' ? 'SOKO LA CHUO' : 'CAMPUS MARKETPLACE'}</p><h2 className="mt-1 text-xl font-black tracking-tight text-ink sm:text-2xl">{t('sellerListings')}</h2><p className="mt-1 text-xs text-slate-500">{t('sellerListingCount', { count: rows.length })}</p></div></div>
           {rows.length > 0 ? <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">{rows.map((item) => <ListingCard favoriteIds={favoriteIds} key={item.id} listing={item} loggedIn={Boolean(viewer)} />)}</div> : <div className="rounded-[28px] border border-divider bg-white px-6 py-12 text-center shadow-card"><div className="mx-auto flex size-14 items-center justify-center rounded-3xl bg-violet/10 text-3xl">✦</div><h3 className="mt-4 text-base font-extrabold text-ink">{t('noSellerListings')}</h3><p className="mx-auto mt-2 max-w-sm text-xs leading-5 text-slate-500">{locale === 'sw' ? 'Matangazo mapya ya muuzaji huyu yakichapishwa yataonekana hapa.' : 'New published listings from this seller will appear here.'}</p></div>}
         </section>
+
+        {soldItems.length > 0 && (
+          <section className="space-y-3 rounded-[22px] border border-divider bg-white p-4 shadow-sm sm:p-5">
+            <div><h2 className="text-sm font-black text-slate-900">{locale === 'sw' ? 'Historia ya mauzo' : 'Sales history'}</h2><p className="mt-1 text-[10px] text-slate-500">{locale === 'sw' ? 'Bidhaa zilizowekwa alama ya kuuzwa na muuzaji huyu.' : 'Items this seller has marked as sold.'}</p></div>
+            <div className="divide-y divide-slate-100">{soldItems.map((item) => <div className="flex items-center justify-between gap-3 py-2.5" key={item.id}><div className="min-w-0"><p className="truncate text-xs font-bold text-slate-800">{item.title}</p><p className="mt-1 text-[9px] text-slate-400">{locale === 'sw' ? 'Imeuzwa' : 'Marked sold'} · {item.updatedAt.toLocaleDateString(locale)}</p></div><span className="shrink-0 text-xs font-black text-slate-600">TSh {item.priceTsh.toLocaleString('en-TZ')}</span></div>)}</div>
+          </section>
+        )}
 
         <section className="space-y-3 rounded-[22px] border border-divider bg-white p-4 shadow-sm sm:p-5">
           <div className="flex items-center justify-between"><div><h2 className="text-sm font-black text-slate-900">{locale === 'sw' ? 'Tathmini za wanunuzi' : 'Buyer reviews'}</h2><p className="mt-1 text-[10px] text-slate-500">{reviewCount} {locale === 'sw' ? 'jumla ya tathmini' : 'total reviews'}</p></div><span className="text-lg font-black text-amber-500">{average.toFixed(1)} ★</span></div>
