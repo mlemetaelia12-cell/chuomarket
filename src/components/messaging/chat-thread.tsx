@@ -106,8 +106,8 @@ export function ChatThread({ conversationId }: { conversationId: string }) {
     bottomRef.current?.scrollIntoView({ behavior: initialLoaded.current ? 'smooth' : 'auto', block: 'end' });
   }, [messages.length]);
 
-  async function send(payload: Record<string, string>) {
-    if (busy) return;
+  async function send(payload: Record<string, string>, allowBusy = false) {
+    if (busy && !allowBusy) return;
     setBusy(true);
     setError('');
     try {
@@ -141,17 +141,17 @@ export function ChatThread({ conversationId }: { conversationId: string }) {
     setError('');
     try {
       const blob = await compressChatImage(file);
-      const signedResponse = await fetch('/api/uploads/sign-chat', {
+      const form = new FormData();
+      form.set('file', blob, 'chat-photo.webp');
+      const uploadedResponse = await fetch(`${api}/images`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ contentType: 'image/webp', size: blob.size }),
+        body: form,
       });
-      const signed = await signedResponse.json() as { uploadUrl?: string; fileUrl?: string; error?: string };
-      if (!signedResponse.ok || !signed.uploadUrl || !signed.fileUrl) throw new Error(signed.error || 'upload_sign_failed');
-      const put = await fetch(signed.uploadUrl, { method: 'PUT', headers: { 'Content-Type': 'image/webp' }, body: blob });
-      if (!put.ok) throw new Error('photo_upload_failed');
-      setBusy(false);
-      await send({ kind: 'image', imageUrl: signed.fileUrl });
+      const uploaded = await uploadedResponse.json().catch(() => ({})) as { objectKey?: string; error?: string };
+      if (!uploadedResponse.ok || !uploaded.objectKey) {
+        throw new Error(uploaded.error || 'photo_upload_failed');
+      }
+      await send({ kind: 'image', objectKey: uploaded.objectKey }, true);
     } catch {
       setError(sw ? 'Picha haikupakiwa. Jaribu tena.' : 'Photo upload failed. Please try again.');
       setBusy(false);

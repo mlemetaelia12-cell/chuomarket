@@ -1,3 +1,4 @@
+import { HeadObjectCommand } from '@aws-sdk/client-s3';
 import { and, eq, or } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
@@ -6,14 +7,15 @@ import { db } from '@/db';
 import { appNotifications, chatMessages, listings, messageConversations } from '@/db/schema';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
-import { r2PublicUrl } from '@/lib/r2';
+import { getPrivateR2Bucket, getR2Client } from '@/lib/r2';
 
 export const dynamic = 'force-dynamic';
 
 type Context = { params: Promise<{ id: string }> };
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const schema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('text'), body: z.string().trim().min(1).max(2000) }),
-  z.object({ kind: z.literal('image'), imageUrl: z.string().url() }),
+  z.object({ kind: z.literal('image'), objectKey: z.string().min(1).max(512) }),
   z.object({ kind: z.literal('product'), sharedListingId: z.string().uuid() }),
 ]);
 
@@ -25,7 +27,7 @@ export async function POST(request: Request, context: Context) {
   }
 
   const { id } = await context.params;
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
+  if (!uuidPattern.test(id)) {
     return NextResponse.json({ error: 'not_found' }, { status: 404 });
   }
   const parsed = schema.safeParse(await request.json().catch(() => null));
@@ -51,19 +53,30 @@ export async function POST(request: Request, context: Context) {
   if (parsed.data.kind === 'text') {
     values.body = parsed.data.body;
   } else if (parsed.data.kind === 'image') {
-    const expectedPrefix = r2PublicUrl ? `${r2PublicUrl}/chat/${user.id}/` : '';
-    let valid = false;
-    try {
-      const url = new URL(parsed.data.imageUrl);
-      valid = Boolean(expectedPrefix)
-        && url.protocol === 'https:'
-        && parsed.data.imageUrl.startsWith(expectedPrefix)
-        && url.pathname.endsWith('.webp');
-    } catch {
-      valid = false;
+    const prefix = `chat/${id}/${user.id}/`;
+    const filename = parsed.data.objectKey.startsWith(prefix)
+      ? parsed.data.objectKey.slice(prefix.length)
+      : '';
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.webp$/i.test(filename)) {
+      return NextResponse.json({ error: 'invalid_image' }, { status: 400 });
     }
-    if (!valid) return NextResponse.json({ error: 'invalid_image' }, { status: 400 });
-    values.imageUrl = parsed.data.imageUrl;
+
+    const bucket = getPrivateR2Bucket();
+    if (!bucket) return NextResponse.json({ error: 'private_storage_not_configured' }, { status: 503 });
+
+    try {
+      const uploaded = await getR2Client().send(new HeadObjectCommand({
+        Bucket: bucket,
+        Key: parsed.data.objectKey,
+      }));
+      if (uploaded.ContentType !== 'image/webp' || !uploaded.ContentLength || uploaded.ContentLength > 400 * 1024) {
+        return NextResponse.json({ error: 'invalid_image' }, { status: 400 });
+      }
+    } catch {
+      return NextResponse.json({ error: 'image_not_found' }, { status: 400 });
+    }
+
+    values.imageUrl = parsed.data.objectKey;
   } else {
     const [shared] = await db.select({ id: listings.id })
       .from(listings)

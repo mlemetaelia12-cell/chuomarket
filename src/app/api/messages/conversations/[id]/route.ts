@@ -5,10 +5,12 @@ import { NextResponse } from 'next/server';
 import { db } from '@/db';
 import { chatMessages, listingImages, listings, messageConversations, universities, users } from '@/db/schema';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
+import { r2PublicUrl } from '@/lib/r2';
 
 export const dynamic = 'force-dynamic';
 
 type Context = { params: Promise<{ id: string }> };
+const privateKeyPattern = /^chat\/[0-9a-f-]{36}\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.webp$/i;
 
 export async function GET(_request: Request, context: Context) {
   const user = await requireMarketplaceUser();
@@ -81,13 +83,29 @@ export async function GET(_request: Request, context: Context) {
     .orderBy(asc(chatMessages.createdAt))
     .limit(150);
 
+  const messages = rows.map((row) => {
+    if (row.kind !== 'image' || !row.imageUrl) return row;
+
+    const isPrivateKey = privateKeyPattern.test(row.imageUrl)
+      && row.imageUrl.startsWith(`chat/${id}/${row.senderId}/`);
+    const isLegacyPublicChatImage = Boolean(r2PublicUrl)
+      && row.imageUrl.startsWith(`${r2PublicUrl}/chat/${row.senderId}/`);
+
+    if (!isPrivateKey && !isLegacyPublicChatImage) return row;
+
+    return {
+      ...row,
+      imageUrl: `/api/messages/conversations/${id}/image?key=${encodeURIComponent(row.imageUrl)}`,
+    };
+  });
+
   return NextResponse.json({
     conversation: {
       ...conversation,
       isBuyer: conversation.buyerId === user.id,
       counterpartUsername: conversation.buyerId === user.id ? conversation.sellerUsername : conversation.buyerUsername,
     },
-    messages: rows,
+    messages,
     currentUserId: user.id,
   }, { headers: { 'Cache-Control': 'private, no-store, max-age=0' } });
 }
