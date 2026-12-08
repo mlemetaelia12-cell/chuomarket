@@ -73,6 +73,8 @@ export default async function ListingDetailPage({ params }: Props) {
     (a, b) => a.sortOrder - b.sortOrder,
   );
 
+  const conditionLabel = t(`conditions.${listing.condition}`);
+
   const price = new Intl.NumberFormat(locale, {
     maximumFractionDigits: 0,
   }).format(listing.priceTsh);
@@ -186,6 +188,10 @@ export default async function ListingDetailPage({ params }: Props) {
               <span className="rounded-full bg-emerald-50 px-3 py-1.5 text-[10px] font-extrabold text-emerald-700">{locale === 'sw' ? 'INAPATIKANA' : 'AVAILABLE'}</span>
             </div>
             <h1 className="mt-4 break-words text-xl font-black leading-tight tracking-tight text-ink sm:text-2xl">{listing.title}</h1>
+            <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-3 py-2.5">
+              <span className="text-[10px] font-semibold text-slate-500">{locale === 'sw' ? 'Hali ya bidhaa' : 'Product condition'}</span>
+              <span className="rounded-full bg-white px-3 py-1.5 text-[10px] font-extrabold text-slate-700 shadow-sm">{conditionLabel}</span>
+            </div>
             <div className="mt-4 rounded-2xl border border-brand-100 bg-gradient-to-br from-brand-50 via-white to-violet-50 p-4 sm:p-5">
               <p className="text-[9px] font-black uppercase tracking-[0.18em] text-slate-400">{locale === 'sw' ? 'Bei ya bidhaa' : 'Asking price'}</p>
               <p className="mt-2 break-words text-3xl font-black tracking-tight text-brand-950 sm:text-4xl">
