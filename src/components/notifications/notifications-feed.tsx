@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useLocale } from 'next-intl';
 import { BellRing, CheckCheck, MessageCircle, Package, Tag, ShieldCheck } from 'lucide-react';
 import { Link } from '@/i18n/navigation';
+import { SocialTabs } from '@/components/navigation/social-tabs';
 
 type Notice = {
   id: string;
@@ -22,28 +23,36 @@ function NoticeIcon({ kind }: { kind: string }) {
   return <Package className="size-5" />;
 }
 
-export function NotificationsFeed() {
+const notificationCache = new Map<string, Notice[]>();
+
+export function NotificationsFeed({ viewerId }: { viewerId: string }) {
   const locale = useLocale();
   const sw = locale === 'sw';
-  const [rows, setRows] = useState<Notice[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [rows, setRows] = useState<Notice[]>(() => notificationCache.get(viewerId) ?? []);
+  const [loading, setLoading] = useState(() => !notificationCache.has(viewerId));
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (quiet = false) => {
+    if (!quiet && !notificationCache.has(viewerId)) setLoading(true);
     try {
       const response = await fetch('/api/notifications', { cache: 'no-store' });
       if (!response.ok) throw new Error('load_failed');
       const data = await response.json() as { notifications: Notice[] };
+      notificationCache.set(viewerId, data.notifications);
       setRows(data.notifications);
     } catch {
       setError(sw ? 'Imeshindikana kupakia taarifa.' : 'Could not load updates.');
     } finally {
       setLoading(false);
     }
-  }, [sw]);
+  }, [sw, viewerId]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load(notificationCache.has(viewerId));
+    const timer = window.setInterval(() => void load(true), 20000);
+    return () => window.clearInterval(timer);
+  }, [load, viewerId]);
 
   async function markRead(id?: string) {
     if (busy) return;
@@ -55,7 +64,11 @@ export function NotificationsFeed() {
         body: JSON.stringify(id ? { id } : { all: true }),
       });
       if (!response.ok) throw new Error('mark_read_failed');
-      setRows((current) => current.map((row) => !id || row.id === id ? { ...row, readAt: new Date().toISOString() } : row));
+      setRows((current) => {
+        const next = current.map((row) => !id || row.id === id ? { ...row, readAt: new Date().toISOString() } : row);
+        notificationCache.set(viewerId, next);
+        return next;
+      });
     } catch {
       setError(sw ? 'Imeshindikana kusasisha taarifa.' : 'Could not update notifications.');
     } finally { setBusy(false); }
@@ -71,6 +84,8 @@ export function NotificationsFeed() {
         </div>
         <p className="mt-3 text-xs leading-5 text-white/65">{sw ? 'Ujumbe, bidhaa mpya, punguzo la bei na taarifa za matangazo yako.' : 'Messages, new products, price drops and updates about your listings.'}</p>
       </header>
+      <SocialTabs active="updates" />
+
       <section className="overflow-hidden rounded-[24px] border border-slate-200 bg-white shadow-sm">
         <div className="flex items-center justify-between gap-3 border-b border-slate-100 p-4"><h2 className="text-sm font-extrabold text-slate-900">{sw ? 'Shughuli za hivi karibuni' : 'Recent activity'}</h2><button className="inline-flex items-center gap-1.5 text-[10px] font-bold text-blue-700 disabled:opacity-50" disabled={busy || rows.every((row) => row.readAt)} onClick={() => void markRead()} type="button"><CheckCheck className="size-4" />{sw ? 'Soma zote' : 'Mark all read'}</button></div>
         {error && <p className="m-4 rounded-xl bg-rose-50 p-3 text-xs text-rose-700" role="alert">{error}</p>}
