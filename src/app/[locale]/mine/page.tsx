@@ -306,35 +306,17 @@ export default async function MyListingsPage() {
           </div>
         </header>
 
-        {/* Brell Card — active subscription and expiry */}
-        {currentPlan ? (
-          <BrellCard
-            daysRemaining={daysRemaining}
-            expiresAt={currentPlan.until}
-            planName={currentPlan.planName}
-            progress={progress}
-            renewLabel={t('renew')}
-            startsAt={currentPlan.startsAt}
-            swahili={locale === 'sw'}
-          />
-        ) : (
-          <section className="relative isolate overflow-hidden rounded-[24px] bg-brand-950 p-5 text-white shadow-cinematic sm:p-6">
-            <div className="pointer-events-none absolute -right-12 -top-16 -z-10 size-56 rounded-full bg-violet/35 blur-3xl" />
-            <div className="pointer-events-none absolute -bottom-24 left-1/3 -z-10 size-56 rounded-full bg-lime/15 blur-3xl" />
-            <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex min-w-0 items-start gap-3">
-                <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/10 text-lime"><Sparkles className="size-5" /></span>
-                <div className="min-w-0">
-                  <p className="text-[9px] font-black uppercase tracking-[0.18em] text-lime">{locale === 'sw' ? 'ANZA KUUZA' : 'READY TO GROW'}</p>
-                  <h2 className="mt-1 text-lg font-black">{t('noActivePlan')}</h2>
-                  <p className="mt-1 max-w-lg text-xs leading-5 text-white/65">{locale === 'sw' ? 'Huna kifurushi kinachoendelea. Chagua mpango unaokufaa ili uchapishe matangazo na kukuza biashara yako.' : 'You do not have an active plan yet. Explore seller plans to publish listings and grow your store.'}</p>
-                </div>
-              </div>
-              <Link className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-full bg-lime px-5 py-2.5 text-xs font-black text-brand-950 transition hover:-translate-y-0.5 hover:brightness-105" href="/plans">{locale === 'sw' ? 'Angalia vifurushi' : 'Explore plans'}<ArrowRight className="size-4" /></Link>
-            </div>
-            <p className="relative mt-4 border-t border-white/10 pt-3 text-[10px] text-white/45">{locale === 'sw' ? 'Unaweza kuanza kuandaa tangazo lako kabla ya kuchagua mpango.' : 'You can prepare a draft listing before selecting a plan.'}</p>
-          </section>
-        )}
+        {/* BrellCard is visible to every signed-in user, including free accounts. */}
+        <BrellCard
+          daysRemaining={currentPlan ? daysRemaining : 0}
+          expiresAt={currentPlan?.until ?? now}
+          freePlan={!currentPlan}
+          planName={currentPlan?.planName ?? 'FREE PLAN'}
+          progress={currentPlan ? progress : 0}
+          renewLabel={currentPlan ? t('renew') : (locale === 'sw' ? 'Chagua kifurushi' : 'Explore plans')}
+          startsAt={currentPlan?.startsAt ?? now}
+          swahili={locale === 'sw'}
+        />
 
         {/* Ending soon warning */}
         {endingSoon && (
