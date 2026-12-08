@@ -1,4 +1,3 @@
-
 import 'server-only';
 
 import { betterAuth } from 'better-auth';
@@ -18,9 +17,6 @@ import {
   authVerifications,
 } from '@/db/schema';
 
-/**
- * Authentication environment configuration.
- */
 const authSecret = process.env.BETTER_AUTH_SECRET;
 
 if (!authSecret || authSecret.length < 32) {
@@ -29,66 +25,42 @@ if (!authSecret || authSecret.length < 32) {
   );
 }
 
-/**
- * Better Auth Admin access control.
- *
- * Preserve Better Auth's default admin permissions.
- * Explicitly define all supported roles so that
- * "superadmin" is a recognized role.
- */
 const statement = {
   ...defaultStatements,
 } as const;
 
 const ac = createAccessControl(statement);
-
-/**
- * Regular users have no administrative permissions.
- */
 const userRole = ac.newRole({});
+const adminRole = ac.newRole({ ...adminAc.statements });
+const superadminRole = ac.newRole({ ...adminAc.statements });
 
-/**
- * Admin receives the standard Better Auth admin permissions.
- */
-const adminRole = ac.newRole({
-  ...adminAc.statements,
-});
+const trustedOrigins = [
+  'https://chuobasket.vercel.app',
+  ...(process.env.BETTER_AUTH_URL ? [process.env.BETTER_AUTH_URL] : []),
+  ...(process.env.VERCEL_URL ? [`https://${process.env.VERCEL_URL}`] : []),
+];
 
-/**
- * Superadmin receives the standard Better Auth admin permissions.
- *
- * Additional superadmin-only application permissions remain
- * enforced by the existing marketplace authorization logic.
- */
-const superadminRole = ac.newRole({
-  ...adminAc.statements,
-});
-
-/**
- * Main Better Auth configuration.
- */
 export const auth = betterAuth({
   appName: 'Chuobasket',
-
   secret: authSecret,
 
   baseURL:
     process.env.BETTER_AUTH_URL ??
-    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'http://localhost:3000'),
+    (process.env.VERCEL_URL
+      ? `https://${process.env.VERCEL_URL}`
+      : 'http://localhost:3000'),
+
+  // Keep CSRF protection enabled and trust only the canonical app URL,
+  // the configured Better Auth URL, and this deployment's own Vercel URL.
+  trustedOrigins,
 
   rateLimit: {
     enabled: true,
     window: 60,
     max: 100,
     customRules: {
-      '/sign-in/username': {
-        window: 60,
-        max: 5,
-      },
-      '/sign-up/email': {
-        window: 3600,
-        max: 5,
-      },
+      '/sign-in/username': { window: 60, max: 5 },
+      '/sign-up/email': { window: 3600, max: 5 },
     },
   },
 
@@ -134,16 +106,13 @@ export const auth = betterAuth({
       minUsernameLength: 3,
       maxUsernameLength: 32,
     }),
-
     admin({
       ac,
-
       roles: {
         user: userRole,
         admin: adminRole,
         superadmin: superadminRole,
       },
-
       adminRoles: ['admin', 'superadmin'],
     }),
   ],
