@@ -161,7 +161,9 @@ export function AuthForm({ mode }: AuthFormProps) {
             password,
           })
         : await authClient.signIn.username({
-            username: submittedUsername,
+            // Usernames are stored normalized to lowercase; normalize legacy
+            // account input too so capitalization cannot cause false failures.
+            username: normalizedUsername,
             password,
           });
 
