@@ -61,7 +61,7 @@ export async function GET(
       !key.startsWith(`community/${post.authorId}/`) ||
       !key.endsWith('.pdf') ||
       key.includes('..') ||
-      key.includes('\\\\')
+      key.includes(String.fromCharCode(92))
     ) {
       return NextResponse.json(
         { error: 'file_unavailable' },
