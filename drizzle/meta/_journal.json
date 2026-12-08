@@ -120,6 +120,13 @@
       "when": 1796150400000,
       "tag": "0016_chuobasket_universities",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796751180000,
+      "tag": "0017_messages_notifications_seller_trust",
+      "breakpoints": true
     }
   ]
 }
