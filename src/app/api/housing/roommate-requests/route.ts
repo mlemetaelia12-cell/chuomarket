@@ -5,6 +5,7 @@ import { db } from '@/db';
 import { roommateRequests, users } from '@/db/schema';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
 import { enforceRateLimit } from '@/lib/rate-limit';
+import { hasAcceptedCurrentLegalTerms } from '@/lib/legal';
 
 const schema = z.object({
   introduction: z.string().trim().min(20).max(600),
@@ -39,6 +40,9 @@ export async function POST(request: Request) {
   if (!(await enforceRateLimit(request, 'roommate-request-create', 4, 3600))) return NextResponse.json({ error: 'rate_limited' }, { status: 429 });
   const user = await requireMarketplaceUser();
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+  if (!(await hasAcceptedCurrentLegalTerms(user.id))) {
+    return NextResponse.json({ error: 'terms_required' }, { status: 428 });
+  }
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: 'invalid_request', issues: parsed.error.flatten() }, { status: 400 });
   const [created] = await db.insert(roommateRequests).values({ ownerId: user.id, ...parsed.data }).returning({ id: roommateRequests.id });
