@@ -1,0 +1,236 @@
+'use client';
+
+import Image from 'next/image';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useLocale } from 'next-intl';
+import { Link, useRouter } from '@/i18n/navigation';
+import { ArrowLeft, ImagePlus, LoaderCircle, MoreHorizontal, Package, Paperclip, Send, ShieldCheck, Smile, X } from 'lucide-react';
+
+type ChatMessage = {
+  id: string;
+  senderId: string;
+  senderUsername: string;
+  kind: string;
+  body: string | null;
+  imageUrl: string | null;
+  sharedListingId: string | null;
+  sharedListingTitle: string | null;
+  sharedListingPriceTsh: number | null;
+  createdAt: string;
+  readAt: string | null;
+};
+type Conversation = {
+  id: string;
+  listingId: string;
+  listingTitle: string;
+  listingDescription: string;
+  listingPriceTsh: number;
+  listingStatus: string;
+  listingMeetingPlace: string;
+  listingImage: string | null;
+  buyerId: string;
+  sellerId: string;
+  buyerUsername: string;
+  sellerUsername: string;
+  sellerUniversity: string | null;
+  isBuyer: boolean;
+  counterpartUsername: string;
+};
+type Product = { id: string; title: string; priceTsh: number; imageUrl: string | null };
+
+async function compressChatImage(file: File): Promise<Blob> {
+  if (!file.type.startsWith('image/')) throw new Error('unsupported');
+  const bitmap = await createImageBitmap(file);
+  try {
+    const scale = Math.min(1, 1200 / bitmap.width);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('processing_failed');
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    for (const quality of [0.82, 0.72, 0.62, 0.52, 0.42]) {
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', quality));
+      if (blob && blob.size <= 400 * 1024) return blob;
+    }
+    throw new Error('image_too_large');
+  } finally {
+    bitmap.close();
+  }
+}
+
+export function ChatThread({ conversationId }: { conversationId: string }) {
+  const locale = useLocale();
+  const sw = locale === 'sw';
+  const router = useRouter();
+  const [conversation, setConversation] = useState<Conversation | null>(null);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [currentUserId, setCurrentUserId] = useState('');
+  const [draft, setDraft] = useState('');
+  const [products, setProducts] = useState<Product[]>([]);
+  const [productPickerOpen, setProductPickerOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const bottomRef = useRef<HTMLDivElement>(null);
+  const initialLoaded = useRef(false);
+  const api = `/api/messages/conversations/${conversationId}`;
+
+  const load = useCallback(async (quiet = false) => {
+    if (!quiet && !initialLoaded.current) setBusy(true);
+    try {
+      const response = await fetch(api, { cache: 'no-store' });
+      if (!response.ok) throw new Error('load_failed');
+      const data = await response.json() as { conversation: Conversation; messages: ChatMessage[]; currentUserId: string };
+      setConversation(data.conversation);
+      setMessages(data.messages);
+      setCurrentUserId(data.currentUserId);
+      setError('');
+      initialLoaded.current = true;
+    } catch {
+      setError(sw ? 'Imeshindikana kufungua mazungumzo haya.' : 'Could not open this conversation.');
+    } finally {
+      setBusy(false);
+    }
+  }, [api, sw]);
+
+  useEffect(() => {
+    void load();
+    const timer = window.setInterval(() => void load(true), 4500);
+    return () => window.clearInterval(timer);
+  }, [load]);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: initialLoaded.current ? 'smooth' : 'auto', block: 'end' });
+  }, [messages.length]);
+
+  async function send(payload: Record<string, string>) {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const response = await fetch(`${api}/messages`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const result = await response.json().catch(() => ({})) as { error?: string };
+      if (!response.ok) throw new Error(result.error || 'send_failed');
+      await load(true);
+      setProductPickerOpen(false);
+    } catch (sendError) {
+      setError(sendError instanceof Error ? sendError.message : (sw ? 'Ujumbe haukutumwa.' : 'Message was not sent.'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const text = draft.trim();
+    if (!text || busy) return;
+    setDraft('');
+    await send({ kind: 'text', body: text });
+  }
+
+  async function uploadPhoto(file: File | undefined) {
+    if (!file || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const blob = await compressChatImage(file);
+      const signedResponse = await fetch('/api/uploads/sign-chat', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ contentType: 'image/webp', size: blob.size }),
+      });
+      const signed = await signedResponse.json() as { uploadUrl?: string; fileUrl?: string; error?: string };
+      if (!signedResponse.ok || !signed.uploadUrl || !signed.fileUrl) throw new Error(signed.error || 'upload_sign_failed');
+      const put = await fetch(signed.uploadUrl, { method: 'PUT', headers: { 'Content-Type': 'image/webp' }, body: blob });
+      if (!put.ok) throw new Error('photo_upload_failed');
+      setBusy(false);
+      await send({ kind: 'image', imageUrl: signed.fileUrl });
+    } catch {
+      setError(sw ? 'Picha haikupakiwa. Jaribu tena.' : 'Photo upload failed. Please try again.');
+      setBusy(false);
+    }
+  }
+
+  async function openProducts() {
+    setProductPickerOpen(true);
+    try {
+      const response = await fetch('/api/messages/share-products', { cache: 'no-store' });
+      if (!response.ok) throw new Error('products_failed');
+      const data = await response.json() as { products: Product[] };
+      setProducts(data.products);
+    } catch {
+      setError(sw ? 'Imeshindikana kupakia bidhaa zako.' : 'Could not load your products.');
+    }
+  }
+
+  if (!conversation) {
+    return <main className="mx-auto max-w-4xl px-3 pb-28 pt-5"><Link className="inline-flex items-center gap-2 text-xs font-bold text-blue-700" href="/messages"><ArrowLeft className="size-4" />{sw ? 'Rudi kwenye ujumbe' : 'Back to messages'}</Link><div className="mt-5 rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">{error || (sw ? 'Inafungua mazungumzo…' : 'Opening conversation…')}</div></main>;
+  }
+
+  const isOwn = (message: ChatMessage) => message.senderId === currentUserId;
+  const statusLabel = conversation.listingStatus === 'sold'
+    ? (sw ? 'IMEUZWA' : 'SOLD')
+    : conversation.listingStatus === 'published'
+      ? (sw ? 'INAPATIKANA' : 'AVAILABLE')
+      : (sw ? 'IMEFICHWA' : 'UNAVAILABLE');
+
+  return (
+    <main className="mx-auto flex h-[calc(100svh-190px)] min-h-[520px] max-w-5xl flex-col overflow-hidden rounded-[24px] border border-slate-200 bg-white shadow-xl shadow-slate-900/5 sm:h-[calc(100svh-170px)]">
+      <header className="flex shrink-0 items-center gap-3 border-b border-slate-100 px-3 py-3 sm:px-5">
+        <Link aria-label={sw ? 'Rudi kwenye ujumbe' : 'Back to messages'} className="flex size-9 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100" href="/messages"><ArrowLeft className="size-5" /></Link>
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#102D5B] to-[#2672E8] text-sm font-black uppercase text-white">{conversation.counterpartUsername.charAt(0)}</span>
+        <span className="min-w-0 flex-1"><span className="block truncate text-sm font-extrabold text-slate-900">@{conversation.counterpartUsername}</span><span className="mt-0.5 flex items-center gap-1 text-[10px] text-slate-500"><ShieldCheck className="size-3 text-emerald-600" />{sw ? 'Mazungumzo ya faragha' : 'Private conversation'}</span></span>
+        <button aria-label="More options" className="flex size-9 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100" onClick={() => setMenuOpen((open) => !open)} type="button"><MoreHorizontal className="size-5" /></button>
+        {menuOpen && <button className="absolute right-4 top-20 z-20 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold shadow-lg" onClick={() => router.push('/trust')} type="button">{sw ? 'Usalama na msaada' : 'Safety & help'}</button>}
+      </header>
+
+      <section className="shrink-0 border-b border-slate-100 bg-slate-50/70 px-3 py-3 sm:px-5">
+        <Link className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-2.5 transition hover:border-blue-200" href={`/listing/${conversation.listingId}`}>
+          {conversation.listingImage ? <Image alt={conversation.listingTitle} className="size-14 rounded-xl bg-slate-50 object-cover" height={56} src={conversation.listingImage} unoptimized width={56} /> : <span className="flex size-14 items-center justify-center rounded-xl bg-blue-50 text-blue-700"><Package className="size-6" /></span>}
+          <span className="min-w-0 flex-1"><span className="block truncate text-xs font-extrabold text-slate-900">{conversation.listingTitle}</span><span className="mt-1 block text-sm font-black text-blue-700">TSh {conversation.listingPriceTsh.toLocaleString('en-TZ')}</span><span className="mt-0.5 block text-[9px] text-slate-400">{sw ? 'Bidhaa inayozungumziwa' : 'Product being discussed'}</span></span>
+          <span className={`shrink-0 rounded-full px-2.5 py-1.5 text-[8px] font-black tracking-wide ${conversation.listingStatus === 'published' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>{statusLabel}</span>
+        </Link>
+      </section>
+
+      <section aria-live="polite" className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-[#F7F9FC] px-3 py-4 sm:px-6">
+        <div className="mx-auto mb-4 max-w-sm rounded-xl border border-blue-100 bg-blue-50/80 px-3 py-2 text-center text-[10px] leading-4 text-blue-800">{sw ? 'Kabla ya kulipa, kagua bidhaa na kutana sehemu salama ya wazi.' : 'Inspect the item before paying and meet in a safe public place.'}</div>
+        {messages.map((message) => (
+          <div className={`flex ${isOwn(message) ? 'justify-end' : 'justify-start'}`} key={message.id}>
+            <article className={`max-w-[84%] rounded-2xl px-3 py-2.5 shadow-sm sm:max-w-[72%] ${isOwn(message) ? 'rounded-br-md bg-[#1769E8] text-white' : 'rounded-bl-md border border-slate-200 bg-white text-slate-800'}`}>
+              {message.kind === 'image' && message.imageUrl ? <a href={message.imageUrl} rel="noreferrer" target="_blank"><Image alt={sw ? 'Picha iliyotumwa kwenye chat' : 'Photo shared in chat'} className="max-h-64 w-full rounded-xl object-cover" height={280} src={message.imageUrl} unoptimized width={360} /></a> : null}
+              {message.kind === 'product' ? (
+                <Link className={`block min-w-[180px] rounded-xl p-2 ${isOwn(message) ? 'bg-white/10' : 'bg-slate-50'}`} href={message.sharedListingId ? `/listing/${message.sharedListingId}` : '/'}><span className="flex items-center gap-2 text-[10px] font-bold"><Package className="size-3.5" />{sw ? 'Bidhaa iliyoshirikishwa' : 'Shared product'}</span><span className="mt-1 block text-xs font-extrabold">{message.sharedListingTitle || (sw ? 'Bidhaa haipatikani' : 'Product unavailable')}</span>{message.sharedListingPriceTsh !== null && <span className="mt-1 block text-xs font-black">TSh {message.sharedListingPriceTsh.toLocaleString('en-TZ')}</span>}</Link>
+              ) : null}
+              {message.kind === 'text' && <p className="whitespace-pre-wrap break-words text-xs leading-5">{message.body}</p>}
+              <div className={`mt-1.5 flex items-center justify-end gap-1 text-[8px] ${isOwn(message) ? 'text-white/65' : 'text-slate-400'}`}><span>{new Date(message.createdAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}</span>{isOwn(message) && <span>{message.readAt ? '✓✓' : '✓'}</span>}</div>
+            </article>
+          </div>
+        ))}
+        <div ref={bottomRef} />
+      </section>
+
+      {error && <p className="shrink-0 border-t border-rose-100 bg-rose-50 px-4 py-2 text-[10px] text-rose-700" role="alert">{error}</p>}
+      <form className="shrink-0 border-t border-slate-100 bg-white p-3 sm:px-5 sm:py-4" onSubmit={(event) => void submit(event)}>
+        <div className="mb-2 flex items-center gap-1.5">
+          <label className="flex size-9 cursor-pointer items-center justify-center rounded-xl text-slate-500 transition hover:bg-blue-50 hover:text-blue-700" title={sw ? 'Tuma picha' : 'Send a photo'}>
+            <ImagePlus className="size-5" />
+            <input accept="image/*" className="sr-only" disabled={busy} onChange={(event) => { void uploadPhoto(event.target.files?.[0]); event.currentTarget.value = ''; }} type="file" />
+          </label>
+          <button className="flex h-9 items-center gap-2 rounded-xl px-3 text-[10px] font-bold text-slate-500 transition hover:bg-blue-50 hover:text-blue-700" disabled={busy} onClick={() => void openProducts()} type="button"><Paperclip className="size-4" />{sw ? 'Shiriki bidhaa' : 'Share product'}</button>
+          <span className="ml-auto text-[9px] text-slate-400">{sw ? 'Ujumbe salama' : 'Secure chat'}</span>
+        </div>
+        <div className="flex items-end gap-2">
+          <textarea aria-label={sw ? 'Andika ujumbe' : 'Write a message'} className="max-h-28 min-h-11 flex-1 resize-y rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs outline-none transition focus:border-blue-400 focus:bg-white focus:ring-4 focus:ring-blue-500/10" maxLength={2000} onChange={(event) => setDraft(event.target.value)} placeholder={sw ? 'Andika ujumbe…' : 'Write a message…'} rows={1} value={draft} />
+          <button aria-label={sw ? 'Tuma ujumbe' : 'Send message'} className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-blue-600 text-white shadow-lg shadow-blue-600/20 transition hover:bg-blue-700 disabled:opacity-50" disabled={busy || !draft.trim()} type="submit">{busy ? <LoaderCircle className="size-4 animate-spin" /> : <Send className="size-4" />}</button>
+        </div>
+      </form>
+
+      {productPickerOpen && <div className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-950/40 p-3 sm:items-center"><section aria-modal="true" className="w-full max-w-md rounded-[24px] bg-white p-4 shadow-2xl" role="dialog"><div className="flex items-center justify-between"><div><h2 className="text-base font-black text-slate-900">{sw ? 'Shiriki bidhaa' : 'Share a product'}</h2><p className="mt-1 text-[10px] text-slate-500">{sw ? 'Chagua bidhaa iliyochapishwa na wewe.' : 'Choose one of your published listings.'}</p></div><button aria-label="Close" className="flex size-9 items-center justify-center rounded-xl bg-slate-100" onClick={() => setProductPickerOpen(false)} type="button"><X className="size-4" /></button></div><div className="mt-3 max-h-[55vh] space-y-2 overflow-y-auto">{products.length ? products.map((product) => <button className="flex w-full items-center gap-3 rounded-xl border border-slate-200 p-2 text-left transition hover:border-blue-300 hover:bg-blue-50/40" key={product.id} onClick={() => void send({ kind: 'product', sharedListingId: product.id })} type="button">{product.imageUrl ? <Image alt="" className="size-12 rounded-lg object-cover" height={48} src={product.imageUrl} unoptimized width={48} /> : <span className="flex size-12 items-center justify-center rounded-lg bg-slate-100"><Package className="size-5 text-slate-500" /></span>}<span className="min-w-0 flex-1"><span className="block truncate text-xs font-extrabold text-slate-900">{product.title}</span><span className="mt-1 block text-xs font-black text-blue-700">TSh {product.priceTsh.toLocaleString('en-TZ')}</span></span><Send className="size-4 text-blue-600" /></button>) : <p className="rounded-xl bg-slate-50 p-5 text-center text-xs text-slate-500">{sw ? 'Huna bidhaa zilizochapishwa kwa sasa.' : 'You have no published listings to share.'}</p>}</div></section></div>}
+    </main>
+  );
+}
