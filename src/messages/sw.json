@@ -119,6 +119,13 @@
       "clothes": "Nguo",
       "utensils": "Vyombo",
       "other": "Nyingine"
+    },
+    "condition": "Hali ya bidhaa",
+    "conditions": {
+      "new": "Mpya kabisa",
+      "like_new": "Kama mpya",
+      "used": "Imetumika",
+      "refurbished": "Imerekebishwa"
     }
   },
   "Browse": {
@@ -195,7 +202,13 @@
     "allUniversities": "Vyuo vyote",
     "universityFilter": "Chuja kwa chuo",
     "chatWithSeller": "Chat na muuzaji",
-    "loginToChat": "Ingia ili kuchat na muuzaji"
+    "loginToChat": "Ingia ili kuchat na muuzaji",
+    "conditions": {
+      "new": "Mpya kabisa",
+      "like_new": "Kama mpya",
+      "used": "Imetumika",
+      "refurbished": "Imerekebishwa"
+    }
   },
   "Payments": {
     "eyebrow": "MIKATABA YA WAUZAJI",
