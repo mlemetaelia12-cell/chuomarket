@@ -7,6 +7,7 @@ import { Plus_Jakarta_Sans } from 'next/font/google';
 import { notFound } from 'next/navigation';
 
 import { AppSplashScreen } from '@/components/branding/app-splash-screen';
+import { LegalAcceptanceGate } from '@/components/legal/legal-acceptance-gate';
 import { UniversityGate } from '@/components/auth/university-gate';
 import { BottomNavigation } from '@/components/navigation/bottom-navigation';
 import { LanguageSwitcher } from '@/components/navigation/language-switcher';
@@ -74,6 +75,7 @@ export default async function LocaleLayout({ children, params }: LocaleLayoutPro
         <NextIntlClientProvider messages={messages}>
           <AppSplashScreen />
           <UniversityGate />
+          <LegalAcceptanceGate />
 
           <a
             className="sr-only fixed left-4 top-4 z-[100] rounded-xl bg-brand-950 px-5 py-3 text-sm font-bold text-white focus:not-sr-only"
