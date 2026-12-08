@@ -59,7 +59,7 @@ export function MessagesInbox({ viewerId }: { viewerId: string }) {
   }), [rows, query, filter]);
 
   return (
-    <main className="mx-auto flex h-[calc(100svh-225px)] min-h-[520px] max-w-5xl flex-col gap-3 px-3 pb-1 pt-3 sm:px-5 sm:pt-5">
+    <main className="mx-auto flex h-[calc(100svh-236px)] min-h-[380px] max-w-5xl flex-col gap-3 px-3 pb-1 pt-3 sm:h-[calc(100svh-244px)] sm:min-h-[460px] sm:px-5 sm:pt-5">
       <header className="relative isolate overflow-hidden rounded-[24px] bg-gradient-to-br from-[#064f4a] via-[#087c69] to-[#64285f] p-5 text-white shadow-xl sm:p-7">
         <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-24 -z-10 size-64 rounded-full bg-emerald-300/25 blur-3xl" />
         <div aria-hidden="true" className="pointer-events-none absolute -bottom-24 left-1/3 -z-10 size-60 rounded-full bg-pink-400/20 blur-3xl" />
