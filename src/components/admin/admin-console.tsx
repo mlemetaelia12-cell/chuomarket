@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useLocale } from 'next-intl';
-import { Activity, Clock3, Trash2 } from 'lucide-react';
+import { Activity, Clock3 } from 'lucide-react';
 
 function formatTsh(value: number): string {
   return `TSh ${Math.round(value).toLocaleString('en-TZ')}`;
@@ -96,8 +96,6 @@ export function AdminConsole({ superadmin }: { superadmin: boolean }) {
         suspensionDuration: 'Muda wa kusimamisha',
         suspendedUntil: 'Imesimamishwa hadi',
         permanentBan: 'Zuio la kudumu',
-        deleteAccount: 'Futa akaunti kabisa',
-        confirmDeleteAccount: 'Una uhakika? Akaunti, matangazo na taarifa zake zinazohusiana zitafutwa kabisa.',
         confirmListing: 'Una uhakika unataka kufuta tangazo hili kabisa?',
         confirmPost: 'Una uhakika unataka kufuta chapisho hili kabisa?',
         overview: 'Muhtasari wa jukwaa',
@@ -145,8 +143,6 @@ export function AdminConsole({ superadmin }: { superadmin: boolean }) {
         suspensionDuration: 'Suspension duration',
         suspendedUntil: 'Suspended until',
         permanentBan: 'Permanent ban',
-        deleteAccount: 'Delete account permanently',
-        confirmDeleteAccount: 'Are you sure? This permanently deletes the account and its related marketplace content.',
         confirmListing: 'Permanently remove this listing?',
         confirmPost: 'Permanently remove this community post?',
         overview: 'Platform overview',
@@ -539,14 +535,11 @@ export function AdminConsole({ superadmin }: { superadmin: boolean }) {
                         </>
                       )}
                       {superadmin && (
-                        <button
-                          className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
-                          disabled={busy}
-                          onClick={() => { if (window.confirm(copy.confirmDeleteAccount)) void run({ action: 'delete_user', userId: user.id }); }}
-                          type="button"
-                        >
-                          <Trash2 className="size-3.5" />{copy.deleteAccount}
-                        </button>
+                        <p className="w-full text-xs text-slate-500" role="note">
+                          {sw
+                            ? 'Ufutaji wa akaunti umezimwa kwa sasa ili kuhifadhi historia ya miamala na rekodi za kisheria.'
+                            : 'Account deletion is temporarily disabled to preserve payment history and required records.'}
+                        </p>
                       )}
                     </div>
                   )}

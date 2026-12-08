@@ -18,7 +18,6 @@ const actionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('ban_user'), userId: z.string().uuid() }),
   z.object({ action: z.literal('unban_user'), userId: z.string().uuid() }),
   z.object({ action: z.literal('suspend_user'), userId: z.string().uuid(), durationDays: z.number().int().min(1).max(90) }),
-  z.object({ action: z.literal('delete_user'), userId: z.string().uuid() }),
   z.object({
     action: z.literal('update_plan'),
     planId: z.string().uuid(),
@@ -164,7 +163,7 @@ export async function POST(request: Request) {
   const parsed = actionSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: 'invalid_request' }, { status: 400 });
   const data = parsed.data;
-  const superOnly = ['update_plan', 'set_role', 'reset_password', 'delete_user'].includes(data.action);
+  const superOnly = ['update_plan', 'set_role', 'reset_password'].includes(data.action);
   if (superOnly && actor.role !== 'superadmin')
     return NextResponse.json({ error: 'forbidden' }, { status: 403 });
 
@@ -225,23 +224,6 @@ export async function POST(request: Request) {
     }
 
     return NextResponse.json({ ok: true, banExpires: banExpires?.toISOString() ?? null });
-  }
-  if (data.action === 'delete_user') {
-    const target = await db.query.users.findFirst({ where: eq(users.id, data.userId) });
-    if (!target || target.role === 'superadmin' || target.authUserId === actor.id) {
-      return NextResponse.json({ error: 'not_allowed' }, { status: 403 });
-    }
-
-    // Orders restrict user deletion, so explicitly remove the buyer's records
-    // before deleting the marketplace profile. Other owned rows cascade.
-    await db.transaction(async (tx) => {
-      await tx.delete(orders).where(eq(orders.userId, target.id));
-      await tx.delete(users).where(eq(users.id, target.id));
-      if (target.authUserId) {
-        await tx.delete(authUsers).where(eq(authUsers.id, target.authUserId!));
-      }
-    });
-    return NextResponse.json({ ok: true });
   }
   if (data.action === 'update_plan') {
     const [row] = await db
