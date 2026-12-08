@@ -193,7 +193,9 @@
     "savedEmpty": "Bado hujahifadhi tangazo lolote. Bonyeza Hifadhi kwenye bidhaa ili liwekwe hapa.",
     "sortBy": "Panga matangazo",
     "allUniversities": "Vyuo vyote",
-    "universityFilter": "Chuja kwa chuo"
+    "universityFilter": "Chuja kwa chuo",
+    "chatWithSeller": "Chat na muuzaji",
+    "loginToChat": "Ingia ili kuchat na muuzaji"
   },
   "Payments": {
     "eyebrow": "MIKATABA YA WAUZAJI",
