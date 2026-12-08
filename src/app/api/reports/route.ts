@@ -5,6 +5,7 @@ import { db } from '@/db';
 import { campusAlerts, housingListings, roommateRequests, reports, serviceListings, studyMaterials } from '@/db/schema';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
 import { enforceRateLimit } from '@/lib/rate-limit';
+import { hasAcceptedCurrentLegalTerms } from '@/lib/legal';
 
 const schema = z.object({
   targetType: z.enum(['housing_listing', 'roommate_request', 'study_material', 'campus_alert', 'service_listing']),
@@ -17,6 +18,9 @@ export async function POST(request: Request) {
   if (!(await enforceRateLimit(request, 'v2-report', 6, 3600))) return NextResponse.json({ error: 'rate_limited' }, { status: 429 });
   const user = await requireMarketplaceUser();
   if (!user) return NextResponse.json({ error: 'login_required' }, { status: 401 });
+  if (!(await hasAcceptedCurrentLegalTerms(user.id))) {
+    return NextResponse.json({ error: 'terms_required' }, { status: 428 });
+  }
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: 'invalid_report' }, { status: 400 });
   const { targetType, targetId, reason, details } = parsed.data;
