@@ -7,10 +7,14 @@ import { requireMarketplaceUser } from '@/lib/marketplace-user';
 import { getAdminActor } from '@/lib/admin';
 import { getPrivateR2Bucket, getR2Client } from '@/lib/r2';
 import { verifyPrivatePdf } from '@/features/shared/storage';
+import { hasAcceptedCurrentLegalTerms } from '@/lib/legal';
 
 export async function GET(request: Request, context: { params: Promise<{ id: string }> }) {
   const user = await requireMarketplaceUser();
   if (!user) return NextResponse.json({ error: 'login_required' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
+    if (!(await hasAcceptedCurrentLegalTerms(user.id))) {
+      return NextResponse.json({ error: 'terms_required' }, { status: 428, headers: { 'Cache-Control': 'no-store' } });
+    }
   const { id } = await context.params;
   const material = await db.query.studyMaterials.findFirst({
     where: eq(studyMaterials.id, id),
