@@ -16,7 +16,7 @@ export default async function EditListingPage({ params }: { params: Promise<{ id
   });
   if (!item) notFound();
   return <ListingEditor initial={{
-    id: item.id, title: item.title, description: item.description, category: item.category,
+    id: item.id, title: item.title, description: item.description, category: item.category, condition: item.condition,
     priceTsh: item.priceTsh, meetingPlace: item.meetingPlace, images: item.images.map((image) => image.fileUrl),
   }} />;
 }
