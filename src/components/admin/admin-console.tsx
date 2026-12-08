@@ -548,7 +548,7 @@ export function AdminConsole({ superadmin }: { superadmin: boolean }) {
                         <p className="w-full text-xs text-slate-500" role="note">
                           <button
                             className="inline-flex min-h-9 items-center rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-800 hover:bg-rose-100 disabled:opacity-50"
-                            disabled={busy || isActiveSuspension || archived}
+                            disabled={busy || archived}
                             onClick={() => {
                               const typed = window.prompt(copy.confirmArchive + user.username);
                               if (typed === user.username) {
