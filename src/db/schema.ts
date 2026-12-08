@@ -1586,5 +1586,25 @@ export const legalAcceptances = pgTable(
 );
 
 // ============================================================
+// LEGAL ACCEPTANCE
+// ============================================================
+
+export const legalAcceptances = pgTable(
+  'legal_acceptances',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    userId: uuid('user_id').notNull().unique().references(() => users.id, { onDelete: 'cascade' }),
+    termsVersion: varchar('terms_version', { length: 40 }).notNull(),
+    privacyVersion: varchar('privacy_version', { length: 40 }).notNull(),
+    acceptedAt: timestamp('accepted_at', { withTimezone: true }).notNull().defaultNow(),
+    ...timestamps(),
+  },
+  (t) => [
+    index('legal_acceptances_user_idx').on(t.userId),
+    index('legal_acceptances_versions_idx').on(t.termsVersion, t.privacyVersion),
+  ],
+);
+
+// ============================================================
 // EXPORTS
 // ============================================================
