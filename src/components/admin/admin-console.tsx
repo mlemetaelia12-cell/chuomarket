@@ -22,6 +22,13 @@ type Report = {
 
 type AdminData = {
   reports: Report[];
+  analytics?: {
+    activeSellers: number;
+    publishedListings: number;
+    openReports: number;
+    popularCategories: { category: string; count: number }[];
+    weeklyActivity: { users: number; listings: number; reports: number; messages: number };
+  };
   stats?: { users: number; newUsers30Days: number; revenueTsh: number };
   orders?: {
     id: string;
@@ -235,6 +242,45 @@ export function AdminConsole({ superadmin }: { superadmin: boolean }) {
           <span className="flex size-11 items-center justify-center rounded-xl border border-white/10 bg-white/10 text-cyan-100"><Activity className="size-5" /></span>
         </div>
       </div>
+      {data.analytics && (
+        <section className="space-y-3">
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <div><p className="text-[9px] font-black uppercase tracking-[0.18em] text-cyan-700">LIVE MARKETPLACE</p><h2 className="mt-1 text-xl font-black text-ink">{sw ? 'Takwimu za ChuoBasket' : 'Marketplace analytics'}</h2></div>
+            <span className="text-[9px] font-semibold text-slate-400">{sw ? 'Takwimu za sasa · shughuli za siku 7' : 'Current totals · 7-day activity'}</span>
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {[
+              [sw ? 'Wauzaji hai' : 'Active sellers', data.analytics.activeSellers, 'bg-emerald-50 text-emerald-700'],
+              [sw ? 'Matangazo hai' : 'Live listings', data.analytics.publishedListings, 'bg-blue-50 text-blue-700'],
+              [sw ? 'Ripoti wazi' : 'Open reports', data.analytics.openReports, 'bg-rose-50 text-rose-700'],
+              [sw ? 'Ujumbe · siku 7' : 'Messages · 7 days', data.analytics.weeklyActivity.messages, 'bg-violet-50 text-violet-700'],
+            ].map(([label, value, tone]) => <article className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4" key={String(label)}><p className="text-[9px] font-bold text-slate-500">{label}</p><p className="mt-1 text-2xl font-black tabular-nums text-slate-900">{Number(value).toLocaleString('en-TZ')}</p><span className={`mt-2 inline-flex rounded-full px-2 py-1 text-[8px] font-extrabold ${tone}`}>{sw ? 'Takwimu' : 'Metric'}</span></article>)}
+          </div>
+          <div className="grid gap-3 lg:grid-cols-[1fr_1fr]">
+            <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+              <h3 className="text-xs font-extrabold text-slate-900">{sw ? 'Kategoria maarufu' : 'Popular categories'}</h3>
+              <div className="mt-3 space-y-3">
+                {data.analytics.popularCategories.length ? data.analytics.popularCategories.map((row) => {
+                  const max = Math.max(...data.analytics!.popularCategories.map((item) => item.count), 1);
+                  const label = ({ books: sw ? 'Vitabu' : 'Books', electronics: sw ? 'Elektroniki' : 'Electronics', clothes: sw ? 'Nguo' : 'Clothes', utensils: sw ? 'Vyombo' : 'Utensils', other: sw ? 'Nyingine' : 'Other' } as Record<string,string>)[row.category] ?? row.category;
+                  return <div key={row.category}><div className="mb-1 flex items-center justify-between text-[10px]"><span className="font-bold capitalize text-slate-700">{label}</span><span className="font-black tabular-nums text-slate-500">{row.count}</span></div><div className="h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-gradient-to-r from-blue-600 to-cyan-400" style={{ width: `${Math.max(4, row.count / max * 100)}%` }} /></div></div>;
+                }) : <p className="text-xs text-slate-400">{sw ? 'Hakuna matangazo bado.' : 'No listings yet.'}</p>}
+              </div>
+            </article>
+            <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+              <h3 className="text-xs font-extrabold text-slate-900">{sw ? 'Shughuli za siku 7 zilizopita' : 'Platform activity · last 7 days'}</h3>
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                {[
+                  [sw ? 'Watumiaji wapya' : 'New users', data.analytics.weeklyActivity.users],
+                  [sw ? 'Matangazo mapya' : 'New listings', data.analytics.weeklyActivity.listings],
+                  [sw ? 'Ripoti mpya' : 'New reports', data.analytics.weeklyActivity.reports],
+                  [sw ? 'Ujumbe mpya' : 'New messages', data.analytics.weeklyActivity.messages],
+                ].map(([label, value]) => <div className="rounded-xl bg-slate-50 p-3" key={String(label)}><p className="text-[9px] font-semibold text-slate-500">{label}</p><p className="mt-1 text-xl font-black tabular-nums text-slate-900">{Number(value).toLocaleString('en-TZ')}</p></div>)}
+              </div>
+            </article>
+          </div>
+        </section>
+      )}
       {error && (
         <p
           className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800"
