@@ -21,7 +21,6 @@ import {
   Package,
   Plus,
   Sparkles,
-  TrendingUp,
 } from 'lucide-react';
 
 import { db } from '@/db';
@@ -263,11 +262,11 @@ export default async function MyListingsPage() {
   ] as const;
 
   return (
-    <main className="min-h-screen bg-canvas px-4 pb-32 pt-6 text-ink sm:px-6 sm:pt-9">
-      <div className="mx-auto max-w-6xl space-y-7">
+    <main className="min-h-screen bg-canvas px-3 pb-32 pt-4 text-ink sm:px-5 sm:pt-6">
+      <div className="mx-auto max-w-6xl space-y-5 sm:space-y-6">
 
         {/* Dashboard header */}
-        <header className="relative isolate overflow-hidden rounded-[26px] bg-cinematic-gradient p-5 text-white shadow-cinematic sm:p-7">
+        <header className="relative isolate overflow-hidden rounded-[22px] bg-cinematic-gradient p-4 text-white shadow-cinematic sm:p-5">
           <div className="pointer-events-none absolute -right-20 -top-24 -z-10 size-80 rounded-full bg-violet/35 blur-3xl" />
           <div className="pointer-events-none absolute -bottom-28 left-1/3 -z-10 size-72 rounded-full bg-lime/10 blur-3xl" />
 
@@ -278,11 +277,11 @@ export default async function MyListingsPage() {
                 {t('eyebrow')}
               </div>
 
-              <h1 className="mt-5 text-3xl font-black tracking-tight sm:text-4xl">
+              <h1 className="mt-3 text-2xl font-black tracking-tight sm:text-3xl">
                 {t('title')}
               </h1>
 
-              <p className="mt-2 max-w-lg text-sm leading-6 text-white/65">
+              <p className="mt-1.5 max-w-lg text-xs leading-5 text-white/65 sm:text-sm">
                 {locale === 'sw'
                   ? 'Simamia matangazo yako, angalia maendeleo na fuatilia malipo yako sehemu moja.'
                   : 'Manage your listings, monitor performance and track your payments in one place.'}
@@ -290,7 +289,7 @@ export default async function MyListingsPage() {
             </div>
 
             <Link
-              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-button-gradient px-6 py-3 text-sm font-extrabold text-brand-button shadow-lime-glow transition hover:-translate-y-0.5 hover:brightness-105"
+              className="inline-flex min-h-10 items-center justify-center gap-2 rounded-full bg-button-gradient px-4 py-2 text-xs font-extrabold text-brand-button shadow-lime-glow transition hover:-translate-y-0.5 hover:brightness-105"
               href="/sell"
             >
               <Plus className="size-5" />
@@ -298,7 +297,7 @@ export default async function MyListingsPage() {
             </Link>
           </div>
 
-          <div className="relative mt-5 flex items-center gap-2 border-t border-white/10 pt-4 text-[10px] font-bold text-white/55">
+          <div className="relative mt-3 flex items-center gap-2 border-t border-white/10 pt-3 text-[9px] font-bold text-white/55">
             <span className="size-2 rounded-full bg-lime shadow-[0_0_10px_#C7F36B]" />
             CHUOBASKET™
             <span className="text-white/25">/</span>
@@ -353,26 +352,26 @@ export default async function MyListingsPage() {
         )}
 
         {/* Listing statistics */}
-        <section className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-6 sm:gap-3">
+        <section className="grid grid-cols-3 gap-2 sm:grid-cols-6 sm:gap-2.5">
           {statCards.map((stat) => {
             const Icon = stat.icon;
 
             return (
               <article
-                className="rounded-2xl border border-divider bg-white p-3.5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-card-hover sm:p-4"
+                className="rounded-xl border border-divider bg-white p-2.5 shadow-sm transition hover:border-brand-200 sm:p-3"
                 key={stat.key}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-[10px] font-semibold leading-4 text-slate-500">
+                  <p className="text-[9px] font-semibold leading-3.5 text-slate-500">
                     {stat.label}
                   </p>
 
-                  <span className={`flex size-9 items-center justify-center rounded-xl ${stat.iconClass}`}>
-                    <Icon className="size-4.5" />
+                  <span className={`flex size-7 items-center justify-center rounded-lg ${stat.iconClass}`}>
+                    <Icon className="size-3.5" />
                   </span>
                 </div>
 
-                <p className="mt-3 text-2xl font-black tracking-tight text-ink tabular-nums">
+                <p className="mt-1.5 text-lg font-black tracking-tight text-ink tabular-nums sm:text-xl">
                   {stat.value}
                 </p>
               </article>
@@ -381,7 +380,7 @@ export default async function MyListingsPage() {
         </section>
 
         {/* Seller listings */}
-        <section className="space-y-4">
+        <section className="space-y-3">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <p className="text-xs font-bold uppercase tracking-[0.18em] text-violet">
@@ -422,11 +421,11 @@ export default async function MyListingsPage() {
           </div>
 
           {recentPayments.length > 0 ? (
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
               {recentPayments.map((payment) => (
-                <article className="min-w-0 rounded-2xl border border-divider bg-white p-3 shadow-sm transition hover:-translate-y-0.5 hover:shadow-card-hover sm:p-4" key={payment.id}>
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-violet-100 to-pink-100 text-violet-800">
+                <article className="flex min-w-0 items-center gap-3 rounded-xl border border-divider bg-white p-3 shadow-sm transition hover:border-brand-200 sm:p-3" key={payment.id}>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-violet-100 to-pink-100 text-violet-800">
                       <CreditCard className="size-4" />
                     </span>
                     <span className={`max-w-[70%] truncate rounded-full px-2 py-1 text-[8px] font-extrabold uppercase tracking-wide ${
@@ -439,14 +438,14 @@ export default async function MyListingsPage() {
                       {pt(`status.${payment.status}`)}
                     </span>
                   </div>
-                  <p className="mt-3 line-clamp-2 min-h-8 text-[11px] font-extrabold leading-4 text-ink sm:text-xs">
+                  <p className="min-w-0 flex-1 line-clamp-2 text-[11px] font-extrabold leading-4 text-ink sm:text-xs">
                     {payment.planName ?? pt(`orderTypes.${payment.type}`)}
                   </p>
-                  <p className="mt-2 truncate text-sm font-black text-ink tabular-nums">
+                  <p className="shrink-0 truncate text-xs font-black text-ink tabular-nums sm:text-sm">
                     <span className="mr-0.5 text-[9px] font-bold text-slate-400">TSh</span>
                     {payment.amountTsh.toLocaleString('en-TZ')}
                   </p>
-                  <p className="mt-1 truncate text-[9px] text-slate-400">
+                  <p className="hidden shrink-0 truncate text-[9px] text-slate-400 sm:block">
                     {payment.createdAt.toLocaleDateString(locale)} · {payment.receiptNumber ?? payment.id.slice(0, 8).toUpperCase()}
                   </p>
                 </article>
@@ -462,20 +461,7 @@ export default async function MyListingsPage() {
           )}
         </section>
 
-        {/* Seller support footer */}
-        <section className="relative isolate overflow-hidden rounded-2xl bg-gradient-to-r from-brand-950 via-brand-900 to-violet-900 p-4 text-white shadow-cinematic sm:p-5">
-          <div className="pointer-events-none absolute -right-10 -top-16 -z-10 size-40 rounded-full bg-violet/30 blur-3xl" />
-          <div className="relative flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-3">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/10 text-lime"><TrendingUp className="size-5" /></span>
-              <div>
-                <p className="text-sm font-extrabold">{locale === 'sw' ? 'Endelea kukuza soko lako' : 'Keep growing your marketplace'}</p>
-                <p className="mt-1 text-[10px] leading-4 text-white/60">{locale === 'sw' ? 'Ongeza bidhaa mpya na uwafikie wanunuzi zaidi.' : 'Add another item and reach more campus buyers.'}</p>
-              </div>
-            </div>
-            <Link className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-lime px-4 py-2.5 text-[10px] font-black text-brand-950 transition hover:brightness-105" href="/sell"><Plus className="size-4" />{t('createListing')}</Link>
-          </div>
-        </section>
+
       </div>
     </main>
   );
