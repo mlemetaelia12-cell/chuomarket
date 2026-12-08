@@ -54,8 +54,8 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
     ? params.category!
     : '';
   const selectedUniversity = universities.find((item) => item.slug === params.university);
-  const minPrice = params.min && /^\\d+$/.test(params.min) ? Number(params.min) : undefined;
-  const maxPrice = params.max && /^\\d+$/.test(params.max) ? Number(params.max) : undefined;
+  const minPrice = params.min && /^[0-9]+$/.test(params.min) ? Number(params.min) : undefined;
+  const maxPrice = params.max && /^[0-9]+$/.test(params.max) ? Number(params.max) : undefined;
   const sort: 'newest' | 'price_asc' | 'price_desc' =
     params.sort === 'price_asc' || params.sort === 'price_desc' ? params.sort : 'newest';
   const page = Math.max(1, Math.min(50, Number(params.page) || 1));
