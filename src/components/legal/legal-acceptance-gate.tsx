@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { useLocale, useTranslations } from 'next-intl';
+import { useLocale } from 'next-intl';
 import { Link, usePathname } from '@/i18n/navigation';
 import { BookOpenCheck, CheckCircle2, LoaderCircle, ShieldCheck } from 'lucide-react';
 
