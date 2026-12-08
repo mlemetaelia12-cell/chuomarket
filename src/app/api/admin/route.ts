@@ -2,7 +2,7 @@ import { and, desc, eq, gte, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { db } from '@/db';
-import { authUsers, communityPosts, listings, orders, plans, reports, users } from '@/db/schema';
+import { appNotifications, authUsers, chatMessages, communityPosts, listings, orders, plans, reports, users } from '@/db/schema';
 import { getAdminActor } from '@/lib/admin';
 import { auth } from '@/lib/auth';
 import { enforceRateLimit } from '@/lib/rate-limit';
@@ -62,6 +62,37 @@ export async function GET() {
     ))
     .orderBy(desc(reports.createdAt))
     .limit(100);
+  const [activeSellers] = await db.select({ count: sql<number>`count(DISTINCT ${listings.ownerId})::int` })
+    .from(listings).where(eq(listings.status, 'published'));
+  const [publishedListings] = await db.select({ count: sql<number>`count(*)::int` })
+    .from(listings).where(eq(listings.status, 'published'));
+  const [openReports] = await db.select({ count: sql<number>`count(*)::int` })
+    .from(reports).where(or(eq(reports.status, 'open'), eq(reports.status, 'reviewing')));
+  const [weeklyUsers] = await db.select({ count: sql<number>`count(*)::int` }).from(users)
+    .where(gte(users.createdAt, sql`now() - interval '7 days'`));
+  const [weeklyListings] = await db.select({ count: sql<number>`count(*)::int` }).from(listings)
+    .where(gte(listings.createdAt, sql`now() - interval '7 days'`));
+  const [weeklyReports] = await db.select({ count: sql<number>`count(*)::int` }).from(reports)
+    .where(gte(reports.createdAt, sql`now() - interval '7 days'`));
+  const [weeklyMessages] = await db.select({ count: sql<number>`count(*)::int` }).from(chatMessages)
+    .where(gte(chatMessages.createdAt, sql`now() - interval '7 days'`));
+  const popularCategories = await db.select({
+    category: listings.category,
+    count: sql<number>`count(*)::int`,
+  }).from(listings).where(eq(listings.status, 'published'))
+    .groupBy(listings.category).orderBy(desc(sql`count(*)`)).limit(5);
+  const analytics = {
+    activeSellers: activeSellers?.count ?? 0,
+    publishedListings: publishedListings?.count ?? 0,
+    openReports: openReports?.count ?? 0,
+    popularCategories,
+    weeklyActivity: {
+      users: weeklyUsers?.count ?? 0,
+      listings: weeklyListings?.count ?? 0,
+      reports: weeklyReports?.count ?? 0,
+      messages: weeklyMessages?.count ?? 0,
+    },
+  };
   if (actor.role !== 'superadmin') {
     const [userCount] = await db.select({ count: sql<number>`count(*)::int` }).from(users);
     const [newUsers] = await db.select({ count: sql<number>`count(*)::int` }).from(users)
@@ -86,6 +117,7 @@ export async function GET() {
       {
         reports: reportRows,
         stats: { users: userCount?.count ?? 0, newUsers30Days: newUsers?.count ?? 0, revenueTsh: 0 },
+        analytics,
         users: userRows,
       },
       { headers: { 'Cache-Control': 'private, no-store, max-age=0' } },
@@ -149,6 +181,7 @@ export async function GET() {
         newUsers30Days: newUsers?.count ?? 0,
         revenueTsh: revenue?.total ?? 0,
       },
+      analytics,
       orders: orderRows,
       plans: planRows,
       users: userRows,
