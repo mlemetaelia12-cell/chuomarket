@@ -59,9 +59,10 @@ export function MessagesInbox({ viewerId }: { viewerId: string }) {
   }), [rows, query, filter]);
 
   return (
-    <main className="mx-auto min-h-[70vh] max-w-5xl space-y-5 px-3 pb-28 pt-3 sm:px-5 sm:pt-5">
-      <header className="relative isolate overflow-hidden rounded-none bg-[#075E54] p-5 text-white shadow-sm sm:rounded-2xl sm:p-7">
-        <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-24 -z-10 size-64 rounded-full bg-emerald-300/20 blur-3xl" />
+    <main className="mx-auto flex h-[calc(100svh-225px)] min-h-[520px] max-w-5xl flex-col gap-3 px-3 pb-1 pt-3 sm:px-5 sm:pt-5">
+      <header className="relative isolate overflow-hidden rounded-[24px] bg-gradient-to-br from-[#064f4a] via-[#087c69] to-[#64285f] p-5 text-white shadow-xl sm:p-7">
+        <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-24 -z-10 size-64 rounded-full bg-emerald-300/25 blur-3xl" />
+        <div aria-hidden="true" className="pointer-events-none absolute -bottom-24 left-1/3 -z-10 size-60 rounded-full bg-pink-400/20 blur-3xl" />
         <div aria-hidden="true" className="pointer-events-none absolute -bottom-24 left-1/3 -z-10 size-60 rounded-full bg-emerald-300/15 blur-3xl" />
         <div className="flex items-center gap-3">
           <span className="flex size-11 items-center justify-center rounded-2xl border border-white/15 bg-white/10 text-emerald-50"><MessageCircle className="size-5" /></span>
@@ -77,8 +78,8 @@ export function MessagesInbox({ viewerId }: { viewerId: string }) {
 
       <SocialTabs active="messages" />
 
-      <section className="overflow-hidden rounded-none border border-slate-200 bg-white shadow-sm sm:rounded-2xl">
-        <div className="border-b border-slate-100 p-3 sm:p-4">
+      <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[22px] border border-slate-200 bg-white shadow-sm">
+        <div className="shrink-0 border-b border-slate-100 bg-white p-3 sm:p-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="relative min-w-0 flex-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
@@ -97,6 +98,7 @@ export function MessagesInbox({ viewerId }: { viewerId: string }) {
           </div>
         </div>
 
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         {error && <p className="m-4 rounded-xl bg-rose-50 p-3 text-xs text-rose-700" role="alert">{error}</p>}
         {loading ? (
           <div className="space-y-3 p-4" aria-label={sw ? 'Inapakia ujumbe' : 'Loading messages'} aria-busy="true">
@@ -128,6 +130,7 @@ export function MessagesInbox({ viewerId }: { viewerId: string }) {
             <Link className="mt-5 inline-flex min-h-10 items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-extrabold text-white transition hover:bg-blue-700" href="/"><Package className="size-4" />{sw ? 'Vinjari bidhaa' : 'Browse products'}</Link>
           </div>
         )}
+        </div>
       </section>
       <p className="flex items-center justify-center gap-2 text-[10px] text-slate-400"><ShieldCheck className="size-3.5" />{sw ? 'Mazungumzo yako ni ya faragha kati ya washiriki.' : 'Your conversations are private to their participants.'}</p>
     </main>
