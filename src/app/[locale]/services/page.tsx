@@ -5,10 +5,12 @@ import { serviceListings } from '@/db/schema';
 import { PublicImage } from '@/components/v2/public-image';
 import { Link } from '@/i18n/navigation';
 import { r2PublicUrl } from '@/lib/r2';
+import { requireMarketplaceUser } from '@/lib/marketplace-user';
+import { OwnerDeleteButton } from '@/components/v2/owner-delete-button';
 
 export default async function ServicesPage({ searchParams }: { searchParams: Promise<{ q?: string; category?: string; campus?: string }> }) {
   const params = await searchParams;
-  const [t, locale] = await Promise.all([getTranslations('Services'), getLocale()]);
+  const [t, locale, user] = await Promise.all([getTranslations('Services'), getLocale(), requireMarketplaceUser()]);
   const conditions = [eq(serviceListings.status, 'published')];
   const search = (params.q ?? '').trim().slice(0, 100);
   if (search) conditions.push(or(ilike(serviceListings.title, `%${search}%`), ilike(serviceListings.description, `%${search}%`))!);
@@ -24,10 +26,16 @@ export default async function ServicesPage({ searchParams }: { searchParams: Pro
       <section className="rounded-3xl bg-navy-950 p-6 text-white shadow-cinematic sm:p-8"><p className="text-xs font-bold uppercase tracking-[0.18em] text-electric">{t('eyebrow')}</p><h1 className="mt-2 text-3xl font-extrabold sm:text-4xl">{t('title')}</h1><p className="mt-3 max-w-2xl text-sm leading-7 text-white/75">{t('intro')}</p><Link className="mt-5 inline-flex min-h-11 items-center rounded-xl bg-electric px-4 py-3 text-sm font-bold text-navy-950" href="/services/new">{t('newListing')}</Link></section>
       <section className="rounded-2xl border border-divider bg-white p-4 shadow-card"><form action="/services" className="grid gap-3 sm:grid-cols-3"><label className="grid gap-1 text-xs font-semibold text-ink-muted"><span>{t('search')}</span><input className="min-h-10 rounded-xl border border-divider px-3 text-sm text-ink" defaultValue={search} name="q" /></label><label className="grid gap-1 text-xs font-semibold text-ink-muted"><span>{t('category')}</span><select className="min-h-10 rounded-xl border border-divider px-3 text-sm text-ink" defaultValue={category ?? ''} name="category"><option value="">{t('allCategories')}</option>{categories.map((value) => <option key={value} value={value}>{categoryLabels[value]}</option>)}</select></label><label className="grid gap-1 text-xs font-semibold text-ink-muted"><span>{t('campus')}</span><input className="min-h-10 rounded-xl border border-divider px-3 text-sm text-ink" defaultValue={params.campus} name="campus" /></label><button className="min-h-10 rounded-xl bg-royal px-4 text-sm font-bold text-white sm:col-span-3" type="submit">{t('search')}</button></form></section>
       {listings.length === 0 ? <p className="rounded-2xl border border-divider bg-white p-5 text-sm text-ink-muted">{t('empty')}</p> : <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{listings.map((item) => (
-        <Link className="group overflow-hidden rounded-2xl border border-divider bg-white shadow-card transition hover:-translate-y-0.5 hover:shadow-card-hover" href={`/services/${item.id}`} key={item.id}>
-          {item.images[0] && <PublicImage alt={item.title} className="h-44 w-full object-cover" src={r2PublicUrl ? `${r2PublicUrl}/${item.images[0].objectKey}` : null} />}
-          <div className="space-y-3 p-4"><span className="rounded-full bg-royal-soft px-2.5 py-1 text-[11px] font-bold text-royal-dark">{categoryLabels[item.category]}</span><div><h2 className="text-base font-extrabold text-ink">{item.title}</h2><p className="mt-1 line-clamp-3 text-sm leading-6 text-ink-muted">{item.description}</p></div><p className="text-sm font-extrabold text-ink">{price(item.priceFromTsh, item.priceToTsh)}</p><p className="text-xs text-ink-muted">{item.campus} · {t('provider', { name: item.provider.username })}</p><p className="text-xs font-bold text-royal">{t('contact')} →</p></div>
-        </Link>
+        <article className="group overflow-hidden rounded-2xl border border-divider bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg" key={item.id}>
+          {item.images[0] && <PublicImage alt={item.title} className="h-40 w-full object-cover" src={r2PublicUrl ? `${r2PublicUrl}/${item.images[0].objectKey}` : null} />}
+          <div className="space-y-3 p-4">
+            <span className="rounded-full bg-royal-soft px-2.5 py-1 text-[11px] font-bold text-royal-dark">{categoryLabels[item.category]}</span>
+            <div><Link className="text-base font-extrabold text-ink hover:text-royal" href={`/services/${item.id}`}>{item.title}</Link><p className="mt-1 line-clamp-3 text-sm leading-6 text-ink-muted">{item.description}</p></div>
+            <p className="text-sm font-extrabold text-ink">{price(item.priceFromTsh, item.priceToTsh)}</p>
+            <p className="text-xs text-ink-muted">{item.campus} · {t('provider', { name: item.provider.username })}</p>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-divider pt-3"><Link className="text-xs font-extrabold text-royal" href={`/services/${item.id}`}>{t('contact')} →</Link>{user?.id === item.providerId && <OwnerDeleteButton endpoint={`/api/services/${item.id}`} kind="service" swahili={locale === 'sw'} />}</div>
+          </div>
+        </article>
       ))}</section>}
       <p className="rounded-2xl bg-canvas p-4 text-xs leading-6 text-ink-muted">{t('disclaimer')}</p>
     </main>

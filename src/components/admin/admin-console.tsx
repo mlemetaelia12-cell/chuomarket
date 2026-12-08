@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useLocale } from 'next-intl';
+import { Activity, Clock3 } from 'lucide-react';
 
 function formatTsh(value: number): string {
   return `TSh ${Math.round(value).toLocaleString('en-TZ')}`;
@@ -21,6 +22,14 @@ type Report = {
 
 type AdminData = {
   reports: Report[];
+  analytics?: {
+    totalUsers: number;
+    activeSellers: number;
+    publishedListings: number;
+    openReports: number;
+    popularCategories: { category: string; count: number }[];
+    weeklyActivity: { users: number; listings: number; reports: number; messages: number };
+  };
   stats?: { users: number; newUsers30Days: number; revenueTsh: number };
   orders?: {
     id: string;
@@ -45,6 +54,8 @@ type AdminData = {
     username: string;
     role: string;
     banned: boolean;
+    banExpires: string | null;
+    banReason?: string | null;
     createdAt: string;
   }[];
 };
@@ -90,6 +101,13 @@ export function AdminConsole({ superadmin }: { superadmin: boolean }) {
         removeListing: 'Futa tangazo',
         removePost: 'Futa chapisho',
         ban: 'Zuia akaunti',
+        suspend: 'Simamisha kwa muda',
+        suspensionDuration: 'Muda wa kusimamisha',
+        suspendedUntil: 'Imesimamishwa hadi',
+        permanentBan: 'Zuio la kudumu',
+        archiveAccount: 'Futa akaunti (hifadhi historia)',
+        archived: 'Imehifadhiwa / imeondolewa',
+        confirmArchive: 'Andika username hii kuthibitisha kuondoa akaunti: ',
         confirmListing: 'Una uhakika unataka kufuta tangazo hili kabisa?',
         confirmPost: 'Una uhakika unataka kufuta chapisho hili kabisa?',
         overview: 'Muhtasari wa jukwaa',
@@ -133,6 +151,13 @@ export function AdminConsole({ superadmin }: { superadmin: boolean }) {
         removeListing: 'Remove listing',
         removePost: 'Remove post',
         ban: 'Ban account',
+        suspend: 'Suspend temporarily',
+        suspensionDuration: 'Suspension duration',
+        suspendedUntil: 'Suspended until',
+        permanentBan: 'Permanent ban',
+        archiveAccount: 'Delete account (preserve history)',
+        archived: 'Archived / removed',
+        confirmArchive: 'Type this username to confirm account removal: ',
         confirmListing: 'Permanently remove this listing?',
         confirmPost: 'Permanently remove this community post?',
         overview: 'Platform overview',
@@ -163,6 +188,7 @@ export function AdminConsole({ superadmin }: { superadmin: boolean }) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [passwords, setPasswords] = useState<Record<string, string>>({});
+  const [suspensionDays, setSuspensionDays] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -210,6 +236,53 @@ export function AdminConsole({ superadmin }: { superadmin: boolean }) {
 
   return (
     <div className="space-y-8">
+      <div className="relative isolate overflow-hidden rounded-2xl bg-gradient-to-r from-slate-950 via-[#102C4B] to-[#123D56] p-4 text-white shadow-lg sm:p-5">
+        <div className="pointer-events-none absolute -right-12 -top-16 size-48 rounded-full bg-cyan-400/20 blur-3xl" />
+        <div className="relative flex flex-wrap items-center justify-between gap-3">
+          <div><p className="text-[9px] font-black uppercase tracking-[0.2em] text-cyan-200">CHUOBASKET / CONTROL CENTER</p><h2 className="mt-1 text-lg font-black">{copy.overview}</h2><p className="mt-1 text-[10px] text-white/55">{sw ? 'Takwimu, usalama na uendeshaji wa jukwaa' : 'Analytics, security and platform operations'}</p></div>
+          <span className="flex size-11 items-center justify-center rounded-xl border border-white/10 bg-white/10 text-cyan-100"><Activity className="size-5" /></span>
+        </div>
+      </div>
+      {data.analytics && (
+        <section className="space-y-3">
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <div><p className="text-[9px] font-black uppercase tracking-[0.18em] text-cyan-700">LIVE MARKETPLACE</p><h2 className="mt-1 text-xl font-black text-ink">{sw ? 'Takwimu za ChuoBasket' : 'Marketplace analytics'}</h2></div>
+            <span className="text-[9px] font-semibold text-slate-400">{sw ? 'Takwimu za sasa · shughuli za siku 7' : 'Current totals · 7-day activity'}</span>
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+            {[
+              [sw ? 'Watumiaji wote' : 'Total users', data.analytics.totalUsers, 'bg-slate-100 text-slate-700'],
+              [sw ? 'Wauzaji hai' : 'Active sellers', data.analytics.activeSellers, 'bg-emerald-50 text-emerald-700'],
+              [sw ? 'Matangazo hai' : 'Live listings', data.analytics.publishedListings, 'bg-blue-50 text-blue-700'],
+              [sw ? 'Ripoti wazi' : 'Open reports', data.analytics.openReports, 'bg-rose-50 text-rose-700'],
+              [sw ? 'Ujumbe · siku 7' : 'Messages · 7 days', data.analytics.weeklyActivity.messages, 'bg-violet-50 text-violet-700'],
+            ].map(([label, value, tone]) => <article className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4" key={String(label)}><p className="text-[9px] font-bold text-slate-500">{label}</p><p className="mt-1 text-2xl font-black tabular-nums text-slate-900">{Number(value).toLocaleString('en-TZ')}</p><span className={`mt-2 inline-flex rounded-full px-2 py-1 text-[8px] font-extrabold ${tone}`}>{sw ? 'Takwimu' : 'Metric'}</span></article>)}
+          </div>
+          <div className="grid gap-3 lg:grid-cols-[1fr_1fr]">
+            <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+              <h3 className="text-xs font-extrabold text-slate-900">{sw ? 'Kategoria maarufu' : 'Popular categories'}</h3>
+              <div className="mt-3 space-y-3">
+                {data.analytics.popularCategories.length ? data.analytics.popularCategories.map((row) => {
+                  const max = Math.max(...data.analytics!.popularCategories.map((item) => item.count), 1);
+                  const label = ({ books: sw ? 'Vitabu' : 'Books', electronics: sw ? 'Elektroniki' : 'Electronics', clothes: sw ? 'Nguo' : 'Clothes', utensils: sw ? 'Vyombo' : 'Utensils', other: sw ? 'Nyingine' : 'Other' } as Record<string,string>)[row.category] ?? row.category;
+                  return <div key={row.category}><div className="mb-1 flex items-center justify-between text-[10px]"><span className="font-bold capitalize text-slate-700">{label}</span><span className="font-black tabular-nums text-slate-500">{row.count}</span></div><div className="h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-gradient-to-r from-blue-600 to-cyan-400" style={{ width: `${Math.max(4, row.count / max * 100)}%` }} /></div></div>;
+                }) : <p className="text-xs text-slate-400">{sw ? 'Hakuna matangazo bado.' : 'No listings yet.'}</p>}
+              </div>
+            </article>
+            <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+              <h3 className="text-xs font-extrabold text-slate-900">{sw ? 'Shughuli za siku 7 zilizopita' : 'Platform activity · last 7 days'}</h3>
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                {[
+                  [sw ? 'Watumiaji wapya' : 'New users', data.analytics.weeklyActivity.users],
+                  [sw ? 'Matangazo mapya' : 'New listings', data.analytics.weeklyActivity.listings],
+                  [sw ? 'Ripoti mpya' : 'New reports', data.analytics.weeklyActivity.reports],
+                  [sw ? 'Ujumbe mpya' : 'New messages', data.analytics.weeklyActivity.messages],
+                ].map(([label, value]) => <div className="rounded-xl bg-slate-50 p-3" key={String(label)}><p className="text-[9px] font-semibold text-slate-500">{label}</p><p className="mt-1 text-xl font-black tabular-nums text-slate-900">{Number(value).toLocaleString('en-TZ')}</p></div>)}
+              </div>
+            </article>
+          </div>
+        </section>
+      )}
       {error && (
         <p
           className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800"
@@ -239,10 +312,10 @@ export function AdminConsole({ superadmin }: { superadmin: boolean }) {
             {copy.noReports}
           </div>
         ) : (
-          <div className="grid gap-3">
+          <div className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
             {data.reports.map((report) => (
               <article
-                className="space-y-3 rounded-2xl border border-divider bg-white p-4 shadow-card sm:p-5"
+                className="flex min-w-0 flex-col gap-3 rounded-2xl border border-divider bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-cyan-200 hover:shadow-lg"
                 key={report.id}
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
@@ -267,7 +340,7 @@ export function AdminConsole({ superadmin }: { superadmin: boolean }) {
                       ? `${copy.post}: ${report.communityPostId}`
                       : `${copy.user}: ${report.reportedUserId ?? copy.unspecified}`}
                 </p>
-                <div className="flex flex-wrap gap-2">
+                <div className="mt-auto flex flex-wrap gap-2 border-t border-divider pt-3">
                   {(['reviewing', 'resolved', 'dismissed'] as const).map((status) => (
                     <button
                       className={baseButton}
@@ -329,6 +402,57 @@ export function AdminConsole({ superadmin }: { superadmin: boolean }) {
         )}
       </section>
 
+      {!superadmin && (
+        <>
+          <section className="space-y-4">
+            <div className="grid gap-3 sm:grid-cols-2">
+              {[
+                [copy.allUsers, data.stats?.users ?? 0],
+                [copy.newUsers, data.stats?.newUsers30Days ?? 0],
+              ].map(([label, value]) => (
+                <article className="rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-950 to-[#123D56] p-4 text-white shadow-lg" key={String(label)}>
+                  <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-cyan-100/70">{label}</p>
+                  <p className="mt-2 text-2xl font-black tabular-nums">{value}</p>
+                </article>
+              ))}
+            </div>
+          </section>
+
+          <section className="space-y-4">
+            <div className="flex items-end justify-between gap-3">
+              <div><p className="text-[9px] font-black uppercase tracking-[0.16em] text-cyan-700">IDENTITY CONTROL</p><h2 className="mt-1 text-xl font-extrabold text-ink">{copy.users}</h2></div>
+              <span className="rounded-full bg-slate-100 px-3 py-1 text-[10px] font-bold text-slate-600">{data.users?.length ?? 0} / 100</span>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {data.users?.map((user) => {
+                const timed = Boolean(user.banned && user.banExpires);
+                const blocked = Boolean(user.banned && (!user.banExpires || new Date(user.banExpires).getTime() > Date.now()));
+                return (
+                  <article className="flex min-w-0 flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" key={user.id}>
+                    <div className="flex items-start justify-between gap-2">
+                      <div><p className="text-sm font-extrabold text-ink">@{user.username}</p><p className="mt-1 text-[10px] text-slate-500">{user.role}</p></div>
+                      <span className={`rounded-full px-3 py-1 text-[9px] font-extrabold ${blocked ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'}`}>{blocked ? (timed ? copy.suspend : copy.banned) : copy.active}</span>
+                    </div>
+                    {blocked && user.banExpires && <p className="text-[10px] font-semibold text-amber-700">{copy.suspendedUntil}: {new Date(user.banExpires).toLocaleString(locale)}</p>}
+                    <div className="mt-auto flex flex-wrap gap-2 border-t border-divider pt-3">
+                      <button className={baseButton} disabled={busy} onClick={() => void run({ action: blocked ? 'unban_user' : 'ban_user', userId: user.id })} type="button">{blocked ? copy.unban : copy.ban}</button>
+                      {!blocked && (
+                        <>
+                          <select aria-label={copy.suspensionDuration} className={`${fieldClass} min-h-9 w-24 text-[10px]`} onChange={(event) => setSuspensionDays((current) => ({ ...current, [user.id]: event.target.value }))} value={suspensionDays[user.id] ?? '7'}>
+                            {[1, 3, 7, 14, 30, 90].map((days) => <option key={days} value={days}>{days} {copy.days}</option>)}
+                          </select>
+                          <button className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[10px] font-bold text-amber-800 disabled:opacity-50" disabled={busy} onClick={() => void run({ action: 'suspend_user', userId: user.id, durationDays: Number(suspensionDays[user.id] ?? 7) })} type="button"><Clock3 className="size-3.5" />{copy.suspend}</button>
+                        </>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+        </>
+      )}
+
       {superadmin && (
         <>
           <section className="space-y-4">
@@ -340,11 +464,11 @@ export function AdminConsole({ superadmin }: { superadmin: boolean }) {
                 [copy.revenue, formatTsh(data.stats?.revenueTsh ?? 0)],
               ].map(([label, value]) => (
                 <article
-                  className="rounded-2xl border border-divider bg-white p-4 shadow-card"
+                  className="relative overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-950 to-slate-800 p-4 text-white shadow-lg"
                   key={String(label)}
                 >
-                  <p className="text-xs font-semibold text-slate-500">{label}</p>
-                  <p className="mt-2 text-2xl font-extrabold tabular-nums text-ink">{value}</p>
+                  <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-cyan-100/70">{label}</p>
+                  <p className="mt-2 text-2xl font-black tabular-nums text-white">{value}</p>
                 </article>
               ))}
             </div>
@@ -393,23 +517,32 @@ export function AdminConsole({ superadmin }: { superadmin: boolean }) {
           </section>
 
           <section className="space-y-4">
-            <h2 className="text-xl font-extrabold text-ink">{copy.users}</h2>
-            <div className="grid gap-3 lg:grid-cols-2">
-              {data.users?.map((user) => (
+            <div className="flex items-end justify-between gap-3">
+              <div><p className="text-[9px] font-black uppercase tracking-[0.16em] text-cyan-700">IDENTITY CONTROL</p><h2 className="mt-1 text-xl font-extrabold text-ink">{copy.users}</h2></div>
+              <span className="rounded-full bg-slate-100 px-3 py-1 text-[10px] font-bold text-slate-600">{data.users?.length ?? 0} / 100</span>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {data.users?.map((user) => {
+                const timed = Boolean(user.banned && user.banExpires);
+                const archived = user.banReason === 'ACCOUNT_ARCHIVED_BY_SUPERADMIN';
+                const isActiveSuspension = !archived && Boolean(user.banned && (!user.banExpires || new Date(user.banExpires).getTime() > Date.now()));
+                return (
                 <article
-                  className="space-y-3 rounded-2xl border border-divider bg-white p-4 shadow-card"
+                  className="relative flex min-w-0 flex-col gap-3 overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-cyan-200 hover:shadow-lg"
                   key={user.id}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
                       <strong className="text-sm text-ink">@{user.username}</strong>
                       <p className="mt-1 text-xs text-slate-500">
-                        {user.role} · {user.banned ? copy.banned : copy.active}
+                        {user.role} · {archived ? copy.archived : isActiveSuspension ? copy.banned : copy.active}
                       </p>
                     </div>
-                    {user.banned ? (
+                    {archived ? (
+                      <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">{copy.archived}</span>
+                    ) : isActiveSuspension ? (
                       <span className="rounded-full bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-700">
-                        {copy.banned}
+                        {timed ? copy.suspend : copy.banned}
                       </span>
                     ) : (
                       <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
@@ -417,11 +550,14 @@ export function AdminConsole({ superadmin }: { superadmin: boolean }) {
                       </span>
                     )}
                   </div>
-                  {user.role !== 'superadmin' && user.authUserId && (
+                  {user.banned && user.banExpires && (
+                    <p className="text-[10px] font-semibold text-amber-700">{copy.suspendedUntil}: {new Date(user.banExpires).toLocaleString(locale)}</p>
+                  )}
+                  {user.role !== 'superadmin' && (
                     <div className="flex flex-wrap gap-2">
                       <button
                         className={baseButton}
-                        disabled={busy}
+                        disabled={busy || !user.authUserId}
                         onClick={() =>
                           void run({
                             action: 'set_role',
@@ -435,17 +571,44 @@ export function AdminConsole({ superadmin }: { superadmin: boolean }) {
                       </button>
                       <button
                         className={baseButton}
-                        disabled={busy}
-                        onClick={() =>
-                          void run({
-                            action: user.banned ? 'unban_user' : 'ban_user',
-                            userId: user.id,
-                          })
-                        }
+                        disabled={busy || archived}
+                        onClick={() => void run({ action: isActiveSuspension ? 'unban_user' : 'ban_user', userId: user.id })}
                         type="button"
                       >
-                        {user.banned ? copy.unban : copy.ban}
+                        {archived ? copy.archived : isActiveSuspension ? copy.unban : copy.ban}
                       </button>
+                      {!isActiveSuspension && !archived && (
+                        <>
+                          <select
+                            aria-label={copy.suspensionDuration}
+                            className={`${fieldClass} min-h-9 w-28 text-[10px]`}
+                            onChange={(event) => setSuspensionDays((current) => ({ ...current, [user.id]: event.target.value }))}
+                            value={suspensionDays[user.id] ?? '7'}
+                          >
+                            {[1, 3, 7, 14, 30, 90].map((days) => <option key={days} value={days}>{days} {copy.days}</option>)}
+                          </select>
+                          <button className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800 hover:bg-amber-100 disabled:opacity-50" disabled={busy} onClick={() => void run({ action: 'suspend_user', userId: user.id, durationDays: Number(suspensionDays[user.id] ?? 7) })} type="button">
+                            <Clock3 className="size-3.5" />{copy.suspend}
+                          </button>
+                        </>
+                      )}
+                      {superadmin && (
+                        <p className="w-full text-xs text-slate-500" role="note">
+                          <button
+                            className="inline-flex min-h-9 items-center rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-800 hover:bg-rose-100 disabled:opacity-50"
+                            disabled={busy || archived}
+                            onClick={() => {
+                              const typed = window.prompt(copy.confirmArchive + user.username);
+                              if (typed === user.username) {
+                                void run({ action: 'delete_user', userId: user.id, confirmUsername: typed });
+                              }
+                            }}
+                            type="button"
+                          >
+                            {archived ? copy.archived : copy.archiveAccount}
+                          </button>
+                        </p>
+                      )}
                     </div>
                   )}
                   {user.authUserId && (
@@ -486,47 +649,38 @@ export function AdminConsole({ superadmin }: { superadmin: boolean }) {
                     </form>
                   )}
                 </article>
-              ))}
+              )})}
             </div>
           </section>
 
           <section className="space-y-4">
-            <h2 className="text-xl font-extrabold text-ink">{copy.orders}</h2>
-            <div className="overflow-x-auto rounded-2xl border border-divider bg-white shadow-card">
-              <table className="w-full min-w-[620px] text-left text-sm">
-                <thead className="bg-canvas text-xs uppercase tracking-wide text-slate-500">
-                  <tr>
-                    <th className="p-3 font-semibold">{copy.buyer}</th>
-                    <th className="p-3 font-semibold">{copy.type}</th>
-                    <th className="p-3 font-semibold">{copy.amount}</th>
-                    <th className="p-3 font-semibold">{copy.status}</th>
-                    <th className="p-3 font-semibold">{copy.date}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.orders?.map((order) => (
-                    <tr className="border-t border-divider" key={order.id}>
-                      <td className="p-3 font-medium text-ink">@{order.username}</td>
-                      <td className="p-3 text-slate-600">{order.type}</td>
-                      <td className="p-3 font-semibold tabular-nums text-ink">
-                        {formatTsh(order.amountTsh)}
-                      </td>
-                      <td className="p-3">
-                        <span className="rounded-full bg-canvas px-2.5 py-1 text-xs font-semibold capitalize text-slate-700">
-                          {order.status}
-                        </span>
-                      </td>
-                      <td className="p-3 text-slate-500">
-                        {new Date(order.createdAt).toLocaleDateString(locale)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              {!data.orders?.length && (
-                <p className="p-4 text-sm text-slate-500">{copy.noReports}</p>
-              )}
+            <div className="flex items-end justify-between gap-3">
+              <div>
+                <p className="text-[9px] font-black uppercase tracking-[0.16em] text-cyan-700">PAYMENT MONITOR</p>
+                <h2 className="mt-1 text-xl font-extrabold text-ink">{copy.orders}</h2>
+              </div>
+              <span className="rounded-full bg-slate-100 px-3 py-1 text-[10px] font-bold text-slate-600">{Math.min(data.orders?.length ?? 0, 12)} / {data.orders?.length ?? 0}</span>
             </div>
+            {data.orders?.length ? (
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                {data.orders.slice(0, 12).map((order) => (
+                  <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg" key={order.id}>
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-extrabold text-ink">@{order.username}</p>
+                        <p className="mt-1 text-[10px] text-slate-500">{order.type}</p>
+                      </div>
+                      <span className={`shrink-0 rounded-full px-2.5 py-1 text-[9px] font-extrabold capitalize ${order.status === 'completed' ? 'bg-emerald-50 text-emerald-700' : order.status === 'failed' ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-800'}`}>{order.status}</span>
+                    </div>
+                    <p className="mt-3 text-xl font-black tracking-tight text-slate-950">{formatTsh(order.amountTsh)}</p>
+                    <div className="mt-3 flex items-center justify-between border-t border-divider pt-2 text-[9px] text-slate-400">
+                      <span>{order.paymentMethod ?? '—'}</span>
+                      <span>{new Date(order.createdAt).toLocaleDateString(locale)}</span>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            ) : <p className="rounded-2xl border border-divider bg-white p-5 text-sm text-slate-500">{copy.noReports}</p>}
           </section>
         </>
       )}

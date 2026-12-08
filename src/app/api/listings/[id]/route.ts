@@ -11,6 +11,7 @@ const schema = z.object({
   title: z.string().trim().min(3).max(140),
   description: z.string().trim().min(5).max(5000),
   category: z.enum(['books', 'electronics', 'clothes', 'utensils', 'other']),
+  condition: z.enum(['new', 'like_new', 'used', 'refurbished']).default('used'),
   priceTsh: z.number().int().positive().max(1000000000),
   meetingPlace: z.string().trim().min(2).max(180),
   images: z.array(z.string().url()).max(3),
@@ -27,7 +28,7 @@ export async function PATCH(request: Request, context: RouteContext) {
   }
 
   const [updated] = await db.update(listings).set({
-    title: parsed.data.title, description: parsed.data.description, category: parsed.data.category,
+    title: parsed.data.title, description: parsed.data.description, category: parsed.data.category, condition: parsed.data.condition,
     priceTsh: parsed.data.priceTsh, meetingPlace: parsed.data.meetingPlace, updatedAt: new Date(),
   }).where(and(eq(listings.id, id), eq(listings.ownerId, user.id), eq(listings.status, 'draft'))).returning();
 

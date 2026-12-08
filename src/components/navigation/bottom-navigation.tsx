@@ -14,6 +14,7 @@ import {
   ChevronRight,
   BellRing,
   BriefcaseBusiness,
+  MessageCircle,
 } from 'lucide-react';
 
 import { Link, usePathname } from '@/i18n/navigation';
@@ -26,6 +27,8 @@ const navigationItems = [
 ] as const;
 
 const actions = [
+  { key: 'messages', Icon: MessageCircle, href: '/messages' },
+  { key: 'updates', Icon: BellRing, href: '/notifications' },
   { key: 'sellItem', Icon: ShoppingBag, href: '/sell' },
   { key: 'rooms', Icon: House, href: '/rooms' },
   { key: 'uploadNotes', Icon: BookOpen, href: '/library' },

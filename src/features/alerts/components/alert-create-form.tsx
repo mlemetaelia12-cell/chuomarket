@@ -20,14 +20,15 @@ export function AlertCreateForm({ canPublishOfficial }: { canPublishOfficial: bo
     setError('');
     const form = new FormData(event.currentTarget);
     try {
-      const rawExpiry = String(form.get('expiresAt') ?? '');
+      const expiryDays = Number(form.get('expiryDays') ?? 7);
+      const expiresAt = new Date(Date.now() + expiryDays * 24 * 60 * 60 * 1000).toISOString();
       const response = await fetch('/api/alerts', {
         method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           title: form.get('title'), description: form.get('description'), category: form.get('category'),
           university: form.get('university') || null, campus: form.get('campus') || null,
           trustLabel: form.get('trustLabel'), sourceName: form.get('sourceName') || null,
-          sourceUrl: form.get('sourceUrl') || null, expiresAt: rawExpiry ? new Date(rawExpiry).toISOString() : null,
+          sourceUrl: form.get('sourceUrl') || null, expiresAt,
         }),
       });
       if (!response.ok) throw new Error('save');
@@ -53,8 +54,9 @@ export function AlertCreateForm({ canPublishOfficial }: { canPublishOfficial: bo
       <div className="grid gap-4 sm:grid-cols-2">
         <label className={label}>{t('sourceName')}<input className={field} maxLength={180} name="sourceName" /></label>
         <label className={label}>{t('sourceUrl')}<input className={field} maxLength={1000} name="sourceUrl" type="url" /></label>
-        <label className={label}>{t('expiry')}<input className={field} name="expiresAt" type="datetime-local" /></label>
+        <label className={label}>{t('expiry')}<select className={field} defaultValue="7" name="expiryDays" required><option value="1">{t('expiresInOneDay')}</option><option value="3">{t('expiresInThreeDays')}</option><option value="7">{t('expiresInSevenDays')}</option><option value="14">{t('expiresInFourteenDays')}</option><option value="30">{t('expiresInThirtyDays')}</option><option value="60">{t('expiresInSixtyDays')}</option></select></label>
       </div>
+      <p className="text-[11px] leading-5 text-slate-500">{t('expiryAutoDelete')}</p>
       {error && <p className="text-sm text-rose-700" role="alert">{error}</p>}
       <button className="min-h-11 rounded-xl bg-royal px-5 py-3 text-sm font-bold text-white disabled:opacity-50" disabled={busy} type="submit">{busy ? t('working') : t('publish')}</button>
     </form>

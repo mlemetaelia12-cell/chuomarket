@@ -31,10 +31,15 @@ export function middleware(request: NextRequest) {
           ? `${forwardedProtocol}:`
           : request.nextUrl.protocol;
 
-        if (
-          parsedOrigin.host.toLowerCase() !== expectedHost.toLowerCase() ||
-          parsedOrigin.protocol !== expectedProtocol
-        ) {
+        const allowedOrigins = new Set([
+          'https://chuobasket.vercel.app',
+          'https://chuomarket-git-feat-chuobasket-cinemat-20bc48-brellbook-company.vercel.app',
+        ]);
+        const isSameOrigin =
+          parsedOrigin.host.toLowerCase() === expectedHost.toLowerCase() &&
+          parsedOrigin.protocol === expectedProtocol;
+
+        if (!isSameOrigin && !allowedOrigins.has(parsedOrigin.origin)) {
           return NextResponse.json({ error: 'cross_origin_request' }, { status: 403 });
         }
       }

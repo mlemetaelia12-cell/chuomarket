@@ -23,6 +23,7 @@ type ListingDraft = {
   title: string;
   description: string;
   category: 'books' | 'electronics' | 'clothes' | 'utensils' | 'other';
+  condition: 'new' | 'like_new' | 'used' | 'refurbished';
   priceTsh: number;
   meetingPlace: string;
   images: string[];
@@ -41,6 +42,8 @@ const categories = [
   'utensils',
   'other',
 ] as const;
+
+const conditions = ['new', 'like_new', 'used', 'refurbished'] as const;
 
 async function compressImage(file: File): Promise<Blob> {
   const bitmap = await createImageBitmap(file);
@@ -97,6 +100,7 @@ export function ListingEditor({ initial }: Props) {
   const [category, setCategory] = useState<ListingDraft['category']>(
     initial?.category ?? 'other',
   );
+  const [condition, setCondition] = useState<ListingDraft['condition']>(initial?.condition ?? 'used');
   const [price, setPrice] = useState(
     String(initial?.priceTsh ?? ''),
   );
@@ -235,6 +239,7 @@ export function ListingEditor({ initial }: Props) {
             title,
             description,
             category,
+            condition,
             priceTsh: Number(price),
             meetingPlace,
             images,
@@ -415,6 +420,22 @@ export function ListingEditor({ initial }: Props) {
                     ))}
                   </select>
                 </div>
+              </div>
+
+              <div>
+                <label className={labelClass} htmlFor="listing-condition">
+                  {t('condition')}
+                </label>
+                <select
+                  className={inputClass}
+                  id="listing-condition"
+                  onChange={(event) => setCondition(event.target.value as ListingDraft['condition'])}
+                  value={condition}
+                >
+                  {conditions.map((key) => (
+                    <option key={key} value={key}>{t(`conditions.${key}`)}</option>
+                  ))}
+                </select>
               </div>
 
               <div>

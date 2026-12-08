@@ -2,7 +2,7 @@ import { and, desc, eq, gte, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { db } from '@/db';
-import { authUsers, communityPosts, listings, orders, plans, reports, users } from '@/db/schema';
+import { authUsers, chatMessages, communityPosts, listings, orders, plans, reports, users } from '@/db/schema';
 import { getAdminActor } from '@/lib/admin';
 import { auth } from '@/lib/auth';
 import { enforceRateLimit } from '@/lib/rate-limit';
@@ -16,7 +16,9 @@ const actionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('delete_listing'), listingId: z.string().uuid() }),
   z.object({ action: z.literal('delete_community_post'), postId: z.string().uuid() }),
   z.object({ action: z.literal('ban_user'), userId: z.string().uuid() }),
+  z.object({ action: z.literal('delete_user'), userId: z.string().uuid(), confirmUsername: z.string().min(3).max(32) }),
   z.object({ action: z.literal('unban_user'), userId: z.string().uuid() }),
+  z.object({ action: z.literal('suspend_user'), userId: z.string().uuid(), durationDays: z.number().int().min(1).max(90) }),
   z.object({
     action: z.literal('update_plan'),
     planId: z.string().uuid(),
@@ -60,9 +62,66 @@ export async function GET() {
     ))
     .orderBy(desc(reports.createdAt))
     .limit(100);
+  const [totalUsers] = await db.select({ count: sql<number>`count(*)::int` }).from(users);
+  const [activeSellers] = await db.select({ count: sql<number>`count(DISTINCT ${listings.ownerId})::int` })
+    .from(listings).where(eq(listings.status, 'published'));
+  const [publishedListings] = await db.select({ count: sql<number>`count(*)::int` })
+    .from(listings).where(eq(listings.status, 'published'));
+  const [openReports] = await db.select({ count: sql<number>`count(*)::int` })
+    .from(reports).where(or(eq(reports.status, 'open'), eq(reports.status, 'reviewing')));
+  const [weeklyUsers] = await db.select({ count: sql<number>`count(*)::int` }).from(users)
+    .where(gte(users.createdAt, sql`now() - interval '7 days'`));
+  const [weeklyListings] = await db.select({ count: sql<number>`count(*)::int` }).from(listings)
+    .where(and(eq(listings.status, 'published'), gte(listings.createdAt, sql`now() - interval '7 days'`)));
+  const [weeklyReports] = await db.select({ count: sql<number>`count(*)::int` }).from(reports)
+    .where(gte(reports.createdAt, sql`now() - interval '7 days'`));
+  const [weeklyMessages] = await db.select({ count: sql<number>`count(*)::int` }).from(chatMessages)
+    .where(gte(chatMessages.createdAt, sql`now() - interval '7 days'`));
+  const popularCategories = await db.select({
+    category: listings.category,
+    count: sql<number>`count(*)::int`,
+  }).from(listings).where(eq(listings.status, 'published'))
+    .groupBy(listings.category).orderBy(desc(sql`count(*)`)).limit(5);
+  const analytics = {
+    totalUsers: totalUsers?.count ?? 0,
+    activeSellers: activeSellers?.count ?? 0,
+    publishedListings: publishedListings?.count ?? 0,
+    openReports: openReports?.count ?? 0,
+    popularCategories,
+    weeklyActivity: {
+      users: weeklyUsers?.count ?? 0,
+      listings: weeklyListings?.count ?? 0,
+      reports: weeklyReports?.count ?? 0,
+      messages: weeklyMessages?.count ?? 0,
+    },
+  };
   if (actor.role !== 'superadmin') {
+    const [userCount] = await db.select({ count: sql<number>`count(*)::int` }).from(users);
+    const [newUsers] = await db.select({ count: sql<number>`count(*)::int` }).from(users)
+      .where(gte(users.createdAt, sql`now() - interval '30 days'`));
+    const userRows = await db
+      .select({
+        id: users.id,
+        authUserId: users.authUserId,
+        username: users.username,
+        role: users.role,
+        banned: users.banned,
+        banExpires: authUsers.banExpires,
+        banReason: authUsers.banReason,
+        createdAt: users.createdAt,
+      })
+      .from(users)
+      .leftJoin(authUsers, eq(users.authUserId, authUsers.id))
+      .where(eq(users.role, 'user'))
+      .orderBy(desc(users.createdAt))
+      .limit(100);
     return NextResponse.json(
-      { reports: reportRows },
+      {
+        reports: reportRows,
+        stats: { users: userCount?.count ?? 0, newUsers30Days: newUsers?.count ?? 0, revenueTsh: 0 },
+        analytics,
+        users: userRows,
+      },
       { headers: { 'Cache-Control': 'private, no-store, max-age=0' } },
     );
   }
@@ -108,9 +167,12 @@ export async function GET() {
       username: users.username,
       role: users.role,
       banned: users.banned,
+      banExpires: authUsers.banExpires,
+      banReason: authUsers.banReason,
       createdAt: users.createdAt,
     })
     .from(users)
+    .leftJoin(authUsers, eq(users.authUserId, authUsers.id))
     .orderBy(desc(users.createdAt))
     .limit(100);
   return NextResponse.json(
@@ -121,6 +183,7 @@ export async function GET() {
         newUsers30Days: newUsers?.count ?? 0,
         revenueTsh: revenue?.total ?? 0,
       },
+      analytics,
       orders: orderRows,
       plans: planRows,
       users: userRows,
@@ -138,7 +201,7 @@ export async function POST(request: Request) {
   const parsed = actionSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: 'invalid_request' }, { status: 400 });
   const data = parsed.data;
-  const superOnly = ['update_plan', 'set_role', 'reset_password'].includes(data.action);
+  const superOnly = ['update_plan', 'set_role', 'reset_password', 'delete_user'].includes(data.action);
   if (superOnly && actor.role !== 'superadmin')
     return NextResponse.json({ error: 'forbidden' }, { status: 403 });
 
@@ -170,7 +233,43 @@ export async function POST(request: Request) {
       ? NextResponse.json({ ok: true })
       : NextResponse.json({ error: 'not_found' }, { status: 404 });
   }
-  if (data.action === 'ban_user' || data.action === 'unban_user') {
+  if (data.action === 'delete_user') {
+    const target = await db.query.users.findFirst({ where: eq(users.id, data.userId) });
+    if (
+      actor.role !== 'superadmin' ||
+      !target ||
+      target.role === 'superadmin' ||
+      target.authUserId === actor.id ||
+      data.confirmUsername !== target.username
+    ) {
+      return NextResponse.json({ error: 'not_allowed' }, { status: 403 });
+    }
+
+    // Soft-delete only: disable both identity layers and hide active listings.
+    // Never delete orders, receipts, payment references, or marketplace history.
+    await db.update(users)
+      .set({ banned: true, updatedAt: new Date() })
+      .where(eq(users.id, target.id));
+
+    if (target.authUserId) {
+      await db.update(authUsers)
+        .set({
+          banned: true,
+          banReason: 'ACCOUNT_ARCHIVED_BY_SUPERADMIN',
+          banExpires: null,
+          updatedAt: new Date(),
+        })
+        .where(eq(authUsers.id, target.authUserId));
+    }
+
+    await db.update(listings)
+      .set({ status: 'hidden', updatedAt: new Date() })
+      .where(eq(listings.ownerId, target.id));
+
+    return NextResponse.json({ ok: true, archived: true });
+  }
+
+  if (data.action === 'ban_user' || data.action === 'unban_user' || data.action === 'suspend_user') {
     const target = await db.query.users.findFirst({ where: eq(users.id, data.userId) });
     if (
       !target ||
@@ -181,24 +280,30 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'not_allowed' }, { status: 403 });
     }
 
-    const banned = data.action === 'ban_user';
+    if (data.action === 'unban_user' && target.authUserId) {
+      const identity = await db.query.authUsers.findFirst({ where: eq(authUsers.id, target.authUserId) });
+      if (identity?.banReason === 'ACCOUNT_ARCHIVED_BY_SUPERADMIN') {
+        return NextResponse.json({ error: 'account_archived' }, { status: 409 });
+      }
+    }
+    const banned = data.action !== 'unban_user';
+    const banExpires = data.action === 'suspend_user'
+      ? new Date(Date.now() + data.durationDays * 24 * 60 * 60 * 1000)
+      : null;
+    const banReason = data.action === 'suspend_user'
+      ? `Temporarily suspended for ${data.durationDays} day(s) by Chuobasket administration.`
+      : banned ? 'Suspended by Chuobasket administration.' : null;
     await db.update(users).set({ banned, updatedAt: new Date() }).where(eq(users.id, target.id));
 
-    // Keep Better Auth's own ban state in sync so its built-in session and
-    // admin-plugin checks agree with the marketplace authorization guards.
+    // Keep Better Auth and marketplace ban guards in sync.
     if (target.authUserId) {
       await db
         .update(authUsers)
-        .set({
-          banned,
-          banReason: banned ? 'Suspended by Chuobasket administration.' : null,
-          banExpires: null,
-          updatedAt: new Date(),
-        })
+        .set({ banned, banReason, banExpires, updatedAt: new Date() })
         .where(eq(authUsers.id, target.authUserId));
     }
 
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true, banExpires: banExpires?.toISOString() ?? null });
   }
   if (data.action === 'update_plan') {
     const [row] = await db

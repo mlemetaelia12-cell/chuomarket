@@ -3,44 +3,53 @@
 import Image from 'next/image';
 import { useEffect, useState } from 'react';
 
-const SPLASH_DURATION_MS = 3200;
+const SPLASH_DURATION_MS = 1200;
+
+// Keep the opening mark limited to the first app session, never tab navigation.
+let hasShownSplashInAppSession = false;
+let splashDismissedInAppSession = false;
 
 export function AppSplashScreen() {
-  const [visible, setVisible] = useState(true);
+  const [visible, setVisible] = useState(false);
 
   useEffect(() => {
-    const timeout = window.setTimeout(() => setVisible(false), SPLASH_DURATION_MS);
+    if (!hasShownSplashInAppSession) {
+      hasShownSplashInAppSession = true;
+      setVisible(true);
+    }
+
+    // Schedule after Strict Mode's development cleanup as well.
+    if (splashDismissedInAppSession) return;
+
+    const timeout = window.setTimeout(() => {
+      splashDismissedInAppSession = true;
+      setVisible(false);
+    }, SPLASH_DURATION_MS);
+
     return () => window.clearTimeout(timeout);
   }, []);
 
   if (!visible) return null;
 
   return (
-    <div
-      aria-label="Loading Chuobasket"
-      aria-live="polite"
-      className="fixed inset-0 z-[9999] overflow-hidden bg-[#061A4D]"
-      role="status"
-    >
-      <div className="absolute inset-0 md:left-1/2 md:w-[min(560px,70vw)] md:-translate-x-1/2">
+    <div aria-label="Opening Chuobasket" aria-live="polite" className="chuobasket-splash" role="status">
+      <div aria-hidden="true" className="chuobasket-splash-glow" />
+
+      <div className="chuobasket-splash-mark">
         <Image
-          alt="Chuobasket cinematic student splash screen"
-          className="object-cover"
-          fill
+          alt="Chuobasket"
+          className="h-full w-full object-contain"
+          height={88}
           priority
-          sizes="(max-width: 767px) 100vw, 560px"
-          src="/chuo-market-splash-screen.jpg"
-          unoptimized
+          sizes="88px"
+          src="/chuobasket-icon.svg"
+          width={88}
         />
       </div>
 
-      <div
-        aria-label="Loading"
-        className="absolute bottom-[5.3%] left-1/2 flex -translate-x-1/2 items-center gap-3 rounded-full bg-[#061A4D] px-4 py-2"
-      >
-        <span className="size-3 rounded-full bg-white animate-chuobasket-dot" />
-        <span className="size-3 rounded-full bg-white animate-chuobasket-dot [animation-delay:180ms]" />
-        <span className="size-3 rounded-full bg-white animate-chuobasket-dot [animation-delay:360ms]" />
+      <div className="chuobasket-splash-brand" aria-label="from BRELLCO">
+        <span>from</span>
+        <strong>BRELLCO</strong>
       </div>
     </div>
   );

@@ -18,7 +18,9 @@
     "library": "Maktaba ya Chuo",
     "alerts": "Matangazo ya Chuo",
     "services": "Huduma za Wanafunzi",
-    "quickTagline": "Soko na mfumo wa huduma za wanafunzi chuoni."
+    "quickTagline": "Soko na mfumo wa huduma za wanafunzi chuoni.",
+    "messages": "Ujumbe",
+    "updates": "Taarifa"
   },
   "Home": {
     "eyebrow": "SOKO LA CHUO CHAKO",
@@ -44,8 +46,8 @@
     "username": "Jina la mtumiaji",
     "password": "Nenosiri",
     "confirmPassword": "Thibitisha nenosiri",
-    "invalidUsername": "Tumia herufi ndogo 3–32, namba au mstari chini.",
-    "shortPassword": "Nenosiri lazima liwe na angalau herufi 8.",
+    "invalidUsername": "Tumia herufi 3–32, namba, nukta au underscore.",
+    "shortPassword": "Nenosiri liwe na angalau herufi 6.",
     "passwordMismatch": "Manenosiri hayafanani.",
     "genericError": "Hitilafu imetokea. Tafadhali jaribu tena.",
     "working": "Subiri kidogo…",
@@ -117,6 +119,13 @@
       "clothes": "Nguo",
       "utensils": "Vyombo",
       "other": "Nyingine"
+    },
+    "condition": "Hali ya bidhaa",
+    "conditions": {
+      "new": "Mpya kabisa",
+      "like_new": "Kama mpya",
+      "used": "Imetumika",
+      "refurbished": "Imerekebishwa"
     }
   },
   "Browse": {
@@ -191,7 +200,15 @@
     "savedEmpty": "Bado hujahifadhi tangazo lolote. Bonyeza Hifadhi kwenye bidhaa ili liwekwe hapa.",
     "sortBy": "Panga matangazo",
     "allUniversities": "Vyuo vyote",
-    "universityFilter": "Chuja kwa chuo"
+    "universityFilter": "Chuja kwa chuo",
+    "chatWithSeller": "Chat na muuzaji",
+    "loginToChat": "Ingia ili kuchat na muuzaji",
+    "conditions": {
+      "new": "Mpya kabisa",
+      "like_new": "Kama mpya",
+      "used": "Imetumika",
+      "refurbished": "Imerekebishwa"
+    }
   },
   "Payments": {
     "eyebrow": "MIKATABA YA WAUZAJI",
@@ -346,7 +363,16 @@
     "submitAnswer": "Tuma jibu",
     "answerReward": "Jibu limetumwa. Umepata pointi 5.",
     "points": "pointi",
-    "answers": "Majibu"
+    "answers": "Majibu",
+    "alreadyAnswered": "Umesha jibu chapisho hili",
+    "oneAnswerReward": "Unaweza kutuma jibu moja kwa chapisho hili. Pointi hutolewa mara moja tu.",
+    "previewReady": "Muonekano wa PDF uko tayari",
+    "confirmFound": "Umefanikiwa kuipata bidhaa? Hatua hii itafuta tangazo na picha yake kabisa.",
+    "confirmDeleteMaterial": "Ufute tangazo hili la PDF na faili lake kabisa?",
+    "foundRemoved": "Imethibitishwa kuwa bidhaa imepatikana. Tangazo na picha yake vimefutwa.",
+    "deletedByOwner": "Tangazo lako la PDF na faili lake vimefutwa.",
+    "deleteMyPdf": "Futa PDF yangu",
+    "foundIt": "Nimeipata"
   },
   "Growth": {
     "eyebrow": "ZAWADI ZA CHUO",
@@ -468,7 +494,9 @@
     "report": "Ripoti nyenzo",
     "filter": "Chuja nyenzo",
     "yearOption": "Mwaka wa {year}",
-    "downloadLogin": "Ingia ili kupakua nyenzo za masomo."
+    "downloadLogin": "Ingia ili kupakua nyenzo za masomo.",
+    "preview": "Muonekano wa ukurasa wa kwanza wa PDF",
+    "previewReady": "Muonekano uko tayari"
   },
   "Alerts": {
     "eyebrow": "MATANGAZO MAHIRI YA CHUO",
@@ -505,7 +533,14 @@
     "report": "Ripoti tangazo",
     "safety": "Usisambaze madai ambayo hayajathibitishwa kama ukweli. Thibitisha tarehe, malipo na ufadhili kupitia chuo au chanzo cha awali.",
     "filter": "Chuja matangazo",
-    "allCampuses": "Kampasi zote"
+    "allCampuses": "Kampasi zote",
+    "expiresInOneDay": "Siku 1",
+    "expiresInThreeDays": "Siku 3",
+    "expiresInSevenDays": "Siku 7",
+    "expiresInFourteenDays": "Siku 14",
+    "expiresInThirtyDays": "Siku 30",
+    "expiresInSixtyDays": "Siku 60",
+    "expiryAutoDelete": "Tangazo litafutwa kabisa muda uliochagua utakapofika."
   },
   "Services": {
     "eyebrow": "HUDUMA ZA WANAFUNZI",

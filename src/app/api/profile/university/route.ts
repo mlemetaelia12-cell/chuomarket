@@ -8,6 +8,15 @@ import { enforceRateLimit } from '@/lib/rate-limit';
 
 const schema = z.object({ universityId: z.string().uuid() });
 
+export async function GET() {
+  const user = await requireMarketplaceUser();
+  if (!user) return NextResponse.json({ authenticated: false }, { status: 401 });
+  return NextResponse.json(
+    { authenticated: true, universityId: user.universityId ?? null },
+    { headers: { 'Cache-Control': 'private, no-store' } },
+  );
+}
+
 export async function POST(request: Request) {
   const user = await requireMarketplaceUser();
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });

@@ -13,7 +13,6 @@ import { getLocale, getTranslations } from 'next-intl/server';
 import {
   AlertTriangle,
   ArrowRight,
-  CalendarDays,
   CheckCircle2,
   Clock3,
   CreditCard,
@@ -36,6 +35,7 @@ import {
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
 import { Link } from '@/i18n/navigation';
 import { ListingStatusTabs } from '@/components/dashboard/listing-status-tabs';
+import { BrellCard } from '@/components/payments/brell-card';
 
 const DAY_MS = 86_400_000;
 
@@ -99,6 +99,7 @@ export default async function MyListingsPage() {
       db
         .select({
           until: subscriptions.subscriptionUntil,
+          startsAt: subscriptions.startsAt,
           planName: plans.name,
           durationDays: plans.durationDays,
         })
@@ -181,22 +182,13 @@ export default async function MyListingsPage() {
     : 0;
 
   const counts = {
-    published: rows.filter(
-      (item) => item.status === 'published',
-    ).length,
-
-    draft: rows.filter(
-      (item) => item.status === 'draft',
-    ).length,
-
-    sold: rows.filter(
-      (item) => item.status === 'sold',
-    ).length,
-
-    hidden: rows.filter(
-      (item) => item.status === 'hidden',
-    ).length,
+    published: rows.filter((item) => item.status === 'published').length,
+    draft: rows.filter((item) => item.status === 'draft').length,
+    sold: rows.filter((item) => item.status === 'sold').length,
+    hidden: rows.filter((item) => item.status === 'hidden').length,
   };
+  const totalViews = rows.reduce((sum, item) => sum + Number(item.views), 0);
+  const totalWhatsappClicks = rows.reduce((sum, item) => sum + Number(item.whatsappClicks), 0);
 
   const items = rows.map((item) => ({
     id: item.id,
@@ -227,36 +219,54 @@ export default async function MyListingsPage() {
   const statCards = [
     {
       key: 'published',
+      label: t('counts.published'),
       value: counts.published,
       icon: Package,
       iconClass: 'bg-emerald-50 text-emerald-700',
     },
     {
       key: 'draft',
+      label: t('counts.draft'),
       value: counts.draft,
       icon: Clock3,
       iconClass: 'bg-amber-50 text-amber-700',
     },
     {
       key: 'sold',
+      label: t('counts.sold'),
       value: counts.sold,
       icon: CheckCircle2,
       iconClass: 'bg-violet/10 text-violet',
     },
     {
       key: 'hidden',
+      label: t('counts.hidden'),
       value: counts.hidden,
       icon: Eye,
       iconClass: 'bg-slate-100 text-slate-600',
     },
+    {
+      key: 'views',
+      label: t('views'),
+      value: totalViews,
+      icon: Eye,
+      iconClass: 'bg-sky-50 text-sky-700',
+    },
+    {
+      key: 'whatsappClicks',
+      label: t('whatsappClicks'),
+      value: totalWhatsappClicks,
+      icon: MessageCircle,
+      iconClass: 'bg-emerald-50 text-emerald-700',
+    },
   ] as const;
 
   return (
-    <main className="min-h-screen bg-canvas px-4 pb-32 pt-6 text-ink sm:px-6 sm:pt-9">
-      <div className="mx-auto max-w-6xl space-y-7">
+    <main className="min-h-screen bg-canvas px-3 pb-32 pt-4 text-ink sm:px-5 sm:pt-6">
+      <div className="mx-auto max-w-6xl space-y-5 sm:space-y-6">
 
         {/* Dashboard header */}
-        <header className="relative isolate overflow-hidden rounded-[30px] bg-cinematic-gradient p-6 text-white shadow-cinematic sm:p-9">
+        <header className="relative isolate overflow-hidden rounded-[22px] bg-cinematic-gradient p-4 text-white shadow-cinematic sm:p-5">
           <div className="pointer-events-none absolute -right-20 -top-24 -z-10 size-80 rounded-full bg-violet/35 blur-3xl" />
           <div className="pointer-events-none absolute -bottom-28 left-1/3 -z-10 size-72 rounded-full bg-lime/10 blur-3xl" />
 
@@ -267,11 +277,11 @@ export default async function MyListingsPage() {
                 {t('eyebrow')}
               </div>
 
-              <h1 className="mt-5 text-3xl font-black tracking-tight sm:text-4xl">
+              <h1 className="mt-3 text-2xl font-black tracking-tight sm:text-3xl">
                 {t('title')}
               </h1>
 
-              <p className="mt-2 max-w-lg text-sm leading-6 text-white/65">
+              <p className="mt-1.5 max-w-lg text-xs leading-5 text-white/65 sm:text-sm">
                 {locale === 'sw'
                   ? 'Simamia matangazo yako, angalia maendeleo na fuatilia malipo yako sehemu moja.'
                   : 'Manage your listings, monitor performance and track your payments in one place.'}
@@ -279,7 +289,7 @@ export default async function MyListingsPage() {
             </div>
 
             <Link
-              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-button-gradient px-6 py-3 text-sm font-extrabold text-brand-button shadow-lime-glow transition hover:-translate-y-0.5 hover:brightness-105"
+              className="inline-flex min-h-10 items-center justify-center gap-2 rounded-full bg-button-gradient px-4 py-2 text-xs font-extrabold text-brand-button shadow-lime-glow transition hover:-translate-y-0.5 hover:brightness-105"
               href="/sell"
             >
               <Plus className="size-5" />
@@ -287,85 +297,25 @@ export default async function MyListingsPage() {
             </Link>
           </div>
 
-          <div className="relative mt-8 flex flex-wrap items-center gap-4 border-t border-white/10 pt-5 text-xs font-semibold text-white/55">
-            <span className="flex items-center gap-2">
-              <span className="size-2 rounded-full bg-lime shadow-[0_0_10px_#C7F36B]" />
-              CHUOBASKET™
-            </span>
-            <span>
-              {locale === 'sw' ? 'Dashibodi ya muuzaji' : 'Seller workspace'}
-            </span>
+          <div className="relative mt-3 flex items-center gap-2 border-t border-white/10 pt-3 text-[9px] font-bold text-white/55">
+            <span className="size-2 rounded-full bg-lime shadow-[0_0_10px_#C7F36B]" />
+            CHUOBASKET™
+            <span className="text-white/25">/</span>
+            {locale === 'sw' ? 'Dashibodi ya muuzaji' : 'Seller workspace'}
           </div>
         </header>
 
-        {/* Current subscription */}
-        <section className="relative overflow-hidden rounded-[28px] border border-divider bg-white p-5 shadow-card sm:p-7">
-          <div className="pointer-events-none absolute -right-14 -top-20 size-56 rounded-full bg-violet/10 blur-3xl" />
-
-          <div className="relative flex flex-wrap items-start justify-between gap-4">
-            <div className="flex min-w-0 items-start gap-4">
-              <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-violet/10 text-violet">
-                <CreditCard className="size-6" />
-              </div>
-
-              <div className="min-w-0">
-                <p className="text-xs font-bold uppercase tracking-[0.16em] text-slate-400">
-                  {t('currentPlan')}
-                </p>
-
-                <h2 className="mt-2 text-xl font-extrabold text-ink">
-                  {currentPlan?.planName ?? t('noActivePlan')}
-                </h2>
-
-                <p className="mt-1 text-sm leading-6 text-slate-500">
-                  {currentPlan
-                    ? t('daysRemaining', { days: daysRemaining })
-                    : t('choosePlan')}
-                </p>
-              </div>
-            </div>
-
-            <Link
-              className="inline-flex items-center gap-2 rounded-full border border-violet/30 bg-violet/5 px-4 py-2.5 text-sm font-bold text-violet transition hover:bg-violet/10"
-              href="/plans"
-            >
-              {t('renew')}
-              <ArrowRight className="size-4" />
-            </Link>
-          </div>
-
-          <div className="relative mt-6">
-            <div className="h-3 overflow-hidden rounded-full bg-slate-100">
-              <div
-                className="h-full rounded-full bg-button-gradient transition-all duration-500"
-                style={{ width: `${progress}%` }}
-              />
-            </div>
-
-            {currentPlan ? (
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-                <span>
-                  {locale === 'sw'
-                    ? `${progress}% ya muda wa mpango imebaki`
-                    : `${progress}% of plan duration remaining`}
-                </span>
-
-                <span className="flex items-center gap-1.5">
-                  <CalendarDays className="size-3.5" />
-                  {t('planExpires', {
-                    date: currentPlan.until.toLocaleDateString(locale),
-                  })}
-                </span>
-              </div>
-            ) : (
-              <p className="mt-3 text-xs leading-5 text-slate-400">
-                {locale === 'sw'
-                  ? 'Unaweza kuendelea kuandaa tangazo lako kabla ya kuchagua mpango wa kuchapisha.'
-                  : 'You can prepare your listing before choosing a plan to publish it.'}
-              </p>
-            )}
-          </div>
-        </section>
+        {/* BrellCard is visible to every signed-in user, including free accounts. */}
+        <BrellCard
+          daysRemaining={currentPlan ? daysRemaining : 0}
+          expiresAt={currentPlan?.until ?? now}
+          freePlan={!currentPlan}
+          planName={currentPlan?.planName ?? 'FREE PLAN'}
+          progress={currentPlan ? progress : 0}
+          renewLabel={currentPlan ? t('renew') : (locale === 'sw' ? 'Chagua kifurushi' : 'Explore plans')}
+          startsAt={currentPlan?.startsAt ?? now}
+          swahili={locale === 'sw'}
+        />
 
         {/* Ending soon warning */}
         {endingSoon && (
@@ -402,26 +352,26 @@ export default async function MyListingsPage() {
         )}
 
         {/* Listing statistics */}
-        <section className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
+        <section className="grid grid-cols-3 gap-2 sm:grid-cols-6 sm:gap-2.5">
           {statCards.map((stat) => {
             const Icon = stat.icon;
 
             return (
               <article
-                className="rounded-[24px] border border-divider bg-white p-4 shadow-card transition hover:-translate-y-0.5 hover:shadow-card-hover sm:p-5"
+                className="rounded-xl border border-divider bg-white p-2.5 shadow-sm transition hover:border-brand-200 sm:p-3"
                 key={stat.key}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-xs font-semibold leading-5 text-slate-500">
-                    {t(`counts.${stat.key}`)}
+                  <p className="text-[9px] font-semibold leading-3.5 text-slate-500">
+                    {stat.label}
                   </p>
 
-                  <span className={`flex size-9 items-center justify-center rounded-xl ${stat.iconClass}`}>
-                    <Icon className="size-4.5" />
+                  <span className={`flex size-7 items-center justify-center rounded-lg ${stat.iconClass}`}>
+                    <Icon className="size-3.5" />
                   </span>
                 </div>
 
-                <p className="mt-4 text-3xl font-black tracking-tight text-ink tabular-nums">
+                <p className="mt-1.5 text-lg font-black tracking-tight text-ink tabular-nums sm:text-xl">
                   {stat.value}
                 </p>
               </article>
@@ -430,7 +380,7 @@ export default async function MyListingsPage() {
         </section>
 
         {/* Seller listings */}
-        <section className="space-y-4">
+        <section className="space-y-3">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <p className="text-xs font-bold uppercase tracking-[0.18em] text-violet">
@@ -454,67 +404,50 @@ export default async function MyListingsPage() {
           <ListingStatusTabs items={items} />
         </section>
 
-        {/* Recent payments */}
+        {/* Recent payments — compact grid */}
         <section className="space-y-4">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <p className="text-xs font-bold uppercase tracking-[0.18em] text-violet">
                 {locale === 'sw' ? 'SHUGHULI ZA AKAUNTI' : 'ACCOUNT ACTIVITY'}
               </p>
-
               <h2 className="mt-2 text-xl font-black tracking-tight text-ink sm:text-2xl">
                 {t('recentPayments')}
               </h2>
             </div>
-
-            <Link
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-violet transition hover:gap-2.5"
-              href="/payments/history"
-            >
-              {t('viewAllPayments')}
-              <ArrowRight className="size-4" />
+            <Link className="inline-flex items-center gap-1.5 text-xs font-bold text-violet transition hover:gap-2.5" href="/payments/history">
+              {t('viewAllPayments')}<ArrowRight className="size-4" />
             </Link>
           </div>
 
           {recentPayments.length > 0 ? (
-            <div className="overflow-hidden rounded-[26px] border border-divider bg-white shadow-card">
-              {recentPayments.map((payment, index) => (
-                <article
-                  className={`flex flex-wrap items-center justify-between gap-4 p-4 sm:p-5 ${
-                    index > 0 ? 'border-t border-divider' : ''
-                  }`}
-                  key={payment.id}
-                >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-violet/10 text-violet">
-                      <CreditCard className="size-5" />
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              {recentPayments.map((payment) => (
+                <article className="flex min-w-0 items-center gap-3 rounded-xl border border-divider bg-white p-3 shadow-sm transition hover:border-brand-200 sm:p-3" key={payment.id}>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-violet-100 to-pink-100 text-violet-800">
+                      <CreditCard className="size-4" />
                     </span>
-
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-extrabold text-ink">
-                        {payment.planName ??
-                          pt(`orderTypes.${payment.type}`)}
-                      </p>
-
-                      <p className="mt-1 break-words text-xs text-slate-400">
-                        {payment.createdAt.toLocaleDateString(locale)}
-                        {' · '}
-                        {payment.receiptNumber ??
-                          payment.id.slice(0, 8).toUpperCase()}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="shrink-0 text-right">
-                    <p className="text-sm font-black text-ink">
-                      TSh{' '}
-                      {payment.amountTsh.toLocaleString('en-TZ')}
-                    </p>
-
-                    <p className="mt-1 text-xs font-semibold text-slate-500">
+                    <span className={`max-w-[70%] truncate rounded-full px-2 py-1 text-[8px] font-extrabold uppercase tracking-wide ${
+                      payment.status === 'completed'
+                        ? 'bg-emerald-50 text-emerald-700'
+                        : payment.status === 'pending'
+                          ? 'bg-amber-50 text-amber-800'
+                          : 'bg-rose-50 text-rose-700'
+                    }`}>
                       {pt(`status.${payment.status}`)}
-                    </p>
+                    </span>
                   </div>
+                  <p className="min-w-0 flex-1 line-clamp-2 text-[11px] font-extrabold leading-4 text-ink sm:text-xs">
+                    {payment.planName ?? pt(`orderTypes.${payment.type}`)}
+                  </p>
+                  <p className="shrink-0 truncate text-xs font-black text-ink tabular-nums sm:text-sm">
+                    <span className="mr-0.5 text-[9px] font-bold text-slate-400">TSh</span>
+                    {payment.amountTsh.toLocaleString('en-TZ')}
+                  </p>
+                  <p className="hidden shrink-0 truncate text-[9px] text-slate-400 sm:block">
+                    {payment.createdAt.toLocaleDateString(locale)} · {payment.receiptNumber ?? payment.id.slice(0, 8).toUpperCase()}
+                  </p>
                 </article>
               ))}
             </div>
@@ -523,46 +456,12 @@ export default async function MyListingsPage() {
               <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-500">
                 <CreditCard className="size-6" />
               </span>
-
-              <p className="mt-4 text-sm font-semibold text-slate-500">
-                {t('noPayments')}
-              </p>
+              <p className="mt-4 text-sm font-semibold text-slate-500">{t('noPayments')}</p>
             </div>
           )}
         </section>
 
-        {/* Seller support footer */}
-        <section className="overflow-hidden rounded-[26px] bg-cinematic-gradient p-5 text-white shadow-cinematic sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <span className="flex size-11 items-center justify-center rounded-2xl bg-white/10 text-lime">
-                <MessageCircle className="size-5" />
-              </span>
 
-              <div>
-                <p className="text-sm font-extrabold">
-                  {locale === 'sw'
-                    ? 'Endelea kukuza biashara yako.'
-                    : 'Keep growing your marketplace.'}
-                </p>
-
-                <p className="mt-1 text-xs text-white/60">
-                  {locale === 'sw'
-                    ? 'Ongeza tangazo jipya sokoni.'
-                    : 'Add another item to your marketplace.'}
-                </p>
-              </div>
-            </div>
-
-            <Link
-              className="inline-flex items-center gap-2 rounded-full bg-lime px-5 py-2.5 text-xs font-extrabold text-brand-950 transition hover:brightness-105"
-              href="/sell"
-            >
-              <Plus className="size-4" />
-              {t('createListing')}
-            </Link>
-          </div>
-        </section>
       </div>
     </main>
   );

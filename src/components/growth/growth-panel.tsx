@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
+import { Copy, Gift, Sparkles, Zap } from 'lucide-react';
 
 export function GrowthPanel({
   username,
@@ -12,7 +13,7 @@ export function GrowthPanel({
   username: string;
   points: number;
   featuredDaysCredit: number;
-  listingIds: string[];
+  listingIds: { id: string; title: string }[];
 }) {
   const t = useTranslations('Growth');
   const locale = useLocale();
@@ -20,6 +21,7 @@ export function GrowthPanel({
   const [credits, setCredits] = useState(featuredDaysCredit);
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
+  const [selectedListing, setSelectedListing] = useState(listingIds[0]?.id ?? '');
   const referralPath = `/${locale}/signup?ref=${encodeURIComponent(username)}`;
 
   async function redeemBoost(listingId: string) {
@@ -73,70 +75,66 @@ export function GrowthPanel({
   }
 
   return (
-    <section className="space-y-4 rounded-3xl border border-divider bg-white p-5 shadow-card sm:p-6">
-      <header>
-        <p className="text-sm font-semibold text-brand-700">{t('eyebrow')}</p>
-        <h2 className="mt-1 text-xl font-extrabold text-ink">
-          {t('pointsBalance', { points: balance })}
-        </h2>
-        <p className="mt-1 text-xs leading-5 text-slate-500">{t('earnRules')}</p>
-      </header>
-
-      <div className="rounded-2xl border border-divider bg-canvas p-4">
-        <p className="text-sm font-bold text-ink">{t('referrals')}</p>
-        <p className="mt-1 break-all text-xs text-slate-500">{referralPath}</p>
-        <button
-          className="mt-3 min-h-9 rounded-full border border-brand-200 bg-white px-4 py-2 text-xs font-bold text-brand-700 transition hover:border-brand-600"
-          onClick={() => void copyReferral()}
-          type="button"
-        >
-          {t('copyLink')}
-        </button>
-        <p className="mt-3 text-xs font-medium text-slate-600">
-          {t('featuredCredit', { days: credits })}
-        </p>
-      </div>
-
-      <div>
-        <p className="mb-1 text-sm font-bold text-ink">{t('redeemTitle')}</p>
-        <p className="mb-3 text-xs leading-5 text-slate-500">{t('redeemDescription')}</p>
-        {listingIds.length ? (
-          <div className="space-y-2">
-            {listingIds.map((id) => (
-              <div className="flex flex-wrap gap-2" key={id}>
-                <button
-                  className="min-h-9 rounded-full bg-brand-700 px-3 py-2 text-xs font-bold text-white transition hover:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-50"
-                  disabled={busy || balance < 100}
-                  onClick={() => void redeemBoost(id)}
-                  type="button"
-                >
-                  {t('redeemBoost')}
-                </button>
-                <button
-                  className="min-h-9 rounded-full border border-brand-200 bg-white px-3 py-2 text-xs font-bold text-brand-700 transition hover:border-brand-600 disabled:cursor-not-allowed disabled:opacity-50"
-                  disabled={busy || credits < 2}
-                  onClick={() => void redeemFeatured(id)}
-                  type="button"
-                >
-                  {t('redeemFeatured')}
-                </button>
-              </div>
-            ))}
+    <section className="space-y-3">
+      <div className="relative isolate overflow-hidden rounded-2xl bg-gradient-to-br from-brand-950 via-brand-900 to-violet-900 p-4 text-white shadow-cinematic sm:p-5">
+        <div className="pointer-events-none absolute -right-10 -top-14 -z-10 size-40 rounded-full bg-violet/35 blur-3xl" />
+        <div className="relative flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <p className="flex items-center gap-1.5 text-[9px] font-black uppercase tracking-[0.18em] text-lime"><Sparkles className="size-3.5" />{t('eyebrow')}</p>
+            <h2 className="mt-2 text-2xl font-black tracking-tight text-white">{t('pointsBalance', { points: balance })}</h2>
+            <p className="mt-1 max-w-sm text-[10px] leading-4 text-white/60">{t('earnRules')}</p>
           </div>
-        ) : (
-          <p className="text-xs text-slate-400">{t('noListings')}</p>
-        )}
+          <span className="flex size-12 items-center justify-center rounded-2xl border border-white/10 bg-white/10 text-lime"><Gift className="size-6" /></span>
+        </div>
+        <div className="relative mt-4 grid grid-cols-2 gap-2">
+          <div className="rounded-xl border border-white/10 bg-white/5 px-3 py-2.5">
+            <p className="text-[9px] font-semibold text-white/50">{locale === 'sw' ? 'Salio la pointi' : 'Points balance'}</p>
+            <p className="mt-1 text-base font-black tabular-nums">{balance.toLocaleString('en-TZ')}</p>
+          </div>
+          <div className="rounded-xl border border-white/10 bg-white/5 px-3 py-2.5">
+            <p className="text-[9px] font-semibold text-white/50">{locale === 'sw' ? 'Siku za Featured' : 'Featured credits'}</p>
+            <p className="mt-1 text-base font-black tabular-nums">{credits}</p>
+          </div>
+        </div>
       </div>
 
-      {notice && (
-        <p
-          aria-live="polite"
-          className="rounded-xl bg-canvas p-3 text-xs text-slate-700"
-          role="status"
-        >
-          {notice}
-        </p>
-      )}
+      <div className="grid gap-3 md:grid-cols-2">
+        <div className="rounded-2xl border border-divider bg-white p-4 shadow-sm">
+          <div className="flex items-start gap-2.5">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-violet/10 text-violet"><Copy className="size-4" /></span>
+            <div className="min-w-0">
+              <p className="text-xs font-extrabold text-ink">{t('referrals')}</p>
+              <p className="mt-1 text-[10px] leading-4 text-slate-500">{locale === 'sw' ? 'Shiriki kiungo chako ili kuwaalika marafiki.' : 'Share your personal invite link with friends.'}</p>
+            </div>
+          </div>
+          <p className="mt-3 truncate rounded-lg bg-slate-50 px-3 py-2 text-[10px] text-slate-500">{referralPath}</p>
+          <button className="mt-2 inline-flex min-h-9 w-full items-center justify-center gap-2 rounded-xl border border-brand-200 bg-brand-50 px-3 py-2 text-[10px] font-extrabold text-brand-700 transition hover:bg-brand-100" onClick={() => void copyReferral()} type="button"><Copy className="size-3.5" />{t('copyLink')}</button>
+        </div>
+
+        <div className="rounded-2xl border border-divider bg-white p-4 shadow-sm">
+          <div className="flex items-start gap-2.5">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700"><Zap className="size-4" /></span>
+            <div className="min-w-0">
+              <p className="text-xs font-extrabold text-ink">{t('redeemTitle')}</p>
+              <p className="mt-1 text-[10px] leading-4 text-slate-500">{t('redeemDescription')}</p>
+            </div>
+          </div>
+          <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-[10px] font-bold text-slate-600">{t('featuredCredit', { days: credits })}</p>
+          {listingIds.length ? (
+            <div className="mt-2 grid grid-cols-1 gap-2">
+              <select aria-label={locale === 'sw' ? 'Chagua tangazo' : 'Select listing'} className="min-h-9 w-full rounded-xl border border-divider bg-white px-3 text-[10px] font-semibold text-slate-700 outline-none focus:border-brand-500" onChange={(event) => setSelectedListing(event.target.value)} value={selectedListing}>
+                {listingIds.map((listing, index) => <option key={listing.id} value={listing.id}>{listing.title || (locale === 'sw' ? `Tangazo ${index + 1}` : `Listing ${index + 1}`)}</option>)}
+              </select>
+              <button className="min-h-9 rounded-xl bg-brand-700 px-3 py-2 text-[10px] font-extrabold text-white transition hover:bg-brand-800 disabled:opacity-40" disabled={busy || balance < 100} onClick={() => void redeemBoost(selectedListing)} type="button">{t('redeemBoost')}</button>
+              <button className="min-h-9 rounded-xl border border-brand-200 bg-white px-3 py-2 text-[10px] font-extrabold text-brand-700 transition hover:bg-brand-50 disabled:opacity-40" disabled={busy || credits < 2} onClick={() => void redeemFeatured(selectedListing)} type="button">{t('redeemFeatured')}</button>
+            </div>
+          ) : (
+            <p className="mt-3 text-[10px] text-slate-400">{t('noListings')}</p>
+          )}
+        </div>
+      </div>
+
+      {notice && <p aria-live="polite" className="rounded-xl border border-emerald-100 bg-emerald-50 p-3 text-[10px] font-semibold text-emerald-800" role="status">{notice}</p>}
     </section>
   );
 }

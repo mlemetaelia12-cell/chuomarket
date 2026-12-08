@@ -7,10 +7,12 @@ import { PublicImage } from '@/components/v2/public-image';
 import { ReportButton } from '@/components/v2/report-button';
 import { Link } from '@/i18n/navigation';
 import { r2PublicUrl } from '@/lib/r2';
+import { requireMarketplaceUser } from '@/lib/marketplace-user';
+import { OwnerDeleteButton } from '@/components/v2/owner-delete-button';
 
 export default async function HousingPage({ searchParams }: { searchParams: Promise<{ q?: string; campus?: string; type?: string }> }) {
   const params = await searchParams;
-  const [t, v2, locale] = await Promise.all([getTranslations('Housing'), getTranslations('V2'), getLocale()]);
+  const [t, v2, locale, user] = await Promise.all([getTranslations('Housing'), getTranslations('V2'), getLocale(), requireMarketplaceUser()]);
   const search = (params.q ?? '').trim().slice(0, 100);
   const campus = (params.campus ?? '').trim().slice(0, 160);
   const listingConditions = [eq(housingListings.status, 'published')];
@@ -90,7 +92,7 @@ export default async function HousingPage({ searchParams }: { searchParams: Prom
                   <div><h3 className="text-base font-extrabold text-ink">{item.title}</h3><p className="mt-1 text-sm text-ink-muted">{item.area} · {item.campus}</p></div>
                   <p className="line-clamp-3 text-sm leading-6 text-ink-secondary">{item.description}</p>
                   <p className="text-xs text-ink-muted">{t('spacesAvailable', { count: item.availableSpaces })} · {t('postedBy', { name: item.owner.username })}</p>
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-divider pt-3"><ContactButton endpoint={`/api/housing/listings/${item.id}/contact`} /><ReportButton targetId={item.id} targetType="housing_listing" /></div>
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-divider pt-3"><ContactButton endpoint={`/api/housing/listings/${item.id}/contact`} />{user?.id === item.ownerId ? <OwnerDeleteButton endpoint={`/api/housing/listings/${item.id}`} kind="room" swahili={locale === 'sw'} /> : <ReportButton targetId={item.id} targetType="housing_listing" />}</div>
                 </div>
               </article>
             ))}
@@ -106,7 +108,7 @@ export default async function HousingPage({ searchParams }: { searchParams: Prom
               <article className="space-y-3 rounded-2xl border border-divider bg-white p-4 shadow-card" key={item.id}>
                 <div className="flex items-start justify-between gap-3"><div><h3 className="font-extrabold text-ink">{item.preferredArea} · {item.campus}</h3><p className="mt-1 text-xs text-ink-muted">{item.university} · {t('postedBy', { name: item.owner.username })}</p></div><span className="rounded-full bg-electric-light px-2.5 py-1 text-xs font-bold text-navy-950">{currency(item.minBudgetTsh)} – {currency(item.maxBudgetTsh)}</span></div>
                 <p className="text-sm leading-6 text-ink-secondary">{item.introduction}</p><p className="text-sm text-ink-muted">{t('moveInPeriod')}: {item.moveInPeriod}</p><p className="text-sm text-ink-muted">{item.requirements}</p>
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-divider pt-3"><ContactButton endpoint={`/api/housing/roommate-requests/${item.id}/contact`} /><ReportButton targetId={item.id} targetType="roommate_request" /></div>
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-divider pt-3"><ContactButton endpoint={`/api/housing/roommate-requests/${item.id}/contact`} />{user?.id === item.ownerId ? <OwnerDeleteButton endpoint={`/api/housing/roommate-requests/${item.id}`} kind="roommate" swahili={locale === 'sw'} /> : <ReportButton targetId={item.id} targetType="roommate_request" />}</div>
               </article>
             ))}
           </div>

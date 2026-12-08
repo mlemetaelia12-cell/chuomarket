@@ -1,8 +1,9 @@
 
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { db } from '@/db';
+import { appNotifications, listings, users } from '@/db/schema';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
 
 const publishSchema = z.object({
@@ -67,6 +68,26 @@ export async function POST(
     const outcome = row?.result;
 
     if (outcome === 'published') {
+      const published = await db.query.listings.findFirst({
+        where: eq(listings.id, id),
+        columns: { id: true, title: true, universityId: true },
+      });
+      if (published?.universityId) {
+        const campusUsers = await db.select({ id: users.id })
+          .from(users)
+          .where(eq(users.universityId, published.universityId))
+          .limit(500);
+        const recipients = campusUsers.filter((person) => person.id !== user.id);
+        if (recipients.length) {
+          await db.insert(appNotifications).values(recipients.map((person) => ({
+            userId: person.id,
+            kind: 'new_listing',
+            title: 'New item on your campus',
+            message: `${published.title} is now available on ChuoBasket.`,
+            href: `/listing/${published.id}`,
+          })));
+        }
+      }
       return NextResponse.json({ ok: true });
     }
 

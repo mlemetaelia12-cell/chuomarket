@@ -4,7 +4,6 @@ import { redirect } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
 import {
   ArrowRight,
-  BadgeCheck,
   CalendarDays,
   Check,
   Clock3,
@@ -18,6 +17,7 @@ import { db } from '@/db';
 import { plans, subscriptions } from '@/db/schema';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
 import { PlanCheckout } from '@/components/payments/plan-checkout';
+import { BrellCard } from '@/components/payments/brell-card';
 import { Link } from '@/i18n/navigation';
 
 type SearchParams = Promise<{
@@ -56,6 +56,7 @@ export default async function PlansPage({
           until: subscriptions.subscriptionUntil,
           startsAt: subscriptions.startsAt,
           planName: plans.name,
+          durationDays: plans.durationDays,
         })
         .from(subscriptions)
         .innerJoin(
@@ -105,6 +106,12 @@ export default async function PlansPage({
       : undefined;
 
   const currentSubscription = activeSubscriptions[0];
+  const activeDaysRemaining = currentSubscription
+    ? Math.max(0, Math.ceil((currentSubscription.until.getTime() - now.getTime()) / 86_400_000))
+    : 0;
+  const activeProgress = currentSubscription
+    ? Math.max(0, Math.min(100, Math.round((activeDaysRemaining / currentSubscription.durationDays) * 100)))
+    : 0;
 
   const formatDate = (date: Date) =>
     date.toLocaleDateString(locale, {
@@ -120,7 +127,7 @@ export default async function PlansPage({
       <div className="mx-auto max-w-6xl space-y-7">
 
         {/* Cinematic plans header */}
-        <header className="relative isolate overflow-hidden rounded-[30px] bg-cinematic-gradient p-6 text-white shadow-cinematic sm:p-9">
+        <header className="relative isolate overflow-hidden rounded-[26px] bg-cinematic-gradient p-5 text-white shadow-cinematic sm:p-7">
           <div className="pointer-events-none absolute -right-20 -top-24 -z-10 size-80 rounded-full bg-violet/35 blur-3xl" />
           <div className="pointer-events-none absolute -bottom-28 left-1/3 -z-10 size-72 rounded-full bg-lime/10 blur-3xl" />
 
@@ -197,35 +204,16 @@ export default async function PlansPage({
 
         {/* Current subscription */}
         {currentSubscription && (
-          <section className="rounded-[26px] border border-divider bg-white p-5 shadow-card sm:p-6">
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div className="flex items-start gap-3">
-                <span className="flex size-11 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700">
-                  <BadgeCheck className="size-6" />
-                </span>
-
-                <div>
-                  <p className="text-xs font-bold uppercase tracking-[0.16em] text-emerald-700">
-                    {isSwahili ? 'MPANGO UNAOTUMIKA' : 'CURRENT ACTIVE PLAN'}
-                  </p>
-
-                  <h2 className="mt-2 text-xl font-extrabold text-ink">
-                    {currentSubscription.planName}
-                  </h2>
-
-                  <p className="mt-2 text-sm text-slate-500">
-                    {t('activeUntil', {
-                      date: formatDate(currentSubscription.until),
-                    })}
-                  </p>
-                </div>
-              </div>
-
-              <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700">
-                {isSwahili ? 'Unaendelea' : 'Active'}
-              </span>
-            </div>
-          </section>
+          <BrellCard
+            daysRemaining={activeDaysRemaining}
+            expiresAt={currentSubscription.until}
+            planName={currentSubscription.planName}
+            progress={activeProgress}
+            renewLabel={isSwahili ? 'Ongeza muda' : 'Renew plan'}
+            showRenew={false}
+            startsAt={currentSubscription.startsAt}
+            swahili={isSwahili}
+          />
         )}
 
         {/* Queued subscriptions */}
@@ -299,26 +287,39 @@ export default async function PlansPage({
           </div>
 
           {availablePlans.length > 0 ? (
-            <div className="grid items-stretch gap-5 md:grid-cols-2 xl:grid-cols-3">
-              {availablePlans.map((plan) => {
+            <div className="grid items-stretch gap-3 md:grid-cols-2 xl:grid-cols-3">
+              {availablePlans.map((plan, index) => {
                 const isBusiness = plan.businessBadge;
                 const isUnlimited = plan.listingLimit === null;
+                const cardTones = [
+                  { surface: 'border-cyan-200 bg-gradient-to-br from-cyan-50 to-white text-slate-950', icon: 'bg-cyan-100 text-cyan-800', price: 'text-cyan-800', divider: 'bg-cyan-200', check: 'bg-cyan-100 text-cyan-800' },
+                  { surface: 'border-violet-200 bg-gradient-to-br from-violet-50 to-white text-slate-950', icon: 'bg-violet-100 text-violet-800', price: 'text-violet-800', divider: 'bg-violet-200', check: 'bg-violet-100 text-violet-800' },
+                  { surface: 'border-emerald-200 bg-gradient-to-br from-emerald-50 to-white text-slate-950', icon: 'bg-emerald-100 text-emerald-800', price: 'text-emerald-800', divider: 'bg-emerald-200', check: 'bg-emerald-100 text-emerald-800' },
+                  { surface: 'border-amber-200 bg-gradient-to-br from-amber-50 to-white text-slate-950', icon: 'bg-amber-100 text-amber-900', price: 'text-amber-900', divider: 'bg-amber-200', check: 'bg-amber-100 text-amber-900' },
+                  { surface: 'border-pink-200 bg-gradient-to-br from-pink-50 to-white text-slate-950', icon: 'bg-pink-100 text-pink-800', price: 'text-pink-800', divider: 'bg-pink-200', check: 'bg-pink-100 text-pink-800' },
+                  { surface: 'border-sky-200 bg-gradient-to-br from-sky-50 to-white text-slate-950', icon: 'bg-sky-100 text-sky-800', price: 'text-sky-800', divider: 'bg-sky-200', check: 'bg-sky-100 text-sky-800' },
+                  { surface: 'border-fuchsia-200 bg-gradient-to-br from-fuchsia-50 to-white text-slate-950', icon: 'bg-fuchsia-100 text-fuchsia-800', price: 'text-fuchsia-800', divider: 'bg-fuchsia-200', check: 'bg-fuchsia-100 text-fuchsia-800' },
+                  { surface: 'border-orange-200 bg-gradient-to-br from-orange-50 to-white text-slate-950', icon: 'bg-orange-100 text-orange-800', price: 'text-orange-800', divider: 'bg-orange-200', check: 'bg-orange-100 text-orange-800' },
+                  { surface: 'border-teal-200 bg-gradient-to-br from-teal-50 to-white text-slate-950', icon: 'bg-teal-100 text-teal-800', price: 'text-teal-800', divider: 'bg-teal-200', check: 'bg-teal-100 text-teal-800' },
+                  { surface: 'border-yellow-200 bg-gradient-to-br from-yellow-50 to-white text-slate-950', icon: 'bg-yellow-100 text-yellow-900', price: 'text-yellow-900', divider: 'bg-yellow-200', check: 'bg-yellow-100 text-yellow-900' },
+                ] as const;
+                const tone = cardTones[index % cardTones.length];
 
                 return (
                   <article
-                    className={`relative flex flex-col overflow-hidden rounded-[28px] border p-5 shadow-card transition duration-200 hover:-translate-y-1 hover:shadow-card-hover sm:p-6 ${
+                    className={`relative flex flex-col overflow-hidden rounded-2xl border p-4 shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-xl sm:p-5 ${
                       isBusiness
-                        ? 'border-brand-800 bg-brand-950 text-white'
-                        : 'border-divider bg-white text-ink'
+                        ? 'border-white/15 bg-gradient-to-br from-[#111A3D] via-violet-950 to-rose-950 text-white'
+                        : tone.surface
                     }`}
                     key={plan.id}
                   >
                     {isBusiness && (
                       <>
-                        <div className="pointer-events-none absolute -right-16 -top-16 size-48 rounded-full bg-violet/30 blur-3xl" />
+                        <div className="pointer-events-none absolute -right-16 -top-16 size-48 rounded-full bg-pink-400/25 blur-3xl" />
 
-                        <div className="absolute right-5 top-5 rounded-full border border-lime/20 bg-lime/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-lime">
-                          {isSwahili ? 'Biashara' : 'Business'}
+                        <div className="absolute right-5 top-5 rounded-full border border-lime/20 bg-amber-300/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-amber-200">
+                          {isSwahili ? 'Beji ya biashara' : 'Business seller badge'}
                         </div>
                       </>
                     )}
@@ -327,7 +328,7 @@ export default async function PlansPage({
                       <div className={`flex size-12 items-center justify-center rounded-2xl ${
                         isBusiness
                           ? 'bg-white/10 text-lime'
-                          : 'bg-violet/10 text-violet'
+                          : tone.icon
                       }`}>
                         {isBusiness ? (
                           <Crown className="size-6" />
@@ -336,7 +337,7 @@ export default async function PlansPage({
                         )}
                       </div>
 
-                      <h3 className="mt-5 text-xl font-extrabold">
+                      <h3 className="mt-4 text-lg font-extrabold">
                         {plan.name}
                       </h3>
 
@@ -348,30 +349,30 @@ export default async function PlansPage({
                         })}
                       </p>
 
-                      <div className="mt-6 flex items-baseline gap-1">
+                      <div className="mt-4 flex items-baseline gap-1">
                         <span className={`text-sm font-bold ${
                           isBusiness ? 'text-white/55' : 'text-slate-400'
                         }`}>
                           TSh
                         </span>
 
-                        <span className={`text-3xl font-black tracking-tight sm:text-4xl ${
-                          isBusiness ? 'text-lime' : 'text-violet'
+                        <span className={`text-2xl font-black tracking-tight sm:text-3xl ${
+                          isBusiness ? 'text-lime' : tone.price
                         }`}>
                           {plan.priceTsh.toLocaleString('en-TZ')}
                         </span>
                       </div>
 
-                      <div className={`my-6 h-px ${
-                        isBusiness ? 'bg-white/10' : 'bg-divider'
+                      <div className={`my-4 h-px ${
+                        isBusiness ? 'bg-white/10' : tone.divider
                       }`} />
 
-                      <ul className="space-y-4">
+                      <ul className="space-y-2.5">
                         <li className="flex items-start gap-3">
                           <span className={`mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full ${
                             isBusiness
                               ? 'bg-lime text-brand-950'
-                              : 'bg-violet/10 text-violet'
+                              : tone.check
                           }`}>
                             <Check className="size-3.5" strokeWidth={3} />
                           </span>
@@ -434,7 +435,7 @@ export default async function PlansPage({
                       </ul>
                     </div>
 
-                    <div className="relative mt-auto pt-8">
+                    <div className="relative mt-auto pt-5">
                       <PlanCheckout
                         planCode={plan.code}
                         listingId={listingId}
