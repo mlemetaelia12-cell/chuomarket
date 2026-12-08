@@ -47,6 +47,7 @@ type AdminData = {
     role: string;
     banned: boolean;
     banExpires: string | null;
+    banReason?: string | null;
     createdAt: string;
   }[];
 };
@@ -96,7 +97,8 @@ export function AdminConsole({ superadmin }: { superadmin: boolean }) {
         suspensionDuration: 'Muda wa kusimamisha',
         suspendedUntil: 'Imesimamishwa hadi',
         permanentBan: 'Zuio la kudumu',
-        archiveAccount: 'Ondoa akaunti (hifadhi historia)',
+        archiveAccount: 'Futa akaunti (hifadhi historia)',
+        archived: 'Imehifadhiwa / imeondolewa',
         confirmArchive: 'Andika username hii kuthibitisha kuondoa akaunti: ',
         confirmListing: 'Una uhakika unataka kufuta tangazo hili kabisa?',
         confirmPost: 'Una uhakika unataka kufuta chapisho hili kabisa?',
@@ -145,7 +147,8 @@ export function AdminConsole({ superadmin }: { superadmin: boolean }) {
         suspensionDuration: 'Suspension duration',
         suspendedUntil: 'Suspended until',
         permanentBan: 'Permanent ban',
-        archiveAccount: 'Archive account (keep history)',
+        archiveAccount: 'Delete account (preserve history)',
+        archived: 'Archived / removed',
         confirmArchive: 'Type this username to confirm account removal: ',
         confirmListing: 'Permanently remove this listing?',
         confirmPost: 'Permanently remove this community post?',
@@ -473,7 +476,8 @@ export function AdminConsole({ superadmin }: { superadmin: boolean }) {
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {data.users?.map((user) => {
                 const timed = Boolean(user.banned && user.banExpires);
-                const isActiveSuspension = Boolean(user.banned && (!user.banExpires || new Date(user.banExpires).getTime() > Date.now()));
+                const archived = user.banReason === 'ACCOUNT_ARCHIVED_BY_SUPERADMIN';
+                const isActiveSuspension = !archived && Boolean(user.banned && (!user.banExpires || new Date(user.banExpires).getTime() > Date.now()));
                 return (
                 <article
                   className="relative flex min-w-0 flex-col gap-3 overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-cyan-200 hover:shadow-lg"
@@ -483,10 +487,12 @@ export function AdminConsole({ superadmin }: { superadmin: boolean }) {
                     <div>
                       <strong className="text-sm text-ink">@{user.username}</strong>
                       <p className="mt-1 text-xs text-slate-500">
-                        {user.role} · {isActiveSuspension ? copy.banned : copy.active}
+                        {user.role} · {archived ? copy.archived : isActiveSuspension ? copy.banned : copy.active}
                       </p>
                     </div>
-                    {isActiveSuspension ? (
+                    {archived ? (
+                      <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">{copy.archived}</span>
+                    ) : isActiveSuspension ? (
                       <span className="rounded-full bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-700">
                         {timed ? copy.suspend : copy.banned}
                       </span>
@@ -499,7 +505,7 @@ export function AdminConsole({ superadmin }: { superadmin: boolean }) {
                   {user.banned && user.banExpires && (
                     <p className="text-[10px] font-semibold text-amber-700">{copy.suspendedUntil}: {new Date(user.banExpires).toLocaleString(locale)}</p>
                   )}
-                  {user.role !== 'superadmin' && user.authUserId && (
+                  {user.role !== 'superadmin' && (
                     <div className="flex flex-wrap gap-2">
                       <button
                         className={baseButton}
@@ -517,13 +523,13 @@ export function AdminConsole({ superadmin }: { superadmin: boolean }) {
                       </button>
                       <button
                         className={baseButton}
-                        disabled={busy}
+                        disabled={busy || archived}
                         onClick={() => void run({ action: isActiveSuspension ? 'unban_user' : 'ban_user', userId: user.id })}
                         type="button"
                       >
-                        {isActiveSuspension ? copy.unban : copy.ban}
+                        {archived ? copy.archived : isActiveSuspension ? copy.unban : copy.ban}
                       </button>
-                      {!isActiveSuspension && (
+                      {!isActiveSuspension && !archived && (
                         <>
                           <select
                             aria-label={copy.suspensionDuration}
@@ -542,7 +548,7 @@ export function AdminConsole({ superadmin }: { superadmin: boolean }) {
                         <p className="w-full text-xs text-slate-500" role="note">
                           <button
                             className="inline-flex min-h-9 items-center rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-800 hover:bg-rose-100 disabled:opacity-50"
-                            disabled={busy || isActiveSuspension}
+                            disabled={busy || isActiveSuspension || archived}
                             onClick={() => {
                               const typed = window.prompt(copy.confirmArchive + user.username);
                               if (typed === user.username) {
@@ -551,7 +557,7 @@ export function AdminConsole({ superadmin }: { superadmin: boolean }) {
                             }}
                             type="button"
                           >
-                            {copy.archiveAccount}
+                            {archived ? copy.archived : copy.archiveAccount}
                           </button>
                         </p>
                       )}
