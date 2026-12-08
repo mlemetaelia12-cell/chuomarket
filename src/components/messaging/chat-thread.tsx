@@ -3,7 +3,7 @@
 import Image from 'next/image';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useLocale } from 'next-intl';
-import { Link, useRouter } from '@/i18n/navigation';
+import { Link } from '@/i18n/navigation';
 import { ArrowLeft, ImagePlus, LoaderCircle, MoreHorizontal, Package, Paperclip, Send, ShieldCheck, X } from 'lucide-react';
 
 type ChatMessage = {
@@ -63,7 +63,6 @@ async function compressChatImage(file: File): Promise<Blob> {
 export function ChatThread({ conversationId }: { conversationId: string }) {
   const locale = useLocale();
   const sw = locale === 'sw';
-  const router = useRouter();
   const [conversation, setConversation] = useState<Conversation | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [currentUserId, setCurrentUserId] = useState('');
@@ -74,7 +73,9 @@ export function ChatThread({ conversationId }: { conversationId: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [reservationBusy, setReservationBusy] = useState(false);
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const messagesPanelRef = useRef<HTMLElement>(null);
+  const initialScrollDone = useRef(false);
+  const wasAtBottom = useRef(true);
   const initialLoaded = useRef(false);
   const api = `/api/messages/conversations/${conversationId}`;
 
@@ -103,7 +104,15 @@ export function ChatThread({ conversationId }: { conversationId: string }) {
   }, [load]);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: initialLoaded.current ? 'smooth' : 'auto', block: 'end' });
+    const panel = messagesPanelRef.current;
+    if (!panel) return;
+    if (!initialScrollDone.current || wasAtBottom.current) {
+      panel.scrollTo({
+        top: panel.scrollHeight,
+        behavior: initialScrollDone.current ? 'smooth' : 'auto',
+      });
+    }
+    initialScrollDone.current = true;
   }, [messages.length]);
 
   async function send(payload: Record<string, string>, allowBusy = false) {
@@ -212,12 +221,25 @@ export function ChatThread({ conversationId }: { conversationId: string }) {
 
   return (
     <main className="mx-auto flex h-[calc(100svh-190px)] min-h-[520px] max-w-5xl flex-col overflow-hidden rounded-[24px] border border-slate-200 bg-white shadow-xl shadow-slate-900/5 sm:h-[calc(100svh-170px)]">
-      <header className="flex shrink-0 items-center gap-3 border-b border-slate-100 px-3 py-3 sm:px-5">
+      <header className="relative flex shrink-0 items-center gap-3 border-b border-slate-100 px-3 py-3 sm:px-5">
         <Link aria-label={sw ? 'Rudi kwenye ujumbe' : 'Back to messages'} className="flex size-9 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100" href="/messages"><ArrowLeft className="size-5" /></Link>
         <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#008069] to-[#00a884] text-sm font-black uppercase text-white">{conversation.counterpartUsername.charAt(0)}</span>
         <span className="min-w-0 flex-1"><span className="block truncate text-sm font-extrabold text-slate-900">@{conversation.counterpartUsername}</span><span className="mt-0.5 flex items-center gap-1 text-[10px] text-slate-500"><ShieldCheck className="size-3 text-emerald-600" />{sw ? 'Mazungumzo ya faragha' : 'Private conversation'}</span></span>
-        <button aria-label="More options" className="flex size-9 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100" onClick={() => setMenuOpen((open) => !open)} type="button"><MoreHorizontal className="size-5" /></button>
-        {menuOpen && <button className="absolute right-4 top-20 z-20 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold shadow-lg" onClick={() => router.push('/trust')} type="button">{sw ? 'Usalama na msaada' : 'Safety & help'}</button>}
+        <button aria-label={sw ? 'Chaguo zaidi' : 'More options'} aria-expanded={menuOpen} className="flex size-9 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100" onClick={() => setMenuOpen((open) => !open)} type="button"><MoreHorizontal className="size-5" /></button>
+        {menuOpen && (
+          <div className="absolute right-3 top-full z-40 mt-2 w-56 overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-2xl">
+            <Link className="block rounded-xl px-3 py-3 text-xs font-extrabold text-slate-800 transition hover:bg-pink-50 hover:text-pink-700" href="/trust" onClick={() => setMenuOpen(false)}>
+              <span className="block">{sw ? 'Usalama na msaada' : 'Safety & help'}</span>
+              <span className="mt-1 block text-[10px] font-medium text-slate-400">{sw ? 'Ripoti tatizo na soma vidokezo vya usalama' : 'Report a concern and read safety guidance'}</span>
+            </Link>
+            <Link className="block rounded-xl px-3 py-3 text-xs font-extrabold text-slate-800 transition hover:bg-blue-50 hover:text-blue-700" href="/help" onClick={() => setMenuOpen(false)}>
+              {sw ? 'Kituo cha msaada' : 'Help centre'}
+            </Link>
+            <Link className="block rounded-xl px-3 py-3 text-xs font-extrabold text-slate-800 transition hover:bg-slate-50" href="/terms" onClick={() => setMenuOpen(false)}>
+              {sw ? 'Masharti ya huduma' : 'Terms of service'}
+            </Link>
+          </div>
+        )}
       </header>
 
       <section className="shrink-0 border-b border-slate-100 bg-slate-50/70 px-3 py-3 sm:px-5">
@@ -244,7 +266,15 @@ export function ChatThread({ conversationId }: { conversationId: string }) {
         )}
       </section>
 
-      <section aria-live="polite" className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-[#efeae2] px-3 py-4 sm:px-6">
+      <section
+        aria-live="polite"
+        className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain bg-[#efeae2] px-3 py-4 sm:px-6"
+        onScroll={(event) => {
+          const panel = event.currentTarget;
+          wasAtBottom.current = panel.scrollHeight - panel.scrollTop - panel.clientHeight < 120;
+        }}
+        ref={messagesPanelRef}
+      >
         <div className="mx-auto mb-4 max-w-sm rounded-xl border border-blue-100 bg-blue-50/80 px-3 py-2 text-center text-[10px] leading-4 text-blue-800">{sw ? 'Kabla ya kulipa, kagua bidhaa na kutana sehemu salama ya wazi.' : 'Inspect the item before paying and meet in a safe public place.'}</div>
         {messages.map((message) => (
           <div className={`flex ${isOwn(message) ? 'justify-end' : 'justify-start'}`} key={message.id}>
@@ -254,11 +284,11 @@ export function ChatThread({ conversationId }: { conversationId: string }) {
                 <Link className={`block min-w-[180px] rounded-xl p-2 ${isOwn(message) ? 'bg-white/10' : 'bg-slate-50'}`} href={message.sharedListingId ? `/listing/${message.sharedListingId}` : '/'}><span className="flex items-center gap-2 text-[10px] font-bold"><Package className="size-3.5" />{sw ? 'Bidhaa iliyoshirikishwa' : 'Shared product'}</span><span className="mt-1 block text-xs font-extrabold">{message.sharedListingTitle || (sw ? 'Bidhaa haipatikani' : 'Product unavailable')}</span>{message.sharedListingPriceTsh !== null && <span className="mt-1 block text-xs font-black">TSh {message.sharedListingPriceTsh.toLocaleString('en-TZ')}</span>}</Link>
               ) : null}
               {message.kind === 'text' && <p className="whitespace-pre-wrap break-words text-xs leading-5">{message.body}</p>}
-              <div className={`mt-1.5 flex items-center justify-end gap-1 text-[8px] ${isOwn(message) ? 'text-[#667781]' : 'text-slate-400'}`}><span>{new Date(message.createdAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}</span>{isOwn(message) && <span>{message.readAt ? '✓✓' : '✓'}</span>}</div>
+              <div className={`mt-1.5 flex items-center justify-end gap-1 text-[8px] ${isOwn(message) ? 'text-[#667781]' : 'text-slate-400'}`}><span>{new Date(message.createdAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}</span>{isOwn(message) && <span aria-label={message.readAt ? (sw ? 'Imesomwa' : 'Read') : (sw ? 'Imetumwa' : 'Sent')} className={message.readAt ? 'font-black text-[#e64999]' : 'font-medium text-slate-400'}>{message.readAt ? '✓✓' : '✓'}</span>}</div>
             </article>
           </div>
         ))}
-        <div ref={bottomRef} />
+        <div className="h-1" />
       </section>
 
       {error && <p className="shrink-0 border-t border-rose-100 bg-rose-50 px-4 py-2 text-[10px] text-rose-700" role="alert">{error}</p>}
