@@ -119,6 +119,13 @@
       "clothes": "Clothes",
       "utensils": "Utensils",
       "other": "Other"
+    },
+    "condition": "Product condition",
+    "conditions": {
+      "new": "Brand new",
+      "like_new": "Like new",
+      "used": "Used",
+      "refurbished": "Refurbished"
     }
   },
   "Browse": {
@@ -195,7 +202,13 @@
     "allUniversities": "All universities",
     "universityFilter": "Filter by university",
     "chatWithSeller": "Chat with seller",
-    "loginToChat": "Log in to chat with seller"
+    "loginToChat": "Log in to chat with seller",
+    "conditions": {
+      "new": "Brand new",
+      "like_new": "Like new",
+      "used": "Used",
+      "refurbished": "Refurbished"
+    }
   },
   "Payments": {
     "eyebrow": "SELLER SUBSCRIPTIONS",
