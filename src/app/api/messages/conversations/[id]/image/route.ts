@@ -11,6 +11,7 @@ import { db } from '@/db';
 import { chatMessages, messageConversations } from '@/db/schema';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
 import { getPrivateR2Bucket, getR2Client, r2Bucket, r2PublicUrl } from '@/lib/r2';
+import { hasAcceptedCurrentLegalTerms } from '@/lib/legal';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -22,6 +23,9 @@ const maxImageBytes = 400 * 1024;
 export async function GET(request: Request, context: Context) {
   const user = await requireMarketplaceUser();
   if (!user) return NextResponse.json({ error: 'not_found' }, { status: 404 });
+    if (!(await hasAcceptedCurrentLegalTerms(user.id))) {
+      return NextResponse.json({ error: 'terms_required' }, { status: 428, headers: { 'Cache-Control': 'no-store' } });
+    }
 
   const { id } = await context.params;
   if (!new RegExp(`^${uuidPattern}$`, 'i').test(id)) {
