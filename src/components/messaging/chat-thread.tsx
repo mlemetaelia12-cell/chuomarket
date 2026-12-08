@@ -220,7 +220,7 @@ export function ChatThread({ conversationId }: { conversationId: string }) {
         : (sw ? 'IMEFICHWA' : 'UNAVAILABLE');
 
   return (
-    <main className="mx-auto flex h-[calc(100svh-190px)] min-h-[520px] max-w-5xl flex-col overflow-hidden rounded-[24px] border border-slate-200 bg-white shadow-xl shadow-slate-900/5 sm:h-[calc(100svh-170px)]">
+    <main className="mx-auto flex h-[calc(100svh-236px)] min-h-[400px] max-w-5xl flex-col overflow-hidden rounded-[24px] border border-slate-200 bg-white shadow-xl shadow-slate-900/5 sm:h-[calc(100svh-244px)] sm:min-h-[480px]">
       <header className="relative flex shrink-0 items-center gap-3 border-b border-slate-100 px-3 py-3 sm:px-5">
         <Link aria-label={sw ? 'Rudi kwenye ujumbe' : 'Back to messages'} className="flex size-9 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100" href="/messages"><ArrowLeft className="size-5" /></Link>
         <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#008069] to-[#00a884] text-sm font-black uppercase text-white">{conversation.counterpartUsername.charAt(0)}</span>
