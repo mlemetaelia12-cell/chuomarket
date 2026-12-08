@@ -2,7 +2,7 @@ import { and, desc, eq, gte, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { db } from '@/db';
-import { appNotifications, authUsers, chatMessages, communityPosts, listings, orders, plans, reports, users } from '@/db/schema';
+import { authUsers, chatMessages, communityPosts, listings, orders, plans, reports, users } from '@/db/schema';
 import { getAdminActor } from '@/lib/admin';
 import { auth } from '@/lib/auth';
 import { enforceRateLimit } from '@/lib/rate-limit';
