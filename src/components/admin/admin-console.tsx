@@ -23,6 +23,7 @@ type Report = {
 type AdminData = {
   reports: Report[];
   analytics?: {
+    totalUsers: number;
     activeSellers: number;
     publishedListings: number;
     openReports: number;
@@ -248,8 +249,9 @@ export function AdminConsole({ superadmin }: { superadmin: boolean }) {
             <div><p className="text-[9px] font-black uppercase tracking-[0.18em] text-cyan-700">LIVE MARKETPLACE</p><h2 className="mt-1 text-xl font-black text-ink">{sw ? 'Takwimu za ChuoBasket' : 'Marketplace analytics'}</h2></div>
             <span className="text-[9px] font-semibold text-slate-400">{sw ? 'Takwimu za sasa · shughuli za siku 7' : 'Current totals · 7-day activity'}</span>
           </div>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
             {[
+              [sw ? 'Watumiaji wote' : 'Total users', data.analytics.totalUsers, 'bg-slate-100 text-slate-700'],
               [sw ? 'Wauzaji hai' : 'Active sellers', data.analytics.activeSellers, 'bg-emerald-50 text-emerald-700'],
               [sw ? 'Matangazo hai' : 'Live listings', data.analytics.publishedListings, 'bg-blue-50 text-blue-700'],
               [sw ? 'Ripoti wazi' : 'Open reports', data.analytics.openReports, 'bg-rose-50 text-rose-700'],
