@@ -1,6 +1,7 @@
 import { getLocale } from 'next-intl/server';
 import { AdminConsole } from '@/components/admin/admin-console';
 import { V2Moderation } from '@/components/admin/v2-moderation';
+import { SellerVerificationQueue } from '@/components/admin/seller-verification-queue';
 import { requireRole } from '@/lib/session';
 
 export default async function AdminPage() {
@@ -24,6 +25,7 @@ export default async function AdminPage() {
         </div>
       </header>
       <AdminConsole superadmin={session.user.role === 'superadmin'} />
+      <SellerVerificationQueue />
       <V2Moderation />
     </section>
   );
