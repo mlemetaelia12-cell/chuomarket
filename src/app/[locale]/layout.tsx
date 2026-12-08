@@ -24,9 +24,14 @@ export const metadata: Metadata = {
   description: 'Tanzania’s multi-university student marketplace to buy, sell and connect.',
   manifest: '/manifest.webmanifest',
   icons: {
-    icon: [{ url: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' }],
-    shortcut: '/icons/icon-512.png',
-    apple: [{ url: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' }],
+    icon: [
+      { url: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+      { url: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+      { url: '/icons/icon-maskable-192.png', sizes: '192x192', type: 'image/png', purpose: 'maskable' },
+      { url: '/icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+    ],
+    shortcut: '/icons/icon-192.png',
+    apple: [{ url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
   },
   appleWebApp: {
     capable: true,
@@ -36,7 +41,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#F7F9FC',
+  themeColor: '#07172F',
   width: 'device-width',
   initialScale: 1,
 };
