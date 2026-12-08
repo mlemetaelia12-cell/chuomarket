@@ -4,23 +4,28 @@ import Image from 'next/image';
 import { useEffect, useState } from 'react';
 
 const SPLASH_DURATION_MS = 2600;
-const SPLASH_SESSION_KEY = 'chuobasket:splash-shown:v2';
+// Module-level flags survive client-side route changes without browser storage.
+let hasShownSplashInAppSession = false;
+let splashDismissedInAppSession = false;
 
 export function AppSplashScreen() {
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
-    try {
-      // Show the cinematic splash once per browser tab, not on every
-      // filter submission, locale switch, or in-app navigation.
-      if (window.sessionStorage.getItem(SPLASH_SESSION_KEY) === '1') return;
-      window.sessionStorage.setItem(SPLASH_SESSION_KEY, '1');
-    } catch {
-      // Storage may be disabled by the browser. Keep the initial experience usable.
+    if (!hasShownSplashInAppSession) {
+      hasShownSplashInAppSession = true;
+      setVisible(true);
     }
 
-    setVisible(true);
-    const timeout = window.setTimeout(() => setVisible(false), SPLASH_DURATION_MS);
+    // Re-schedule after React Strict Mode's effect cleanup; never reopen
+    // the overlay on a soft navigation within this app session.
+    if (splashDismissedInAppSession) return;
+
+    const timeout = window.setTimeout(() => {
+      splashDismissedInAppSession = true;
+      setVisible(false);
+    }, SPLASH_DURATION_MS);
+
     return () => window.clearTimeout(timeout);
   }, []);
 
