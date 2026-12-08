@@ -509,7 +509,7 @@ export function AdminConsole({ superadmin }: { superadmin: boolean }) {
                     <div className="flex flex-wrap gap-2">
                       <button
                         className={baseButton}
-                        disabled={busy}
+                        disabled={busy || !user.authUserId}
                         onClick={() =>
                           void run({
                             action: 'set_role',
