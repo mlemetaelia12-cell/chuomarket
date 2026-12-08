@@ -6,6 +6,7 @@ import { db } from '@/db';
 import { listings } from '@/db/schema';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
+import { hasAcceptedCurrentLegalTerms } from '@/lib/legal';
 
 type Context = { params: Promise<{ id: string }> };
 const schema = z.object({ isReserved: z.boolean() });
@@ -13,6 +14,9 @@ const schema = z.object({ isReserved: z.boolean() });
 export async function PATCH(request: Request, context: Context) {
   const user = await requireMarketplaceUser();
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+  if (!(await hasAcceptedCurrentLegalTerms(user.id))) {
+    return NextResponse.json({ error: 'terms_required' }, { status: 428 });
+  }
 
   if (!(await enforceUserRateLimit(request, 'listing-reservation', user.id, 20, 40, 3600))) {
     return NextResponse.json({ error: 'rate_limited' }, { status: 429 });
