@@ -3,12 +3,16 @@ import { NextResponse } from 'next/server';
 import { db } from '@/db';
 import { favorites, listings } from '@/db/schema';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
+import { hasAcceptedCurrentLegalTerms } from '@/lib/legal';
 
 type RouteContext = { params: Promise<{ id: string }> };
 
 export async function POST(_request: Request, context: RouteContext) {
   const user = await requireMarketplaceUser();
   if (!user) return NextResponse.json({ error: 'login_required' }, { status: 401 });
+  if (!(await hasAcceptedCurrentLegalTerms(user.id))) {
+    return NextResponse.json({ error: 'terms_required' }, { status: 428 });
+  }
   const { id } = await context.params;
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
     return NextResponse.json({ error: 'listing_not_found' }, { status: 404 });
