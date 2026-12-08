@@ -8,17 +8,17 @@
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#F7F9FC",
-  "theme_color": "#102D5B",
+  "background_color": "#07172F",
+  "theme_color": "#07172F",
   "categories": [
     "shopping",
     "social"
   ],
   "icons": [
     {
-      "src": "/icons/icon-512.png",
+      "src": "/chuobasket-icon.svg",
       "sizes": "512x512",
-      "type": "image/png",
+      "type": "image/svg+xml",
       "purpose": "any"
     }
   ]
