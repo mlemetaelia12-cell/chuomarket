@@ -23,8 +23,11 @@ export const metadata: Metadata = {
   description: 'Tanzania’s multi-university student marketplace to buy, sell and connect.',
   manifest: '/manifest.webmanifest',
   icons: {
-    icon: [{ url: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' }],
-    shortcut: '/icons/icon-512.png',
+    icon: [
+      { url: '/chuobasket-icon.svg', type: 'image/svg+xml' },
+      { url: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+    ],
+    shortcut: '/chuobasket-icon.svg',
     apple: [{ url: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' }],
   },
   appleWebApp: {
@@ -94,7 +97,7 @@ export default async function LocaleLayout({ children, params }: LocaleLayoutPro
                   className="size-10 rounded-xl object-cover shadow-sm transition group-hover:scale-105"
                   height={40}
                   priority
-                  src="/icons/icon-512.png"
+                  src="/chuobasket-icon.svg"
                   width={40}
                 />
 
