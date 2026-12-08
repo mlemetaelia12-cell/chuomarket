@@ -3,29 +3,14 @@
 import Image from 'next/image';
 import { useEffect, useState } from 'react';
 
-const SPLASH_DURATION_MS = 1200;
-
-// Keep the opening mark limited to the first app session, never tab navigation.
-let hasShownSplashInAppSession = false;
-let splashDismissedInAppSession = false;
+const SPLASH_DURATION_MS = 2400;
 
 export function AppSplashScreen() {
-  const [visible, setVisible] = useState(false);
+  // Render the splash with the initial HTML so the page never flashes first.
+  const [visible, setVisible] = useState(true);
 
   useEffect(() => {
-    if (!hasShownSplashInAppSession) {
-      hasShownSplashInAppSession = true;
-      setVisible(true);
-    }
-
-    // Schedule after Strict Mode's development cleanup as well.
-    if (splashDismissedInAppSession) return;
-
-    const timeout = window.setTimeout(() => {
-      splashDismissedInAppSession = true;
-      setVisible(false);
-    }, SPLASH_DURATION_MS);
-
+    const timeout = window.setTimeout(() => setVisible(false), SPLASH_DURATION_MS);
     return () => window.clearTimeout(timeout);
   }, []);
 
@@ -33,18 +18,36 @@ export function AppSplashScreen() {
 
   return (
     <div aria-label="Opening Chuobasket" aria-live="polite" className="chuobasket-splash" role="status">
+      <div aria-hidden="true" className="chuobasket-splash-grid" />
       <div aria-hidden="true" className="chuobasket-splash-glow" />
 
-      <div className="chuobasket-splash-mark">
-        <Image
-          alt="Chuobasket"
-          className="h-full w-full object-contain"
-          height={88}
-          priority
-          sizes="88px"
-          src="/chuobasket-icon.svg"
-          width={88}
-        />
+      <div className="chuobasket-splash-content">
+        <div className="chuobasket-splash-mark">
+          <Image
+            alt="Chuobasket"
+            className="h-full w-full object-contain"
+            height={112}
+            priority
+            sizes="112px"
+            src="/chuobasket-icon.svg"
+            width={112}
+          />
+        </div>
+
+        <h1 className="chuobasket-splash-wordmark">
+          Chuobasket<span>™</span>
+        </h1>
+        <p className="chuobasket-splash-tagline">
+          <span>BUY</span>
+          <i aria-hidden="true" />
+          <span>SELL</span>
+          <i aria-hidden="true" />
+          <span>CONNECT</span>
+        </p>
+
+        <div aria-label="Loading" className="chuobasket-splash-progress">
+          <span />
+        </div>
       </div>
 
       <div className="chuobasket-splash-brand" aria-label="from BRELLCO">
