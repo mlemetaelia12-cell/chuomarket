@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { db } from '@/db';
 import { appNotifications, listings, messageConversations } from '@/db/schema';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
+import { hasAcceptedCurrentLegalTerms } from '@/lib/legal';
 
 export async function POST(
   _request: Request,
@@ -15,6 +16,9 @@ export async function POST(
       { error: 'unauthorized' },
       { status: 401 }
     );
+  }
+  if (!(await hasAcceptedCurrentLegalTerms(user.id))) {
+    return NextResponse.json({ error: 'terms_required' }, { status: 428 });
   }
 
   const { id } = await context.params;

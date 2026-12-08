@@ -15,6 +15,7 @@ import {
   r2PublicUrl,
 } from '@/lib/r2';
 import { enforceRateLimit } from '@/lib/rate-limit';
+import { hasAcceptedCurrentLegalTerms } from '@/lib/legal';
 
 const schema = z.discriminatedUnion('type', [
   z.object({
@@ -171,6 +172,9 @@ export async function POST(request: Request) {
       { error: 'unauthorized' },
       { status: 401 },
     );
+  }
+  if (!(await hasAcceptedCurrentLegalTerms(user.id))) {
+    return NextResponse.json({ error: 'terms_required' }, { status: 428 });
   }
 
   if (

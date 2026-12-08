@@ -8,6 +8,7 @@ import { appNotifications, chatMessages, listings, messageConversations } from '
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
 import { getPrivateR2Bucket, getR2Client } from '@/lib/r2';
+import { hasAcceptedCurrentLegalTerms } from '@/lib/legal';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,6 +23,9 @@ const schema = z.discriminatedUnion('kind', [
 export async function POST(request: Request, context: Context) {
   const user = await requireMarketplaceUser();
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+  if (!(await hasAcceptedCurrentLegalTerms(user.id))) {
+    return NextResponse.json({ error: 'terms_required' }, { status: 428 });
+  }
   if (!(await enforceUserRateLimit(request, 'message-send', user.id, 90, 180, 3600))) {
     return NextResponse.json({ error: 'rate_limited' }, { status: 429 });
   }

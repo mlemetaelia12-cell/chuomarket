@@ -6,6 +6,7 @@ import { db } from '@/db';
 import { communityPosts } from '@/db/schema';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
 import { getPrivateR2Bucket, getR2Client } from '@/lib/r2';
+import { hasAcceptedCurrentLegalTerms } from '@/lib/legal';
 
 export async function GET(
   request: Request,
@@ -19,6 +20,9 @@ export async function GET(
         { error: 'login_required' },
         { status: 401, headers: { 'Cache-Control': 'no-store' } },
       );
+    }
+    if (!(await hasAcceptedCurrentLegalTerms(user.id))) {
+      return NextResponse.json({ error: 'terms_required' }, { status: 428, headers: { 'Cache-Control': 'no-store' } });
     }
 
     const { id } = await params;

@@ -129,8 +129,10 @@ export function AuthForm({ mode }: AuthFormProps) {
       return;
     }
 
-    if (password.length < 6) {
-      fail(t('shortPassword'));
+    if (!password || (isSignup && password.length < 6)) {
+      fail(isSignup
+        ? t('shortPassword')
+        : (isSwahili ? 'Weka nenosiri lako.' : 'Enter your password.'));
       return;
     }
 
@@ -161,7 +163,9 @@ export function AuthForm({ mode }: AuthFormProps) {
             password,
           })
         : await authClient.signIn.username({
-            username: submittedUsername,
+            // Usernames are stored normalized to lowercase; normalize legacy
+            // account input too so capitalization cannot cause false failures.
+            username: normalizedUsername,
             password,
           });
 
@@ -421,7 +425,7 @@ export function AuthForm({ mode }: AuthFormProps) {
                     autoComplete={isSignup ? 'new-password' : 'current-password'}
                     className={`${inputClass} pl-11 pr-11`}
                     id="auth-password"
-                    minLength={6}
+                    minLength={isSignup ? 6 : undefined}
                     onChange={(event) => setPassword(event.target.value)}
                     placeholder={isSwahili ? 'Weka nenosiri' : 'Enter password'}
                     required

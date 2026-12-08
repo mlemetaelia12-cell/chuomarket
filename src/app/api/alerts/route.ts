@@ -6,6 +6,7 @@ import { campusAlerts } from '@/db/schema';
 import { getAdminActor } from '@/lib/admin';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
 import { enforceRateLimit } from '@/lib/rate-limit';
+import { hasAcceptedCurrentLegalTerms } from '@/lib/legal';
 
 const schema = z.object({
   title: z.string().trim().min(5).max(160),
@@ -38,6 +39,9 @@ export async function POST(request: Request) {
   if (!(await enforceRateLimit(request, 'campus-alert-create', 5, 3600))) return NextResponse.json({ error: 'rate_limited' }, { status: 429 });
   const user = await requireMarketplaceUser();
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+  if (!(await hasAcceptedCurrentLegalTerms(user.id))) {
+    return NextResponse.json({ error: 'terms_required' }, { status: 428 });
+  }
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: 'invalid_alert', issues: parsed.error.flatten() }, { status: 400 });
   const admin = await getAdminActor();

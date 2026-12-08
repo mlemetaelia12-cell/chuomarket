@@ -5,6 +5,7 @@ import { db } from '@/db';
 import { listingImages, listings } from '@/db/schema';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
 import { areOwnedListingImages } from '@/lib/listing-validation';
+import { hasAcceptedCurrentLegalTerms } from '@/lib/legal';
 
 type RouteContext = { params: Promise<{ id: string }> };
 const schema = z.object({
@@ -20,6 +21,9 @@ const schema = z.object({
 export async function PATCH(request: Request, context: RouteContext) {
   const user = await requireMarketplaceUser();
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+  if (!(await hasAcceptedCurrentLegalTerms(user.id))) {
+    return NextResponse.json({ error: 'terms_required' }, { status: 428 });
+  }
   const { id } = await context.params;
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: 'invalid_listing' }, { status: 400 });
@@ -45,6 +49,9 @@ export async function PATCH(request: Request, context: RouteContext) {
 export async function DELETE(_request: Request, context: RouteContext) {
   const user = await requireMarketplaceUser();
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+  if (!(await hasAcceptedCurrentLegalTerms(user.id))) {
+    return NextResponse.json({ error: 'terms_required' }, { status: 428 });
+  }
   const { id } = await context.params;
   const [deleted] = await db.delete(listings).where(
     and(eq(listings.id, id), eq(listings.ownerId, user.id), eq(listings.status, 'draft')),

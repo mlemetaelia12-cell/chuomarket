@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { getPrivateR2Bucket, getR2Client } from '@/lib/r2';
+import { hasAcceptedCurrentLegalTerms } from '@/lib/legal';
 
 const schema = z.discriminatedUnion('kind', [
   z.object({
@@ -37,6 +38,9 @@ export async function POST(request: Request) {
       { error: 'unauthorized' },
       { status: 401 },
     );
+  }
+  if (!(await hasAcceptedCurrentLegalTerms(user.id))) {
+    return NextResponse.json({ error: 'terms_required' }, { status: 428 });
   }
 
   const parsed = schema.safeParse(

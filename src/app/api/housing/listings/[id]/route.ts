@@ -6,12 +6,16 @@ import { db } from '@/db';
 import { housingImages, housingListings } from '@/db/schema';
 import { getR2Client, r2Bucket } from '@/lib/r2';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
+import { hasAcceptedCurrentLegalTerms } from '@/lib/legal';
 
 const schema = z.object({ status: z.enum(['filled', 'hidden', 'published']) });
 
 export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
   const user = await requireMarketplaceUser();
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+  if (!(await hasAcceptedCurrentLegalTerms(user.id))) {
+    return NextResponse.json({ error: 'terms_required' }, { status: 428 });
+  }
   const { id } = await context.params;
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: 'invalid_status' }, { status: 400 });
@@ -23,6 +27,9 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
 export async function DELETE(_request: Request, context: { params: Promise<{ id: string }> }) {
   const user = await requireMarketplaceUser();
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+  if (!(await hasAcceptedCurrentLegalTerms(user.id))) {
+    return NextResponse.json({ error: 'terms_required' }, { status: 428 });
+  }
   const { id } = await context.params;
   const listing = await db.query.housingListings.findFirst({
     where: and(eq(housingListings.id, id), eq(housingListings.ownerId, user.id)),

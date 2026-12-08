@@ -5,6 +5,7 @@ import { db } from '@/db';
 import { messageConversations, listings, sellerReviews, users } from '@/db/schema';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
+import { hasAcceptedCurrentLegalTerms } from '@/lib/legal';
 
 type Context = { params: Promise<{ username: string }> };
 const schema = z.object({
@@ -16,6 +17,9 @@ const schema = z.object({
 export async function POST(request: Request, context: Context) {
   const reviewer = await requireMarketplaceUser();
   if (!reviewer) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+  if (!(await hasAcceptedCurrentLegalTerms(reviewer.id))) {
+    return NextResponse.json({ error: 'terms_required' }, { status: 428 });
+  }
   if (!(await enforceUserRateLimit(request, 'seller-review', reviewer.id, 6, 10, 3600))) {
     return NextResponse.json({ error: 'rate_limited' }, { status: 429 });
   }

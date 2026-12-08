@@ -5,10 +5,14 @@ import { db } from '@/db';
 import { serviceImages, serviceListings } from '@/db/schema';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
 import { getR2Client, r2Bucket } from '@/lib/r2';
+import { hasAcceptedCurrentLegalTerms } from '@/lib/legal';
 
 export async function DELETE(_request: Request, context: { params: Promise<{ id: string }> }) {
   const user = await requireMarketplaceUser();
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+  if (!(await hasAcceptedCurrentLegalTerms(user.id))) {
+    return NextResponse.json({ error: 'terms_required' }, { status: 428 });
+  }
   const { id } = await context.params;
   const service = await db.query.serviceListings.findFirst({
     where: and(eq(serviceListings.id, id), eq(serviceListings.providerId, user.id)),

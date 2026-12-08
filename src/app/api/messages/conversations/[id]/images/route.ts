@@ -8,6 +8,7 @@ import { messageConversations } from '@/db/schema';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
 import { getPrivateR2Bucket, getR2Client } from '@/lib/r2';
+import { hasAcceptedCurrentLegalTerms } from '@/lib/legal';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,6 +19,9 @@ const maxImageBytes = 400 * 1024;
 export async function POST(request: Request, context: Context) {
   const user = await requireMarketplaceUser();
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+  if (!(await hasAcceptedCurrentLegalTerms(user.id))) {
+    return NextResponse.json({ error: 'terms_required' }, { status: 428 });
+  }
 
   const { id } = await context.params;
   if (!uuidPattern.test(id)) return NextResponse.json({ error: 'not_found' }, { status: 404 });

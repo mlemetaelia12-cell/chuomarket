@@ -5,6 +5,7 @@ import { db } from '@/db';
 import { appNotifications, favorites, listings } from '@/db/schema';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
+import { hasAcceptedCurrentLegalTerms } from '@/lib/legal';
 
 const schema = z.object({ priceTsh: z.number().int().positive().max(1000000000) });
 type Context = { params: Promise<{ id: string }> };
@@ -12,6 +13,9 @@ type Context = { params: Promise<{ id: string }> };
 export async function PATCH(request: Request, context: Context) {
   const user = await requireMarketplaceUser();
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+  if (!(await hasAcceptedCurrentLegalTerms(user.id))) {
+    return NextResponse.json({ error: 'terms_required' }, { status: 428 });
+  }
   if (!(await enforceUserRateLimit(request, 'listing-price-drop', user.id, 8, 12, 3600))) {
     return NextResponse.json({ error: 'rate_limited' }, { status: 429 });
   }

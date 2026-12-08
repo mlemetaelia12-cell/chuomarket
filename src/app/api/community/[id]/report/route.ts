@@ -7,6 +7,7 @@ import { db } from '@/db';
 import { communityPosts, reports } from '@/db/schema';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
+import { hasAcceptedCurrentLegalTerms } from '@/lib/legal';
 
 const schema = z.object({
   reason: z.enum(['spam', 'scam', 'inappropriate', 'other']),
@@ -27,6 +28,9 @@ export async function POST(
         { status: 401 },
       );
     }
+  if (!(await hasAcceptedCurrentLegalTerms(user.id))) {
+    return NextResponse.json({ error: 'terms_required' }, { status: 428 });
+  }
 
     // 2. Validate request body.
     const body = await request.json().catch(() => null);

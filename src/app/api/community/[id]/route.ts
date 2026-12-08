@@ -5,6 +5,7 @@ import { db } from '@/db';
 import { communityPosts } from '@/db/schema';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
 import { getPrivateR2Bucket, getR2Client, r2Bucket, r2PublicUrl } from '@/lib/r2';
+import { hasAcceptedCurrentLegalTerms } from '@/lib/legal';
 
 function locateObject(reference: string, ownerId: string): { bucket: string; key: string } | null {
   if (reference.startsWith('r2-private:')) {
@@ -30,6 +31,9 @@ function locateObject(reference: string, ownerId: string): { bucket: string; key
 export async function DELETE(_request: Request, context: { params: Promise<{ id: string }> }) {
   const user = await requireMarketplaceUser();
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+  if (!(await hasAcceptedCurrentLegalTerms(user.id))) {
+    return NextResponse.json({ error: 'terms_required' }, { status: 428 });
+  }
   const { id } = await context.params;
   const post = await db.query.communityPosts.findFirst({
     where: and(eq(communityPosts.id, id), eq(communityPosts.authorId, user.id)),

@@ -7,6 +7,7 @@ import { listings, orders, plans } from '@/db/schema';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { ensurePesapalIpn, getPesapalToken, submitPesapalOrder } from '@/lib/payments/pesapal';
+import { hasAcceptedCurrentLegalTerms } from '@/lib/legal';
 
 const checkoutSchema = z
   .object({
@@ -25,6 +26,9 @@ const checkoutSchema = z
 export async function POST(request: Request) {
   const user = await requireMarketplaceUser();
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+  if (!(await hasAcceptedCurrentLegalTerms(user.id))) {
+    return NextResponse.json({ error: 'terms_required' }, { status: 428 });
+  }
   if (!(await enforceRateLimit(request, 'payment-checkout', 5, 60))) {
     return NextResponse.json({ error: 'rate_limited' }, { status: 429 });
   }
