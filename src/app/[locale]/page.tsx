@@ -1,4 +1,13 @@
 import { and, count, desc, eq, gte, ilike, lte, or, sql } from 'drizzle-orm';
+import {
+  ArrowRight,
+  BookOpen,
+  CookingPot,
+  Laptop,
+  Shapes,
+  Shirt,
+  Sparkles,
+} from 'lucide-react';
 import { getLocale, getTranslations } from 'next-intl/server';
 
 import { db } from '@/db';
@@ -21,6 +30,14 @@ type SearchParams = Promise<{
 
 const validCategories = ['books', 'electronics', 'clothes', 'utensils', 'other'] as const;
 
+const categoryIcons = {
+  books: BookOpen,
+  electronics: Laptop,
+  clothes: Shirt,
+  utensils: CookingPot,
+  other: Shapes,
+} as const;
+
 export default async function HomePage({ searchParams }: { searchParams: SearchParams }) {
   const params = await searchParams;
 
@@ -33,53 +50,32 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
   const isSwahili = locale === 'sw';
 
   const search = (params.q ?? '').trim().slice(0, 100);
-
   const category = validCategories.includes(params.category as (typeof validCategories)[number])
     ? params.category!
     : '';
-
   const selectedUniversity = universities.find((item) => item.slug === params.university);
-
-  const minPrice = params.min && /^\d+$/.test(params.min) ? Number(params.min) : undefined;
-
-  const maxPrice = params.max && /^\d+$/.test(params.max) ? Number(params.max) : undefined;
-
+  const minPrice = params.min && /^\\d+$/.test(params.min) ? Number(params.min) : undefined;
+  const maxPrice = params.max && /^\\d+$/.test(params.max) ? Number(params.max) : undefined;
   const sort: 'newest' | 'price_asc' | 'price_desc' =
     params.sort === 'price_asc' || params.sort === 'price_desc' ? params.sort : 'newest';
-
   const page = Math.max(1, Math.min(50, Number(params.page) || 1));
 
   const pageSize = 12;
   const conditions = [eq(listings.status, 'published')];
 
   if (selectedUniversity) conditions.push(eq(listings.universityId, selectedUniversity.id));
-
   if (search) {
     conditions.push(
       or(ilike(listings.title, `%${search}%`), ilike(listings.description, `%${search}%`))!,
     );
   }
-
-  if (category) {
-    conditions.push(eq(listings.category, category as (typeof validCategories)[number]));
-  }
-
-  if (minPrice !== undefined) {
-    conditions.push(gte(listings.priceTsh, minPrice));
-  }
-
-  if (maxPrice !== undefined) {
-    conditions.push(lte(listings.priceTsh, maxPrice));
-  }
+  if (category) conditions.push(eq(listings.category, category as (typeof validCategories)[number]));
+  if (minPrice !== undefined) conditions.push(gte(listings.priceTsh, minPrice));
+  if (maxPrice !== undefined) conditions.push(lte(listings.priceTsh, maxPrice));
 
   const where = and(...conditions);
-
   const featuredPriority = desc(sql`(${listings.featuredUntil} > now())`);
-
-  const boostedRecency = sql`
-    coalesce(${listings.boostedAt}, ${listings.createdAt}) desc
-  `;
-
+  const boostedRecency = sql`coalesce(${listings.boostedAt}, ${listings.createdAt}) desc`;
   const orderBy =
     sort === 'price_asc'
       ? [featuredPriority, sql`${listings.priceTsh} asc`, boostedRecency]
@@ -87,8 +83,13 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
         ? [featuredPriority, sql`${listings.priceTsh} desc`, boostedRecency]
         : [featuredPriority, boostedRecency];
 
-  const featuredConditions = [eq(listings.status, 'published'), sql`${listings.featuredUntil} > now()`];
-  if (selectedUniversity) featuredConditions.push(eq(listings.universityId, selectedUniversity.id));
+  const featuredConditions = [
+    eq(listings.status, 'published'),
+    sql`${listings.featuredUntil} > now()`,
+  ];
+  if (selectedUniversity) {
+    featuredConditions.push(eq(listings.universityId, selectedUniversity.id));
+  }
 
   const [featured, rows, totalRows, favoriteRows] = await Promise.all([
     db.query.listings.findMany({
@@ -97,7 +98,6 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
       limit: 4,
       with: { images: true },
     }),
-
     db.query.listings.findMany({
       where,
       orderBy,
@@ -105,9 +105,7 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
       offset: 0,
       with: { images: true },
     }),
-
     db.select({ total: count() }).from(listings).where(where),
-
     user
       ? db
           .select({ listingId: favorites.listingId })
@@ -118,11 +116,9 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
 
   const total = totalRows[0]?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
-
   const favoriteIds = favoriteRows.map((row) => row.listingId);
 
   const queryString = new URLSearchParams();
-
   if (search) queryString.set('q', search);
   if (category) queryString.set('category', category);
   if (selectedUniversity) queryString.set('university', selectedUniversity.slug);
@@ -130,95 +126,84 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
   if (params.max) queryString.set('max', params.max);
   if (sort !== 'newest') queryString.set('sort', sort);
 
+  const categoryBase = new URLSearchParams(queryString.toString());
+  categoryBase.delete('category');
+
   return (
-    <main className="space-y-10 pb-8">
-      {/* Clear, mobile-first marketplace introduction */}
-      <section className="relative overflow-hidden rounded-3xl border border-divider bg-white shadow-sm">
+    <main className="space-y-6 pb-8 sm:space-y-8">
+      {/* Compact hybrid hero: marketplace clarity with a social, campus-first feel. */}
+      <section className="relative isolate overflow-hidden rounded-[1.75rem] bg-[#101D3A] px-5 py-6 text-white shadow-xl shadow-indigo-950/10 sm:px-8 sm:py-8 lg:px-10">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -right-16 -top-20 size-64 rounded-full bg-brand-100/80 blur-3xl"
+          className="pointer-events-none absolute -right-20 -top-28 -z-10 size-80 rounded-full bg-cyan-400/20 blur-3xl"
         />
-        <div className="relative grid gap-8 px-5 py-8 sm:px-8 sm:py-10 lg:grid-cols-[1fr_auto] lg:items-center lg:px-10">
-          <div className="max-w-3xl">
-            <span className="inline-flex items-center gap-2 rounded-full bg-brand-100 px-3 py-1.5 text-xs font-bold text-brand-800">
-              <span className="size-2 rounded-full bg-lime" />
-              {t('eyebrow')}
-            </span>
-            <h1 className="mt-5 max-w-2xl text-3xl font-extrabold leading-tight tracking-tight text-ink sm:text-4xl lg:text-[2.75rem]">
-              {t('headline')}
-            </h1>
-            <p className="mt-4 max-w-2xl text-sm leading-7 text-ink-muted sm:text-base">
-              {t('intro')}
-            </p>
-            <div className="mt-7 flex flex-wrap gap-3">
-              {!user ? (
-                <>
-                  <Link
-                    className="inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-700 px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2"
-                    href="/signup"
-                  >
-                    {auth('signupAction')}
-                  </Link>
-                  <Link
-                    className="inline-flex min-h-11 items-center justify-center rounded-xl border border-divider bg-white px-5 py-3 text-sm font-bold text-ink transition hover:bg-canvas"
-                    href="/login"
-                  >
-                    {auth('loginAction')}
-                  </Link>
-                </>
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-32 left-1/3 -z-10 size-72 rounded-full bg-violet-500/30 blur-3xl"
+        />
+        <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
+          <div className="max-w-2xl">
+            <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-[0.16em] text-cyan-100 backdrop-blur">
+              <Sparkles className="size-3.5" />
+              {isSwahili ? 'SOKO LA WANAFUNZI' : 'THE CAMPUS MARKETPLACE'}
+            </div>
+            <h1 className="mt-4 max-w-xl text-[1.8rem] font-black leading-[1.08] tracking-tight sm:text-4xl">
+              {isSwahili ? (
+                <>Nunua. Uza. <span className="text-cyan-300">Ungana.</span></>
               ) : (
-                <>
-                  <Link
-                    className="inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-700 px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-brand-800"
-                    href="/sell"
-                  >
-                    {isSwahili ? 'Weka tangazo' : 'Create a listing'}
-                  </Link>
-                  <Link
-                    className="inline-flex min-h-11 items-center justify-center rounded-xl border border-divider bg-white px-5 py-3 text-sm font-bold text-ink transition hover:bg-canvas"
-                    href="/favorites"
-                  >
-                    {t('viewSaved')}
-                  </Link>
-                </>
+                <>Find your next <span className="text-cyan-300">campus favourite.</span></>
               )}
+            </h1>
+            <p className="mt-3 max-w-lg text-xs leading-6 text-slate-300 sm:text-sm">
+              {isSwahili
+                ? 'Gundua bidhaa na huduma kutoka kwa wanafunzi katika vyuo mbalimbali Tanzania.'
+                : 'Discover useful finds, student sellers and campus services across Tanzania.'}
+            </p>
+            <div className="mt-5 flex flex-wrap items-center gap-2.5">
+              <Link
+                className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 text-xs font-extrabold text-[#14264B] shadow-lg shadow-black/10 transition hover:-translate-y-0.5 hover:bg-cyan-50"
+                href={user ? '/sell' : '/signup'}
+              >
+                {user
+                  ? isSwahili ? 'Uza bidhaa' : 'Start selling'
+                  : auth('signupAction')}
+                <ArrowRight className="size-3.5" />
+              </Link>
+              <span className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-[10px] font-semibold text-slate-200">
+                <span className="size-1.5 rounded-full bg-emerald-400" />
+                {selectedUniversity
+                  ? selectedUniversity.acronym
+                  : isSwahili ? 'Vyuo mbalimbali' : 'Multiple campuses'}
+              </span>
             </div>
           </div>
-          <div className="hidden min-w-52 flex-col items-start gap-3 rounded-2xl bg-canvas p-5 text-sm text-ink-muted sm:flex lg:min-w-60">
-            <span className="flex size-11 items-center justify-center rounded-xl bg-white text-brand-700 shadow-sm">
-              <span className="text-lg font-black">CB</span>
-            </span>
-            <p className="font-bold text-ink">
-              {isSwahili ? 'Soko la wanafunzi' : 'The student marketplace'}
-            </p>
-            <p className="text-xs leading-5">
-              {isSwahili
-                ? 'Gundua bidhaa, huduma na fursa kutoka kwa wanafunzi.'
-                : 'Discover products, services and opportunities shared by students.'}
-            </p>
+
+          <div className="hidden shrink-0 sm:grid sm:grid-cols-2 sm:gap-2">
+            <div className="flex size-20 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.07] text-cyan-200 backdrop-blur">
+              <ShoppingBagIcon />
+            </div>
+            <div className="mt-5 flex size-20 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.07] text-violet-200 backdrop-blur">
+              <Sparkles className="size-8" />
+            </div>
           </div>
         </div>
       </section>
 
-      {/* ================================================== */}
-      {/* SEARCH AND FILTERS                                  */}
-      {/* ================================================== */}
-
-      <section className="rounded-2xl border border-divider bg-white p-3 shadow-sm sm:p-4">
-        <div className="mb-3 flex items-center justify-between gap-3">
+      {/* Existing server-side search and all marketplace filters are preserved. */}
+      <section className="space-y-3">
+        <div className="flex items-end justify-between gap-3 px-1">
           <div>
             <p className="text-[9px] font-black uppercase tracking-[0.18em] text-brand-700">
-              {isSwahili ? 'GUNDUA SOKO' : 'EXPLORE MARKETPLACE'}
+              {isSwahili ? 'GUNDUA SOKO' : 'DISCOVER'}
             </p>
             <h2 className="mt-1 text-base font-extrabold tracking-tight text-ink">
-              {isSwahili ? 'Tafuta unachohitaji' : 'Find what you need'}
+              {isSwahili ? 'Unatafuta nini leo?' : 'What are you looking for?'}
             </h2>
           </div>
-          <span className="hidden rounded-full bg-slate-50 px-3 py-1.5 text-[10px] font-bold text-slate-500 sm:inline-flex">
-            {isSwahili ? 'Chuja bidhaa' : 'Refine results'}
+          <span className="pb-0.5 text-[10px] font-semibold text-ink-muted">
+            {t('resultsCount', { count: total })}
           </span>
         </div>
-
         <BrowseFilters
           category={category}
           maxPrice={params.max ?? ''}
@@ -229,46 +214,49 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
         />
       </section>
 
-      {user && (
-        <div className="flex justify-end">
-          <Link
-            className="text-sm font-semibold text-violet underline decoration-violet/30 underline-offset-4 transition hover:text-violet-dark"
-            href="/favorites"
-          >
-            {t('viewSaved')}
-          </Link>
-        </div>
-      )}
-
-      {/* ================================================== */}
-      {/* FEATURED LISTINGS                                   */}
-      {/* ================================================== */}
+      {/* Fast category shortcuts keep the feed compact and easy to scan. */}
+      <nav aria-label={isSwahili ? 'Vikundi vya bidhaa' : 'Product categories'} className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 scrollbar-none">
+        <Link
+          className={`inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full border px-3.5 text-[11px] font-bold transition ${!category ? 'border-[#172B55] bg-[#172B55] text-white shadow-sm' : 'border-divider bg-white text-ink-muted hover:border-brand-300 hover:text-brand-700'}`}
+          href={`/?${categoryBase.toString()}`}
+        >
+          <Shapes className="size-3.5" />
+          {isSwahili ? 'Zote' : 'All'}
+        </Link>
+        {validCategories.map((item) => {
+          const Icon = categoryIcons[item];
+          const next = new URLSearchParams(categoryBase.toString());
+          next.set('category', item);
+          return (
+            <Link
+              aria-current={category === item ? 'page' : undefined}
+              className={`inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full border px-3.5 text-[11px] font-bold transition ${category === item ? 'border-[#172B55] bg-[#172B55] text-white shadow-sm' : 'border-divider bg-white text-ink-muted hover:border-brand-300 hover:text-brand-700'}`}
+              href={`/?${next.toString()}`}
+              key={item}
+            >
+              <Icon className="size-3.5" />
+              {t(`categories.${item}`)}
+            </Link>
+          );
+        })}
+      </nav>
 
       {featured.length > 0 && (
-        <section className="space-y-5">
-          <div className="flex flex-wrap items-end justify-between gap-3">
+        <section className="space-y-3.5">
+          <div className="flex items-end justify-between gap-3">
             <div>
-              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-violet">
-                {isSwahili ? 'Chaguo maalumu' : 'Special selection'}
+              <p className="text-[9px] font-black uppercase tracking-[0.17em] text-violet">
+                {isSwahili ? 'IMECHAGULIWA KWA AJILI YAKO' : 'CAMPUS SPOTLIGHT'}
               </p>
-
-              <h2 className="mt-1 text-xl font-extrabold tracking-tight text-ink sm:text-2xl">
+              <h2 className="mt-1 text-lg font-extrabold tracking-tight text-ink sm:text-xl">
                 {t('featured')}
               </h2>
-
-              <p className="mt-1 text-sm text-ink-muted">
-                {isSwahili
-                  ? 'Gundua matangazo yaliyoangaziwa kutoka vyuoni.'
-                  : 'Discover promoted campus listings.'}
-              </p>
             </div>
-
-            <span className="rounded-full border border-violet/20 bg-violet-soft px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-violet-dark">
+            <span className="rounded-full bg-violet-soft px-2.5 py-1 text-[9px] font-extrabold uppercase tracking-wider text-violet-dark">
               {t('promoted')}
             </span>
           </div>
-
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
             {featured.map((item) => (
               <ListingCard
                 favoriteIds={favoriteIds}
@@ -281,27 +269,23 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
         </section>
       )}
 
-      {/* ================================================== */}
-      {/* LATEST LISTINGS                                    */}
-      {/* ================================================== */}
-
-      <section className="space-y-5">
-        <div className="flex flex-wrap items-end justify-between gap-3">
+      <section className="space-y-3.5">
+        <div className="flex items-end justify-between gap-3">
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-violet">
-              {isSwahili ? 'Yaliyoongezwa hivi karibuni' : 'Just added'}
+            <p className="text-[9px] font-black uppercase tracking-[0.17em] text-brand-700">
+              {isSwahili ? 'VITU VIPYA SOKONI' : 'FRESH FROM CAMPUS'}
             </p>
-
-            <h2 className="mt-1 text-xl font-extrabold tracking-tight text-ink sm:text-2xl">
+            <h2 className="mt-1 text-lg font-extrabold tracking-tight text-ink sm:text-xl">
               {t('latest')}
             </h2>
-
-            <p className="mt-1 text-sm text-ink-muted">{t('resultsCount', { count: total })}</p>
           </div>
+          <span className="text-[10px] font-semibold text-ink-muted">
+            {t('resultsCount', { count: total })}
+          </span>
         </div>
 
         {rows.length > 0 ? (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
             {rows.map((item) => (
               <ListingCard
                 favoriteIds={favoriteIds}
@@ -312,48 +296,51 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
             ))}
           </div>
         ) : (
-          <div className="rounded-3xl border border-divider bg-surface px-5 py-12 text-center shadow-card">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-violet-soft text-2xl text-violet">
-              ✦
+          <div className="rounded-2xl border border-divider bg-white px-5 py-10 text-center shadow-sm">
+            <div className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-violet-soft text-violet">
+              <Shapes className="size-6" />
             </div>
-
-            <h3 className="mt-4 font-bold text-ink">{t('noResults')}</h3>
-
-            <p className="mt-2 text-sm text-ink-muted">
+            <h3 className="mt-3 text-sm font-extrabold text-ink">{t('noResults')}</h3>
+            <p className="mx-auto mt-1.5 max-w-sm text-xs leading-5 text-ink-muted">
               {isSwahili
-                ? 'Jaribu kubadilisha utafutaji au vichujio vya kategoria.'
-                : 'Try changing your search or category filters.'}
+                ? 'Jaribu kubadilisha utafutaji au vichujio ili kuona bidhaa nyingine.'
+                : 'Try changing your search or filters to discover other listings.'}
             </p>
           </div>
         )}
 
-        {/* Pagination */}
-        {totalPages > 1 && (
-          <nav aria-label={t('pagination')} className="flex items-center justify-center gap-4 pt-4">
-            {page < totalPages && (
-              <Link
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-brand-950 px-6 py-3 text-xs font-extrabold text-white shadow-lg transition hover:-translate-y-0.5 hover:bg-brand-800"
-                href={`/?${queryString.toString()}${queryString.toString() ? '&' : ''}page=${page + 1}`}
-              >
-                {isSwahili ? 'Ona bidhaa zaidi' : 'View more products'}
-                <span aria-hidden="true">→</span>
-              </Link>
-            )}
+        {totalPages > 1 && page < totalPages && (
+          <nav aria-label={t('pagination')} className="flex justify-center pt-2">
+            <Link
+              className="inline-flex min-h-10 items-center justify-center gap-2 rounded-full bg-[#172B55] px-5 py-2.5 text-xs font-extrabold text-white shadow-md transition hover:-translate-y-0.5 hover:bg-brand-800"
+              href={`/?${queryString.toString()}${queryString.toString() ? '&' : ''}page=${page + 1}`}
+            >
+              {isSwahili ? 'Ona bidhaa zaidi' : 'Load more products'}
+              <ArrowRight className="size-3.5" />
+            </Link>
           </nav>
         )}
       </section>
 
-      {/* ================================================== */}
-      {/* SAFETY INFORMATION                                 */}
-      {/* ================================================== */}
-
       <aside className="flex items-center gap-3 rounded-2xl border border-emerald-100 bg-emerald-50/80 px-3.5 py-3 sm:px-4">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-white text-emerald-700 shadow-sm">🛡️</span>
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-white text-emerald-700 shadow-sm">
+          <ShieldIcon />
+        </span>
         <div className="min-w-0">
           <h2 className="text-xs font-extrabold text-emerald-950">{t('safetyTitle')}</h2>
-          <p className="mt-0.5 line-clamp-2 text-[10px] leading-4 text-emerald-900/75">{t('safetySummary')}</p>
+          <p className="mt-0.5 line-clamp-2 text-[10px] leading-4 text-emerald-900/75">
+            {t('safetySummary')}
+          </p>
         </div>
       </aside>
     </main>
   );
+}
+
+function ShoppingBagIcon() {
+  return <span aria-hidden="true" className="text-3xl">🛍️</span>;
+}
+
+function ShieldIcon() {
+  return <span aria-hidden="true" className="text-lg">🛡️</span>;
 }
