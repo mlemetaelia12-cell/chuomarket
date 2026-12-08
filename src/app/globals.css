@@ -401,3 +401,83 @@ input[type='file'] {
   22% { opacity: 1; }
   100% { opacity: 0; transform: translate(calc(-50% + var(--spark-x)), calc(-50% + var(--spark-y))) scale(.25); }
 }
+
+
+/* Cinematic BrellCard membership pass */
+.brell-card {
+  background: linear-gradient(118deg, #071B3A 0%, #123C68 38%, #2855A6 70%, #542D83 100%);
+  background-size: 180% 180%;
+  animation: brell-card-gradient 12s ease-in-out infinite alternate, brell-card-enter 720ms cubic-bezier(.2,.8,.2,1) both;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.16), 0 24px 70px rgba(20,35,90,.28);
+}
+.brell-card-orb {
+  position: absolute;
+  pointer-events: none;
+  border-radius: 999px;
+  filter: blur(42px);
+}
+.brell-card-orb-one {
+  width: 220px; height: 220px; right: -55px; top: -95px;
+  background: rgba(34,211,238,.28);
+  animation: brell-orb-drift 9s ease-in-out infinite alternate;
+}
+.brell-card-orb-two {
+  width: 190px; height: 190px; left: 22%; bottom: -130px;
+  background: rgba(167,139,250,.3);
+  animation: brell-orb-drift 11s ease-in-out infinite alternate-reverse;
+}
+.brell-card-grid {
+  position: absolute; inset: 0; pointer-events: none; opacity: .12;
+  background-image: linear-gradient(rgba(255,255,255,.12) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.12) 1px, transparent 1px);
+  background-size: 34px 34px;
+  mask-image: linear-gradient(120deg, black, transparent 78%);
+}
+.brell-card-shine {
+  position: absolute; inset: -60% auto -60% -45%; width: 28%;
+  pointer-events: none; transform: rotate(24deg);
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.13), transparent);
+  animation: brell-card-shine 8s ease-in-out 1.2s infinite;
+}
+.brell-card-mark {
+  display: grid; width: 28px; height: 28px; place-items: center;
+  border: 1px solid rgba(255,255,255,.38); border-radius: 9px;
+  background: linear-gradient(145deg, rgba(255,255,255,.28), rgba(255,255,255,.06));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.3), 0 4px 14px rgba(0,0,0,.15);
+  color: #d8f7ff; font-size: 15px; font-weight: 950; font-style: italic;
+}
+.brell-card-chip {
+  display: grid; width: 43px; height: 34px; grid-template-columns: 1fr 1fr;
+  overflow: hidden; border: 1px solid rgba(191,239,255,.72); border-radius: 9px;
+  background: linear-gradient(135deg, #b8e8f2, #5aa8c9 48%, #d2f7f5);
+  box-shadow: inset 0 1px 3px rgba(255,255,255,.75), 0 5px 15px rgba(0,0,0,.18);
+}
+.brell-card-chip span { border: .5px solid rgba(7,45,83,.35); }
+.brell-card-progress {
+  background: linear-gradient(90deg, #67e8f9, #a5f3fc, #c4b5fd);
+  box-shadow: 0 0 14px rgba(103,232,249,.65);
+  animation: brell-progress-glow 2.8s ease-in-out infinite alternate;
+}
+@keyframes brell-card-gradient {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 100% 50%; }
+}
+@keyframes brell-card-enter {
+  from { opacity: 0; transform: translateY(16px) scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes brell-orb-drift {
+  from { transform: translate3d(0,0,0) scale(.92); }
+  to { transform: translate3d(-18px,14px,0) scale(1.12); }
+}
+@keyframes brell-card-shine {
+  0%, 55% { left: -45%; opacity: 0; }
+  65% { opacity: 1; }
+  90%, 100% { left: 130%; opacity: 0; }
+}
+@keyframes brell-progress-glow {
+  from { filter: brightness(.94); }
+  to { filter: brightness(1.18); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .brell-card, .brell-card-orb, .brell-card-shine, .brell-card-progress { animation: none !important; }
+}
