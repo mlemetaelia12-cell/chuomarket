@@ -30,6 +30,7 @@ export function ListingInteractions({
 }: Props) {
   const t = useTranslations('Browse');
   const [favorited, setFavorited] = useState(initialFavorite);
+  const [heartBurst, setHeartBurst] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [noticeType, setNoticeType] = useState<'success' | 'error'>('error');
@@ -60,6 +61,7 @@ export function ListingInteractions({
       }
 
       setFavorited(result.favorited);
+      setHeartBurst(result.favorited);
       setNoticeType('success');
       setNotice(
         result.favorited
@@ -173,10 +175,10 @@ export function ListingInteractions({
       <div className="flex flex-col gap-3">
         <button
           aria-pressed={favorited}
-          className={`flex min-h-12 items-center justify-center gap-2 rounded-full border px-5 py-3 text-sm font-bold transition duration-200 disabled:cursor-not-allowed disabled:opacity-60 ${
+          className={`relative flex min-h-12 items-center justify-center gap-2 rounded-full border px-5 py-3 text-sm font-bold transition duration-200 disabled:cursor-not-allowed disabled:opacity-60 ${
             favorited
-              ? 'border-violet bg-violet/10 text-violet'
-              : 'border-divider bg-white text-ink hover:border-violet hover:bg-violet/5'
+              ? 'border-rose-200 bg-rose-50 text-rose-500'
+              : 'border-divider bg-white text-ink hover:border-rose-200 hover:bg-rose-50/60'
           }`}
           disabled={busy}
           onClick={() => void favorite()}
@@ -185,10 +187,23 @@ export function ListingInteractions({
           {busy ? (
             <LoaderCircle className="size-4 animate-spin" />
           ) : (
-            <Heart
-              className="size-4"
-              fill={favorited ? 'currentColor' : 'none'}
-            />
+            <span className="favorite-heart-stage">
+              <Heart
+                className={`size-4 ${heartBurst ? 'favorite-heart-pop' : ''}`}
+                fill={favorited ? 'currentColor' : 'none'}
+                onAnimationEnd={() => setHeartBurst(false)}
+              />
+              {heartBurst && (
+                <span aria-hidden="true" className="favorite-heart-sparks">
+                  <i />
+                  <i />
+                  <i />
+                  <i />
+                  <i />
+                  <i />
+                </span>
+              )}
+            </span>
           )}
           {favorited ? t('saved') : t('favorite')}
         </button>
