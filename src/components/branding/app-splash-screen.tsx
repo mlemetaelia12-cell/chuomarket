@@ -3,7 +3,7 @@
 import Image from 'next/image';
 import { useEffect, useState } from 'react';
 
-const SPLASH_DURATION_MS = 1500;
+const SPLASH_DURATION_MS = 2500;
 
 // Show the opening brand moment once per app session, never on tab navigation.
 let hasShownSplashInAppSession = false;
