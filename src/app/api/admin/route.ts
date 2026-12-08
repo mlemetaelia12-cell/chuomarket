@@ -62,6 +62,7 @@ export async function GET() {
     ))
     .orderBy(desc(reports.createdAt))
     .limit(100);
+  const [totalUsers] = await db.select({ count: sql<number>`count(*)::int` }).from(users);
   const [activeSellers] = await db.select({ count: sql<number>`count(DISTINCT ${listings.ownerId})::int` })
     .from(listings).where(eq(listings.status, 'published'));
   const [publishedListings] = await db.select({ count: sql<number>`count(*)::int` })
@@ -82,6 +83,7 @@ export async function GET() {
   }).from(listings).where(eq(listings.status, 'published'))
     .groupBy(listings.category).orderBy(desc(sql`count(*)`)).limit(5);
   const analytics = {
+    totalUsers: totalUsers?.count ?? 0,
     activeSellers: activeSellers?.count ?? 0,
     publishedListings: publishedListings?.count ?? 0,
     openReports: openReports?.count ?? 0,
