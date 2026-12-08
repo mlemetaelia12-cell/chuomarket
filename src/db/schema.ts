@@ -44,6 +44,13 @@ export const listingCategoryEnum = pgEnum('listing_category', [
   'other',
 ]);
 
+export const listingConditionEnum = pgEnum('listing_condition', [
+  'new',
+  'like_new',
+  'used',
+  'refurbished',
+]);
+
 export const orderTypeEnum = pgEnum('order_type', [
   'subscription',
   'featured',
@@ -340,6 +347,8 @@ export const listings = pgTable(
       .default('draft'),
 
     category: listingCategoryEnum('category').notNull(),
+
+    condition: listingConditionEnum('condition').notNull().default('used'),
 
     priceTsh: integer('price_tsh').notNull(),
 
