@@ -1,0 +1,92 @@
+import { and, asc, eq, isNull, ne, or } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
+import { NextResponse } from 'next/server';
+
+import { db } from '@/db';
+import { chatMessages, listingImages, listings, messageConversations, universities, users } from '@/db/schema';
+import { requireMarketplaceUser } from '@/lib/marketplace-user';
+
+export const dynamic = 'force-dynamic';
+
+type Context = { params: Promise<{ id: string }> };
+
+export async function GET(_request: Request, context: Context) {
+  const user = await requireMarketplaceUser();
+  if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+  const { id } = await context.params;
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
+    return NextResponse.json({ error: 'not_found' }, { status: 404 });
+  }
+
+  const buyer = alias(users, 'conversation_buyer');
+  const seller = alias(users, 'conversation_seller');
+  const [conversation] = await db
+    .select({
+      id: messageConversations.id,
+      listingId: listings.id,
+      listingTitle: listings.title,
+      listingDescription: listings.description,
+      listingPriceTsh: listings.priceTsh,
+      listingStatus: listings.status,
+      listingMeetingPlace: listings.meetingPlace,
+      listingImage: listingImages.fileUrl,
+      buyerId: messageConversations.buyerId,
+      sellerId: messageConversations.sellerId,
+      buyerUsername: buyer.username,
+      sellerUsername: seller.username,
+      sellerUniversity: universities.acronym,
+    })
+    .from(messageConversations)
+    .innerJoin(listings, eq(messageConversations.listingId, listings.id))
+    .innerJoin(buyer, eq(messageConversations.buyerId, buyer.id))
+    .innerJoin(seller, eq(messageConversations.sellerId, seller.id))
+    .leftJoin(universities, eq(seller.universityId, universities.id))
+    .leftJoin(listingImages, eq(listingImages.listingId, listings.id))
+    .where(and(
+      eq(messageConversations.id, id),
+      or(eq(messageConversations.buyerId, user.id), eq(messageConversations.sellerId, user.id)),
+    ))
+    .orderBy(asc(listingImages.sortOrder))
+    .limit(1);
+
+  if (!conversation) return NextResponse.json({ error: 'not_found' }, { status: 404 });
+
+  await db.update(chatMessages)
+    .set({ readAt: new Date() })
+    .where(and(
+      eq(chatMessages.conversationId, id),
+      ne(chatMessages.senderId, user.id),
+      isNull(chatMessages.readAt),
+    ));
+
+  const rows = await db
+    .select({
+      id: chatMessages.id,
+      senderId: chatMessages.senderId,
+      senderUsername: users.username,
+      kind: chatMessages.kind,
+      body: chatMessages.body,
+      imageUrl: chatMessages.imageUrl,
+      sharedListingId: chatMessages.sharedListingId,
+      sharedListingTitle: listings.title,
+      sharedListingPriceTsh: listings.priceTsh,
+      createdAt: chatMessages.createdAt,
+      readAt: chatMessages.readAt,
+    })
+    .from(chatMessages)
+    .innerJoin(users, eq(chatMessages.senderId, users.id))
+    .leftJoin(listings, eq(chatMessages.sharedListingId, listings.id))
+    .where(eq(chatMessages.conversationId, id))
+    .orderBy(asc(chatMessages.createdAt))
+    .limit(150);
+
+  return NextResponse.json({
+    conversation: {
+      ...conversation,
+      isBuyer: conversation.buyerId === user.id,
+      counterpartUsername: conversation.buyerId === user.id ? conversation.sellerUsername : conversation.buyerUsername,
+    },
+    messages: rows,
+    currentUserId: user.id,
+  }, { headers: { 'Cache-Control': 'private, no-store, max-age=0' } });
+}
