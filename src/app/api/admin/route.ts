@@ -71,7 +71,7 @@ export async function GET() {
   const [weeklyUsers] = await db.select({ count: sql<number>`count(*)::int` }).from(users)
     .where(gte(users.createdAt, sql`now() - interval '7 days'`));
   const [weeklyListings] = await db.select({ count: sql<number>`count(*)::int` }).from(listings)
-    .where(gte(listings.createdAt, sql`now() - interval '7 days'`));
+    .where(and(eq(listings.status, 'published'), gte(listings.createdAt, sql`now() - interval '7 days'`)));
   const [weeklyReports] = await db.select({ count: sql<number>`count(*)::int` }).from(reports)
     .where(gte(reports.createdAt, sql`now() - interval '7 days'`));
   const [weeklyMessages] = await db.select({ count: sql<number>`count(*)::int` }).from(chatMessages)
