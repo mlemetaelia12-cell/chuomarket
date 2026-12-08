@@ -4,12 +4,16 @@ import { z } from 'zod';
 import { db } from '@/db';
 import { communityAnswers, communityPosts, pointEvents, users } from '@/db/schema';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
+import { hasAcceptedCurrentLegalTerms } from '@/lib/legal';
 
 const schema = z.object({ body: z.string().trim().min(2).max(2000) });
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireMarketplaceUser();
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+  if (!(await hasAcceptedCurrentLegalTerms(user.id))) {
+    return NextResponse.json({ error: 'terms_required' }, { status: 428 });
+  }
   const { id } = await params;
   const post = await db.query.communityPosts.findFirst({ where: eq(communityPosts.id, id) });
   if (!post) return NextResponse.json({ error: 'not_found' }, { status: 404 });
