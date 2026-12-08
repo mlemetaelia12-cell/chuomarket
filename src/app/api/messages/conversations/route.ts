@@ -7,6 +7,7 @@ import { db } from '@/db';
 import { listings, messageConversations, users } from '@/db/schema';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
+import { hasAcceptedCurrentLegalTerms } from '@/lib/legal';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,6 +16,9 @@ const createSchema = z.object({ listingId: z.string().uuid() });
 export async function GET() {
   const user = await requireMarketplaceUser();
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+  if (!(await hasAcceptedCurrentLegalTerms(user.id))) {
+    return NextResponse.json({ error: 'terms_required' }, { status: 428 });
+  }
 
   const buyer = alias(users, 'message_buyer');
   const seller = alias(users, 'message_seller');
@@ -79,6 +83,9 @@ export async function GET() {
 export async function POST(request: Request) {
   const user = await requireMarketplaceUser();
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+  if (!(await hasAcceptedCurrentLegalTerms(user.id))) {
+    return NextResponse.json({ error: 'terms_required' }, { status: 428 });
+  }
   if (!(await enforceUserRateLimit(request, 'message-conversation-create', user.id, 20, 30, 3600))) {
     return NextResponse.json({ error: 'rate_limited' }, { status: 429 });
   }
