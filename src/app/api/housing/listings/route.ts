@@ -6,6 +6,7 @@ import { housingImages, housingListings, users } from '@/db/schema';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { verifyPublicImageKeys } from '@/features/shared/storage';
+import { hasAcceptedCurrentLegalTerms } from '@/lib/legal';
 
 const createSchema = z.object({
   listingType: z.enum(['room', 'hostel', 'bed_space']),
@@ -46,6 +47,9 @@ export async function POST(request: Request) {
   if (!(await enforceRateLimit(request, 'housing-create', 6, 3600))) return NextResponse.json({ error: 'rate_limited' }, { status: 429 });
   const user = await requireMarketplaceUser();
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+  if (!(await hasAcceptedCurrentLegalTerms(user.id))) {
+    return NextResponse.json({ error: 'terms_required' }, { status: 428 });
+  }
   const parsed = createSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: 'invalid_listing', issues: parsed.error.flatten() }, { status: 400 });
   if (!(await verifyPublicImageKeys(user.id, 'housing', parsed.data.imageKeys))) return NextResponse.json({ error: 'invalid_images' }, { status: 400 });
