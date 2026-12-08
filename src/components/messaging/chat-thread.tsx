@@ -4,7 +4,7 @@ import Image from 'next/image';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useLocale } from 'next-intl';
 import { Link, useRouter } from '@/i18n/navigation';
-import { ArrowLeft, ImagePlus, LoaderCircle, MoreHorizontal, Package, Paperclip, Send, ShieldCheck, Smile, X } from 'lucide-react';
+import { ArrowLeft, ImagePlus, LoaderCircle, MoreHorizontal, Package, Paperclip, Send, ShieldCheck, X } from 'lucide-react';
 
 type ChatMessage = {
   id: string;
