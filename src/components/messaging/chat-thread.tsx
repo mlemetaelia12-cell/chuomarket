@@ -26,6 +26,7 @@ type Conversation = {
   listingDescription: string;
   listingPriceTsh: number;
   listingStatus: string;
+  listingReserved: boolean;
   listingMeetingPlace: string;
   listingImage: string | null;
   buyerId: string;
@@ -72,6 +73,7 @@ export function ChatThread({ conversationId }: { conversationId: string }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [reservationBusy, setReservationBusy] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
   const initialLoaded = useRef(false);
   const api = `/api/messages/conversations/${conversationId}`;
@@ -168,6 +170,33 @@ export function ChatThread({ conversationId }: { conversationId: string }) {
     }
   }
 
+  async function toggleReservation() {
+    if (!conversation || conversation.isBuyer || reservationBusy) return;
+
+    const nextReserved = !conversation.listingReserved;
+    setReservationBusy(true);
+    setError('');
+
+    try {
+      const response = await fetch(`/api/listings/${conversation.listingId}/reserve`, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ isReserved: nextReserved }),
+      });
+      const result = await response.json().catch(() => ({})) as { isReserved?: boolean; error?: string };
+      if (!response.ok || typeof result.isReserved !== 'boolean') {
+        throw new Error(result.error || 'reservation_update_failed');
+      }
+      setConversation((current) => current
+        ? { ...current, listingReserved: result.isReserved! }
+        : current);
+    } catch {
+      setError(sw ? 'Imeshindikana kusasisha hali ya bidhaa.' : 'Could not update product availability.');
+    } finally {
+      setReservationBusy(false);
+    }
+  }
+
   if (!conversation) {
     return <main className="mx-auto max-w-4xl px-3 pb-28 pt-5"><Link className="inline-flex items-center gap-2 text-xs font-bold text-blue-700" href="/messages"><ArrowLeft className="size-4" />{sw ? 'Rudi kwenye ujumbe' : 'Back to messages'}</Link><div className="mt-5 rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">{error || (sw ? 'Inafungua mazungumzo…' : 'Opening conversation…')}</div></main>;
   }
@@ -175,9 +204,11 @@ export function ChatThread({ conversationId }: { conversationId: string }) {
   const isOwn = (message: ChatMessage) => message.senderId === currentUserId;
   const statusLabel = conversation.listingStatus === 'sold'
     ? (sw ? 'IMEUZWA' : 'SOLD')
-    : conversation.listingStatus === 'published'
-      ? (sw ? 'INAPATIKANA' : 'AVAILABLE')
-      : (sw ? 'IMEFICHWA' : 'UNAVAILABLE');
+    : conversation.listingStatus === 'published' && conversation.listingReserved
+      ? (sw ? 'IMEHIFADHIWA' : 'RESERVED')
+      : conversation.listingStatus === 'published'
+        ? (sw ? 'INAPATIKANA' : 'AVAILABLE')
+        : (sw ? 'IMEFICHWA' : 'UNAVAILABLE');
 
   return (
     <main className="mx-auto flex h-[calc(100svh-190px)] min-h-[520px] max-w-5xl flex-col overflow-hidden rounded-[24px] border border-slate-200 bg-white shadow-xl shadow-slate-900/5 sm:h-[calc(100svh-170px)]">
@@ -193,8 +224,24 @@ export function ChatThread({ conversationId }: { conversationId: string }) {
         <Link className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-2.5 transition hover:border-blue-200" href={`/listing/${conversation.listingId}`}>
           {conversation.listingImage ? <Image alt={conversation.listingTitle} className="size-14 rounded-xl bg-slate-50 object-cover" height={56} src={conversation.listingImage} unoptimized width={56} /> : <span className="flex size-14 items-center justify-center rounded-xl bg-blue-50 text-blue-700"><Package className="size-6" /></span>}
           <span className="min-w-0 flex-1"><span className="block truncate text-xs font-extrabold text-slate-900">{conversation.listingTitle}</span><span className="mt-1 block text-sm font-black text-blue-700">TSh {conversation.listingPriceTsh.toLocaleString('en-TZ')}</span><span className="mt-0.5 block text-[9px] text-slate-400">{sw ? 'Bidhaa inayozungumziwa' : 'Product being discussed'}</span></span>
-          <span className={`shrink-0 rounded-full px-2.5 py-1.5 text-[8px] font-black tracking-wide ${conversation.listingStatus === 'published' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>{statusLabel}</span>
+          <span className={`shrink-0 rounded-full px-2.5 py-1.5 text-[8px] font-black tracking-wide ${conversation.listingStatus === 'sold' ? 'bg-slate-100 text-slate-500' : conversation.listingReserved ? 'bg-amber-50 text-amber-700' : conversation.listingStatus === 'published' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>{statusLabel}</span>
         </Link>
+        {!conversation.isBuyer && conversation.listingStatus === 'published' && (
+          <div className="mt-2 flex justify-end">
+            <button
+              className={`inline-flex min-h-8 items-center justify-center rounded-lg border px-3 py-2 text-[10px] font-extrabold transition disabled:opacity-50 ${conversation.listingReserved ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-amber-200 bg-amber-50 text-amber-800'}`}
+              disabled={reservationBusy}
+              onClick={() => void toggleReservation()}
+              type="button"
+            >
+              {reservationBusy
+                ? (sw ? 'Inasasisha…' : 'Updating…')
+                : conversation.listingReserved
+                  ? (sw ? 'Weka ipatikane tena' : 'Mark available')
+                  : (sw ? 'Weka imehifadhiwa' : 'Mark reserved')}
+            </button>
+          </div>
+        )}
       </section>
 
       <section aria-live="polite" className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-[#F7F9FC] px-3 py-4 sm:px-6">

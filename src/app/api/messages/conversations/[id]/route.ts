@@ -28,6 +28,7 @@ export async function GET(_request: Request, context: Context) {
       listingDescription: listings.description,
       listingPriceTsh: listings.priceTsh,
       listingStatus: listings.status,
+      listingReserved: listings.isReserved,
       listingMeetingPlace: listings.meetingPlace,
       listingImage: listingImages.fileUrl,
       buyerId: messageConversations.buyerId,

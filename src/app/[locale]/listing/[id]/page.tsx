@@ -185,7 +185,7 @@ export default async function ListingDetailPage({ params }: Props) {
             <div className="flex flex-wrap items-center gap-2">
               <span className="rounded-full bg-brand-50 px-3 py-1.5 text-[10px] font-extrabold text-brand-700">{categoryLabel}</span>
               {isFeatured && <span className="rounded-full bg-amber-100 px-3 py-1.5 text-[10px] font-extrabold text-amber-800">✦ {t('promoted')}</span>}
-              <span className="rounded-full bg-emerald-50 px-3 py-1.5 text-[10px] font-extrabold text-emerald-700">{locale === 'sw' ? 'INAPATIKANA' : 'AVAILABLE'}</span>
+              <span className={`rounded-full px-3 py-1.5 text-[10px] font-extrabold ${listing.isReserved ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'}`}>{listing.isReserved ? (locale === 'sw' ? 'IMEHIFADHIWA' : 'RESERVED') : (locale === 'sw' ? 'INAPATIKANA' : 'AVAILABLE')}</span>
             </div>
             <h1 className="mt-4 break-words text-xl font-black leading-tight tracking-tight text-ink sm:text-2xl">{listing.title}</h1>
             <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-3 py-2.5">

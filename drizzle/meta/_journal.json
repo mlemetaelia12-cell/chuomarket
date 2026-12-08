@@ -134,6 +134,13 @@
       "when": 1796752200000,
       "tag": "0018_listing_condition",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796752800000,
+      "tag": "0019_listing_reservation_status",
+      "breakpoints": true
     }
   ]
 }

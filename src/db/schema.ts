@@ -350,6 +350,9 @@ export const listings = pgTable(
 
     condition: listingConditionEnum('condition').notNull().default('used'),
 
+    // A seller can reserve a published item without taking it off the marketplace.
+    isReserved: boolean('is_reserved').notNull().default(false),
+
     priceTsh: integer('price_tsh').notNull(),
 
     meetingPlace: varchar('meeting_place', { length: 180 })
