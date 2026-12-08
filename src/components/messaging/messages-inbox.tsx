@@ -60,13 +60,13 @@ export function MessagesInbox({ viewerId }: { viewerId: string }) {
 
   return (
     <main className="mx-auto min-h-[70vh] max-w-5xl space-y-5 px-3 pb-28 pt-3 sm:px-5 sm:pt-5">
-      <header className="relative isolate overflow-hidden rounded-[26px] bg-[#101D3A] p-5 text-white shadow-xl sm:p-7">
-        <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-24 -z-10 size-64 rounded-full bg-cyan-400/20 blur-3xl" />
-        <div aria-hidden="true" className="pointer-events-none absolute -bottom-24 left-1/3 -z-10 size-60 rounded-full bg-violet-500/25 blur-3xl" />
+      <header className="relative isolate overflow-hidden rounded-none bg-[#075E54] p-5 text-white shadow-sm sm:rounded-2xl sm:p-7">
+        <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-24 -z-10 size-64 rounded-full bg-emerald-300/20 blur-3xl" />
+        <div aria-hidden="true" className="pointer-events-none absolute -bottom-24 left-1/3 -z-10 size-60 rounded-full bg-emerald-300/15 blur-3xl" />
         <div className="flex items-center gap-3">
-          <span className="flex size-11 items-center justify-center rounded-2xl border border-white/15 bg-white/10 text-cyan-100"><MessageCircle className="size-5" /></span>
+          <span className="flex size-11 items-center justify-center rounded-2xl border border-white/15 bg-white/10 text-emerald-50"><MessageCircle className="size-5" /></span>
           <div>
-            <p className="text-[9px] font-black uppercase tracking-[0.2em] text-cyan-200">CHUOBASKET · CAMPUS CHAT</p>
+            <p className="text-[9px] font-black uppercase tracking-[0.2em] text-emerald-100">CHUOBASKET · CAMPUS CHAT</p>
             <h1 className="mt-1 text-2xl font-black tracking-tight sm:text-3xl">{sw ? 'Ujumbe wako' : 'Your messages'}</h1>
           </div>
         </div>
@@ -77,14 +77,14 @@ export function MessagesInbox({ viewerId }: { viewerId: string }) {
 
       <SocialTabs active="messages" />
 
-      <section className="overflow-hidden rounded-[24px] border border-slate-200 bg-white shadow-sm">
+      <section className="overflow-hidden rounded-none border border-slate-200 bg-white shadow-sm sm:rounded-2xl">
         <div className="border-b border-slate-100 p-3 sm:p-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="relative min-w-0 flex-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
               <input
                 aria-label={sw ? 'Tafuta mazungumzo' : 'Search conversations'}
-                className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-3 text-sm outline-none transition focus:border-blue-400 focus:bg-white focus:ring-4 focus:ring-blue-500/10"
+                className="h-11 w-full rounded-xl border border-slate-200 bg-[#f0f2f5] pl-10 pr-3 text-sm outline-none transition focus:border-[#00a884] focus:bg-white focus:ring-4 focus:ring-emerald-500/10"
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder={sw ? 'Tafuta mtu au bidhaa…' : 'Search people or products…'}
                 value={query}
@@ -105,11 +105,11 @@ export function MessagesInbox({ viewerId }: { viewerId: string }) {
         ) : visible.length > 0 ? (
           <div className="divide-y divide-slate-100">
             {visible.map((row) => (
-              <Link className="group flex min-w-0 items-center gap-3 px-3 py-4 transition hover:bg-blue-50/40 sm:px-5" href={`/messages/${row.id}`} key={row.id}>
-                <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#102D5B] to-[#2672E8] text-lg font-black uppercase text-white shadow-sm">{row.counterpartUsername.charAt(0)}</span>
+              <Link className="group flex min-w-0 items-center gap-3 px-3 py-4 transition hover:bg-[#f5f6f6] sm:px-5" href={`/messages/${row.id}`} key={row.id}>
+                <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-[#dfe5e7] text-lg font-black uppercase text-[#54656f] shadow-sm">{row.counterpartUsername.charAt(0)}</span>
                 <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-2"><span className="truncate text-sm font-extrabold text-slate-900">@{row.counterpartUsername}</span>{row.unreadCount > 0 && <span className="size-2 shrink-0 rounded-full bg-blue-600" />}</span>
-                  <span className="mt-1 flex min-w-0 items-center gap-1 text-[10px] font-semibold text-blue-700"><Package className="size-3 shrink-0" /><span className="truncate">{row.listingTitle}</span></span>
+                  <span className="flex items-center gap-2"><span className="truncate text-sm font-extrabold text-slate-900">@{row.counterpartUsername}</span>{row.unreadCount > 0 && <span className="size-2 shrink-0 rounded-full bg-[#00a884]" />}</span>
+                  <span className="mt-1 flex min-w-0 items-center gap-1 text-[10px] font-semibold text-[#008069]"><Package className="size-3 shrink-0" /><span className="truncate">{row.listingTitle}</span></span>
                   <span className="mt-1 block truncate text-xs text-slate-500">{row.lastMessage || (sw ? 'Mazungumzo yameanzishwa' : 'Conversation started')}</span>
                 </span>
                 <span className="flex shrink-0 flex-col items-end gap-2">
@@ -122,7 +122,7 @@ export function MessagesInbox({ viewerId }: { viewerId: string }) {
           </div>
         ) : (
           <div className="px-6 py-14 text-center">
-            <span className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-blue-50 text-blue-700"><MessageCircle className="size-6" /></span>
+            <span className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-[#e7f8f3] text-[#008069]"><MessageCircle className="size-6" /></span>
             <h2 className="mt-4 text-base font-extrabold text-slate-900">{sw ? 'Bado huna mazungumzo' : 'No conversations yet'}</h2>
             <p className="mx-auto mt-2 max-w-sm text-xs leading-5 text-slate-500">{sw ? 'Fungua bidhaa sokoni na ubonyeze “Chat with Seller” kuanza mazungumzo.' : 'Open a marketplace listing and select “Chat with Seller” to start a conversation.'}</p>
             <Link className="mt-5 inline-flex min-h-10 items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-extrabold text-white transition hover:bg-blue-700" href="/"><Package className="size-4" />{sw ? 'Vinjari bidhaa' : 'Browse products'}</Link>
