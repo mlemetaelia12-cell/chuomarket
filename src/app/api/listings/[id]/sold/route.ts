@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 import { db } from '@/db';
-import { listings } from '@/db/schema';
+import { appNotifications, listings, messageConversations } from '@/db/schema';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
 
 export async function POST(
@@ -41,5 +41,17 @@ export async function POST(
     );
   }
 
+  const conversations = await db.select({ buyerId: messageConversations.buyerId })
+    .from(messageConversations)
+    .where(eq(messageConversations.listingId, id));
+  if (conversations.length) {
+    await db.insert(appNotifications).values(conversations.map((row) => ({
+      userId: row.buyerId,
+      kind: 'listing_update',
+      title: 'Product marked as sold',
+      message: 'The seller marked the item you discussed as sold.',
+      href: `/messages`,
+    })));
+  }
   return NextResponse.json({ ok: true });
 }
