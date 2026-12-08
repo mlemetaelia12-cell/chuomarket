@@ -16,6 +16,7 @@ const actionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('delete_listing'), listingId: z.string().uuid() }),
   z.object({ action: z.literal('delete_community_post'), postId: z.string().uuid() }),
   z.object({ action: z.literal('ban_user'), userId: z.string().uuid() }),
+  z.object({ action: z.literal('delete_user'), userId: z.string().uuid(), confirmUsername: z.string().min(3).max(32) }),
   z.object({ action: z.literal('unban_user'), userId: z.string().uuid() }),
   z.object({ action: z.literal('suspend_user'), userId: z.string().uuid(), durationDays: z.number().int().min(1).max(90) }),
   z.object({
@@ -163,7 +164,7 @@ export async function POST(request: Request) {
   const parsed = actionSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: 'invalid_request' }, { status: 400 });
   const data = parsed.data;
-  const superOnly = ['update_plan', 'set_role', 'reset_password'].includes(data.action);
+  const superOnly = ['update_plan', 'set_role', 'reset_password', 'delete_user'].includes(data.action);
   if (superOnly && actor.role !== 'superadmin')
     return NextResponse.json({ error: 'forbidden' }, { status: 403 });
 
@@ -195,6 +196,42 @@ export async function POST(request: Request) {
       ? NextResponse.json({ ok: true })
       : NextResponse.json({ error: 'not_found' }, { status: 404 });
   }
+  if (data.action === 'delete_user') {
+    const target = await db.query.users.findFirst({ where: eq(users.id, data.userId) });
+    if (
+      actor.role !== 'superadmin' ||
+      !target ||
+      target.role === 'superadmin' ||
+      target.authUserId === actor.id ||
+      data.confirmUsername !== target.username
+    ) {
+      return NextResponse.json({ error: 'not_allowed' }, { status: 403 });
+    }
+
+    // Soft-delete only: disable both identity layers and hide active listings.
+    // Never delete orders, receipts, payment references, or marketplace history.
+    await db.update(users)
+      .set({ banned: true, updatedAt: new Date() })
+      .where(eq(users.id, target.id));
+
+    if (target.authUserId) {
+      await db.update(authUsers)
+        .set({
+          banned: true,
+          banReason: 'ACCOUNT_ARCHIVED_BY_SUPERADMIN',
+          banExpires: null,
+          updatedAt: new Date(),
+        })
+        .where(eq(authUsers.id, target.authUserId));
+    }
+
+    await db.update(listings)
+      .set({ status: 'hidden', updatedAt: new Date() })
+      .where(eq(listings.ownerId, target.id));
+
+    return NextResponse.json({ ok: true, archived: true });
+  }
+
   if (data.action === 'ban_user' || data.action === 'unban_user' || data.action === 'suspend_user') {
     const target = await db.query.users.findFirst({ where: eq(users.id, data.userId) });
     if (
@@ -206,6 +243,12 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'not_allowed' }, { status: 403 });
     }
 
+    if (data.action === 'unban_user' && target.authUserId) {
+      const identity = await db.query.authUsers.findFirst({ where: eq(authUsers.id, target.authUserId) });
+      if (identity?.banReason === 'ACCOUNT_ARCHIVED_BY_SUPERADMIN') {
+        return NextResponse.json({ error: 'account_archived' }, { status: 409 });
+      }
+    }
     const banned = data.action !== 'unban_user';
     const banExpires = data.action === 'suspend_user'
       ? new Date(Date.now() + data.durationDays * 24 * 60 * 60 * 1000)

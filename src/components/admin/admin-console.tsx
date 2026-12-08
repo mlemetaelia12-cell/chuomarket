@@ -96,6 +96,8 @@ export function AdminConsole({ superadmin }: { superadmin: boolean }) {
         suspensionDuration: 'Muda wa kusimamisha',
         suspendedUntil: 'Imesimamishwa hadi',
         permanentBan: 'Zuio la kudumu',
+        archiveAccount: 'Ondoa akaunti (hifadhi historia)',
+        confirmArchive: 'Andika username hii kuthibitisha kuondoa akaunti: ',
         confirmListing: 'Una uhakika unataka kufuta tangazo hili kabisa?',
         confirmPost: 'Una uhakika unataka kufuta chapisho hili kabisa?',
         overview: 'Muhtasari wa jukwaa',
@@ -143,6 +145,8 @@ export function AdminConsole({ superadmin }: { superadmin: boolean }) {
         suspensionDuration: 'Suspension duration',
         suspendedUntil: 'Suspended until',
         permanentBan: 'Permanent ban',
+        archiveAccount: 'Archive account (keep history)',
+        confirmArchive: 'Type this username to confirm account removal: ',
         confirmListing: 'Permanently remove this listing?',
         confirmPost: 'Permanently remove this community post?',
         overview: 'Platform overview',
@@ -536,9 +540,19 @@ export function AdminConsole({ superadmin }: { superadmin: boolean }) {
                       )}
                       {superadmin && (
                         <p className="w-full text-xs text-slate-500" role="note">
-                          {sw
-                            ? 'Ufutaji wa akaunti umezimwa kwa sasa ili kuhifadhi historia ya miamala na rekodi za kisheria.'
-                            : 'Account deletion is temporarily disabled to preserve payment history and required records.'}
+                          <button
+                            className="inline-flex min-h-9 items-center rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-800 hover:bg-rose-100 disabled:opacity-50"
+                            disabled={busy || isActiveSuspension}
+                            onClick={() => {
+                              const typed = window.prompt(copy.confirmArchive + user.username);
+                              if (typed === user.username) {
+                                void run({ action: 'delete_user', userId: user.id, confirmUsername: typed });
+                              }
+                            }}
+                            type="button"
+                          >
+                            {copy.archiveAccount}
+                          </button>
                         </p>
                       )}
                     </div>
