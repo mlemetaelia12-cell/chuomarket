@@ -12,6 +12,7 @@ type BrellCardProps = {
   swahili: boolean;
   renewLabel: string;
   showRenew?: boolean;
+  freePlan?: boolean;
 };
 
 export function BrellCard({
@@ -23,6 +24,7 @@ export function BrellCard({
   swahili,
   renewLabel,
   showRenew = true,
+  freePlan = false,
 }: BrellCardProps) {
   const locale = swahili ? 'sw-TZ' : 'en-TZ';
 
@@ -44,7 +46,7 @@ export function BrellCard({
           </div>
           <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-200/25 bg-emerald-300/15 px-2.5 py-1.5 text-[9px] font-extrabold uppercase tracking-wider text-emerald-100 backdrop-blur-md">
             <span className="size-1.5 animate-pulse rounded-full bg-emerald-300 shadow-[0_0_9px_rgba(110,231,183,.95)]" />
-            {swahili ? 'Inatumika' : 'Active'}
+            {freePlan ? (swahili ? 'BURE' : 'FREE') : (swahili ? 'Inatumika' : 'Active')}
           </span>
         </div>
 
@@ -68,15 +70,15 @@ export function BrellCard({
         <div className="relative mt-6 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-white/15 pt-4 sm:grid-cols-3">
           <div className="min-w-0">
             <p className="text-[8px] font-bold uppercase tracking-[0.16em] text-white/45">{swahili ? 'IMEANZA' : 'STARTED'}</p>
-            <p className="mt-1 truncate text-xs font-bold text-white/90">{startsAt.toLocaleDateString(locale)}</p>
+            <p className="mt-1 truncate text-xs font-bold text-white/90">{freePlan ? '—' : startsAt.toLocaleDateString(locale)}</p>
           </div>
           <div className="min-w-0">
             <p className="text-[8px] font-bold uppercase tracking-[0.16em] text-white/45">{swahili ? 'INAISHA' : 'EXPIRES'}</p>
-            <p className="mt-1 truncate text-xs font-bold text-white/90">{expiresAt.toLocaleDateString(locale)}</p>
+            <p className="mt-1 truncate text-xs font-bold text-white/90">{freePlan ? '—' : expiresAt.toLocaleDateString(locale)}</p>
           </div>
           <div className="col-span-2 sm:col-span-1">
             <p className="text-[8px] font-bold uppercase tracking-[0.16em] text-white/45">{swahili ? 'SIKU ZILIZOBAKI' : 'DAYS LEFT'}</p>
-            <p className="mt-1 text-lg font-black leading-none text-cyan-100 tabular-nums">{daysRemaining}</p>
+            <p className="mt-1 text-lg font-black leading-none text-cyan-100 tabular-nums">{freePlan ? '—' : daysRemaining}</p>
           </div>
         </div>
 
@@ -85,8 +87,8 @@ export function BrellCard({
             <div className="brell-card-progress h-full rounded-full" style={{ width: `${progress}%` }} />
           </div>
           <div className="mt-2 flex items-center justify-between gap-3 text-[9px] font-semibold text-white/60">
-            <span>{swahili ? 'Muda uliobaki' : 'Remaining validity'}</span>
-            <span className="text-cyan-100">{progress}%</span>
+            <span>{freePlan ? (swahili ? 'Hali ya akaunti' : 'Account status') : (swahili ? 'Muda uliobaki' : 'Remaining validity')}</span>
+            <span className="text-cyan-100">{freePlan ? '—' : `${progress}%`}</span>
           </div>
         </div>
 
@@ -104,10 +106,12 @@ export function BrellCard({
           <p className="mt-4 text-[9px] font-black uppercase tracking-[0.18em] text-sky-800">
             {swahili ? 'UHALALI WA KIFURUSHI' : 'PACKAGE VALIDITY'}
           </p>
-          <p className="mt-1 text-3xl font-black tracking-tight text-slate-900 tabular-nums">{daysRemaining}</p>
-          <p className="text-xs font-semibold text-slate-500">{swahili ? 'siku zimebaki' : 'days remaining'}</p>
+          <p className="mt-1 text-3xl font-black tracking-tight text-slate-900 tabular-nums">{freePlan ? (swahili ? 'FREE' : 'FREE') : daysRemaining}</p>
+          <p className="text-xs font-semibold text-slate-500">{freePlan ? (swahili ? 'Mpango wa bure' : 'Free plan') : (swahili ? 'siku zimebaki' : 'days remaining')}</p>
           <p className="mt-3 text-xs leading-5 text-slate-500">
-            {swahili ? 'BrellCard yako itaendelea kufanya kazi hadi tarehe ya mwisho iliyoandikwa kwenye kadi.' : 'Your BrellCard stays active until the expiry date shown on the card.'}
+            {freePlan
+              ? (swahili ? 'Unaweza kuona BrellCard yako bila kulipia. Chagua kifurushi ili kufungua manufaa ya ziada.' : 'Your BrellCard is visible at no cost. Choose a package to unlock additional benefits.')
+              : (swahili ? 'BrellCard yako itaendelea kufanya kazi hadi tarehe ya mwisho iliyoandikwa kwenye kadi.' : 'Your BrellCard stays active until the expiry date shown on the card.')}
           </p>
         </div>
         {showRenew && (
