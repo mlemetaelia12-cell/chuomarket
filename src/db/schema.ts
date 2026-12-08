@@ -1580,7 +1580,6 @@ export const legalAcceptances = pgTable(
     ...timestamps(),
   },
   (t) => [
-    index('legal_acceptances_user_idx').on(t.userId),
     index('legal_acceptances_versions_idx').on(t.termsVersion, t.privacyVersion),
   ],
 );
