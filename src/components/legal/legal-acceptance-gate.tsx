@@ -71,7 +71,7 @@ export function LegalAcceptanceGate() {
     }
   }
 
-  if (status === 'guest' || status === 'accepted') return null;
+  if (publicPage || status === 'guest' || status === 'accepted') return null;
 
   return (
     <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-slate-950/65 px-3 py-5 backdrop-blur-md">
