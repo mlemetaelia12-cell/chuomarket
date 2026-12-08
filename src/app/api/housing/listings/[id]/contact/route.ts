@@ -4,11 +4,13 @@ import { db } from '@/db';
 import { housingListings, users } from '@/db/schema';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
 import { enforceRateLimit } from '@/lib/rate-limit';
+import { hasAcceptedCurrentLegalTerms } from '@/lib/legal';
 
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
   if (!(await enforceRateLimit(request, 'housing-contact', 20, 3600))) return NextResponse.json({ error: 'rate_limited' }, { status: 429 });
   const viewer = await requireMarketplaceUser();
   if (!viewer) return NextResponse.json({ error: 'login_required' }, { status: 401 });
+  if (!(await hasAcceptedCurrentLegalTerms(viewer.id))) return NextResponse.json({ error: 'terms_required' }, { status: 428 });
   const { id } = await context.params;
   const [row] = await db.select({ title: housingListings.title, ownerId: housingListings.ownerId, whatsapp: users.whatsapp })
     .from(housingListings).innerJoin(users, eq(housingListings.ownerId, users.id))
