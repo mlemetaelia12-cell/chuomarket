@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { getPrivateR2Bucket, getR2Client } from '@/lib/r2';
+import { hasAcceptedCurrentLegalTerms } from '@/lib/legal';
 
 const schema = z.object({ contentType: z.literal('application/pdf'), size: z.number().int().positive().max(10 * 1024 * 1024) });
 
@@ -13,6 +14,9 @@ export async function POST(request: Request) {
   if (!(await enforceRateLimit(request, 'library-upload', 5, 3600))) return NextResponse.json({ error: 'rate_limited' }, { status: 429 });
   const user = await requireMarketplaceUser();
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+  if (!(await hasAcceptedCurrentLegalTerms(user.id))) {
+    return NextResponse.json({ error: 'terms_required' }, { status: 428 });
+  }
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: 'invalid_upload' }, { status: 400 });
   const bucket = getPrivateR2Bucket();
