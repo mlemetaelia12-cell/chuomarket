@@ -249,6 +249,53 @@ export const users = pgTable(
 );
 
 // ============================================================
+// FOUNDING LAUNCH OFFER
+// ============================================================
+
+export const launchOfferCampaigns = pgTable(
+  'launch_offer_campaigns',
+  {
+    code: varchar('code', { length: 64 }).primaryKey(),
+    maxUsers: integer('max_users').notNull(),
+    freeListingsPerUser: integer('free_listings_per_user').notNull(),
+    active: boolean('active').notNull().default(true),
+    ...timestamps(),
+  },
+  (t) => [
+    check('launch_offer_campaigns_max_users_check', sql`${t.maxUsers} > 0`),
+    check('launch_offer_campaigns_free_listings_check', sql`${t.freeListingsPerUser} > 0`),
+  ],
+);
+
+export const launchOfferEnrollments = pgTable(
+  'launch_offer_enrollments',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    campaignCode: varchar('campaign_code', { length: 64 })
+      .notNull()
+      .references(() => launchOfferCampaigns.code, { onDelete: 'restrict' }),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+    slotNumber: integer('slot_number').notNull(),
+    freeListingsUsed: integer('free_listings_used').notNull().default(0),
+    enrolledAt: timestamp('enrolled_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('launch_offer_enrollments_campaign_user_unique').on(
+      t.campaignCode,
+      t.userId,
+    ),
+    uniqueIndex('launch_offer_enrollments_campaign_slot_unique').on(
+      t.campaignCode,
+      t.slotNumber,
+    ),
+    index('launch_offer_enrollments_user_idx').on(t.userId),
+    check('launch_offer_enrollments_used_check', sql`${t.freeListingsUsed} >= 0 AND ${t.freeListingsUsed} <= 5`),
+  ],
+);
+
+// ============================================================
 // SELLER PLANS
 // ============================================================
 
