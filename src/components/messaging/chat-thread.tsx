@@ -132,8 +132,8 @@ export function ChatThread({ conversationId }: { conversationId: string }) {
     initialScrollDone.current = true;
   }, [messages.length]);
 
-  async function send(payload: Record<string, string>, allowBusy = false) {
-    if (busy && !allowBusy) return;
+  async function send(payload: Record<string, string>, allowBusy = false): Promise<boolean> {
+    if (busy && !allowBusy) return false;
     setBusy(true);
     setError('');
     try {
@@ -146,8 +146,10 @@ export function ChatThread({ conversationId }: { conversationId: string }) {
       if (!response.ok) throw new Error(result.error || 'send_failed');
       await load(true);
       setProductPickerOpen(false);
+      return true;
     } catch (sendError) {
       setError(sendError instanceof Error ? sendError.message : (sw ? 'Ujumbe haukutumwa.' : 'Message was not sent.'));
+      return false;
     } finally {
       setBusy(false);
     }
@@ -158,7 +160,8 @@ export function ChatThread({ conversationId }: { conversationId: string }) {
     const text = draft.trim();
     if (!text || busy) return;
     setDraft('');
-    await send({ kind: 'text', body: text });
+    const sent = await send({ kind: 'text', body: text });
+    if (!sent) setDraft((current) => current ? `${text}\n${current}` : text);
   }
 
   async function uploadPhoto(file: File | undefined) {
