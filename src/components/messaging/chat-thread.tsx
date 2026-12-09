@@ -52,10 +52,12 @@ function messageDayKey(value: string): string {
 function messageDayLabel(value: string, locale: string): string {
   const date = new Date(value);
   const today = new Date();
-  const yesterday = new Date();
+  const todayKey = `${today.getFullYear()}-${today.getMonth()}-${today.getDate()}`;
+  const yesterday = new Date(today);
   yesterday.setDate(today.getDate() - 1);
-  if (messageDayKey(value) === messageDayKey(today.toISOString())) return locale === 'sw' ? 'Leo' : 'Today';
-  if (messageDayKey(value) === messageDayKey(yesterday.toISOString())) return locale === 'sw' ? 'Jana' : 'Yesterday';
+  const yesterdayKey = `${yesterday.getFullYear()}-${yesterday.getMonth()}-${yesterday.getDate()}`;
+  if (messageDayKey(value) === todayKey) return locale === 'sw' ? 'Leo' : 'Today';
+  if (messageDayKey(value) === yesterdayKey) return locale === 'sw' ? 'Jana' : 'Yesterday';
   return new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).format(date);
 }
 
