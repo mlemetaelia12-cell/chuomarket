@@ -2,7 +2,7 @@ import { and, desc, eq, gte, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { db } from '@/db';
-import { authUsers, chatMessages, communityPosts, listings, orders, plans, reports, users } from '@/db/schema';
+import { appNotifications, authUsers, chatMessages, communityPosts, listings, marketplaceTransactions, orders, plans, pushSubscriptions, reports, users } from '@/db/schema';
 import { getAdminActor } from '@/lib/admin';
 import { auth } from '@/lib/auth';
 import { enforceRateLimit } from '@/lib/rate-limit';
@@ -77,6 +77,13 @@ export async function GET() {
     .where(gte(reports.createdAt, sql`now() - interval '7 days'`));
   const [weeklyMessages] = await db.select({ count: sql<number>`count(*)::int` }).from(chatMessages)
     .where(gte(chatMessages.createdAt, sql`now() - interval '7 days'`));
+  const [pushEnabledUsers] = await db.select({ count: sql<number>`count(DISTINCT ${pushSubscriptions.userId})::int` }).from(pushSubscriptions);
+  const [activeTransactions] = await db.select({ count: sql<number>`count(*)::int` }).from(marketplaceTransactions)
+    .where(sql`${marketplaceTransactions.status} IN ('agreed', 'meeting_arranged')`);
+  const [completedTransactions] = await db.select({ count: sql<number>`count(*)::int` }).from(marketplaceTransactions)
+    .where(eq(marketplaceTransactions.status, 'completed'));
+  const [weeklyPriceAlerts] = await db.select({ count: sql<number>`count(*)::int` }).from(appNotifications)
+    .where(and(eq(appNotifications.kind, 'price_drop'), gte(appNotifications.createdAt, sql`now() - interval '7 days'`)));
   const popularCategories = await db.select({
     category: listings.category,
     count: sql<number>`count(*)::int`,
@@ -87,6 +94,10 @@ export async function GET() {
     activeSellers: activeSellers?.count ?? 0,
     publishedListings: publishedListings?.count ?? 0,
     openReports: openReports?.count ?? 0,
+    pushEnabledUsers: pushEnabledUsers?.count ?? 0,
+    activeTransactions: activeTransactions?.count ?? 0,
+    completedTransactions: completedTransactions?.count ?? 0,
+    weeklyPriceAlerts: weeklyPriceAlerts?.count ?? 0,
     popularCategories,
     weeklyActivity: {
       users: weeklyUsers?.count ?? 0,

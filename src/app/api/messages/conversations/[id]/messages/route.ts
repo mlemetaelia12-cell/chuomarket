@@ -9,6 +9,7 @@ import { requireMarketplaceUser } from '@/lib/marketplace-user';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
 import { getPrivateR2Bucket, getR2Client } from '@/lib/r2';
 import { hasAcceptedCurrentLegalTerms } from '@/lib/legal';
+import { sendPushToUser } from '@/lib/web-push';
 
 export const dynamic = 'force-dynamic';
 
@@ -110,6 +111,12 @@ export async function POST(request: Request, context: Context) {
     title,
     message,
     href: `/messages/${id}`,
+  });
+  await sendPushToUser(recipientId, {
+    title,
+    body: 'You received a new message in ChuoBasket.',
+    url: `/messages/${id}`,
+    tag: `message-${id}`,
   });
 
   return NextResponse.json({ message: created }, { status: 201 });

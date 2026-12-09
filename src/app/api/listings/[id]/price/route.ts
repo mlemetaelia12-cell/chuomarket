@@ -6,6 +6,7 @@ import { appNotifications, favorites, listings } from '@/db/schema';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
 import { hasAcceptedCurrentLegalTerms } from '@/lib/legal';
+import { sendPushToUsers } from '@/lib/web-push';
 
 const schema = z.object({ priceTsh: z.number().int().positive().max(1000000000) });
 type Context = { params: Promise<{ id: string }> };
@@ -46,13 +47,20 @@ export async function PATCH(request: Request, context: Context) {
   )).limit(500);
 
   if (savedBy.length) {
+    const alertMessage = `${current.title}: now TSh ${parsed.data.priceTsh.toLocaleString('en-TZ')} (was TSh ${current.priceTsh.toLocaleString('en-TZ')}).`;
     await db.insert(appNotifications).values(savedBy.map((item) => ({
       userId: item.userId,
       kind: 'price_drop',
       title: 'A saved item just dropped in price',
-      message: `${current.title}: now TSh ${parsed.data.priceTsh.toLocaleString('en-TZ')} (was TSh ${current.priceTsh.toLocaleString('en-TZ')}).`,
+      message: alertMessage,
       href: `/listing/${id}`,
     })));
+    await sendPushToUsers(savedBy.map((item) => item.userId), {
+      title: 'ChuoBasket · price drop',
+      body: alertMessage,
+      url: `/listing/${id}`,
+      tag: `price-drop-${id}`,
+    });
   }
 
   return NextResponse.json({ ok: true, listing: updated, notified: savedBy.length });

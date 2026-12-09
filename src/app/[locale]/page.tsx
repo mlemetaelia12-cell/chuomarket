@@ -56,8 +56,10 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
   const selectedUniversity = universities.find((item) => item.slug === params.university);
   const minPrice = params.min && /^[0-9]+$/.test(params.min) ? Number(params.min) : undefined;
   const maxPrice = params.max && /^[0-9]+$/.test(params.max) ? Number(params.max) : undefined;
-  const sort: 'newest' | 'price_asc' | 'price_desc' =
-    params.sort === 'price_asc' || params.sort === 'price_desc' ? params.sort : 'newest';
+  const requestedSort = params.sort === 'newest' || params.sort === 'price_asc' || params.sort === 'price_desc' || params.sort === 'recommended'
+    ? params.sort
+    : null;
+  const sort: 'recommended' | 'newest' | 'price_asc' | 'price_desc' = requestedSort ?? (user ? 'recommended' : 'newest');
   const page = Math.max(1, Math.min(50, Number(params.page) || 1));
 
   const pageSize = 12;
@@ -76,12 +78,45 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
   const where = and(...conditions);
   const featuredPriority = desc(sql`(${listings.featuredUntil} > now())`);
   const boostedRecency = sql`coalesce(${listings.boostedAt}, ${listings.createdAt}) desc`;
+  const recommendationScore = user
+    ? sql<number>`(
+        COALESCE((
+          SELECT COUNT(*)::int
+          FROM public.user_listing_events AS viewer_event
+          INNER JOIN public.listings AS viewed_listing ON viewed_listing.id = viewer_event.listing_id
+          WHERE viewer_event.user_id = ${user.id}
+            AND viewer_event.event_type = 'view'
+            AND viewer_event.created_at >= now() - interval '45 days'
+            AND viewed_listing.category = ${listings.category}
+        ), 0) * 2
+        + COALESCE((
+          SELECT COUNT(*)::int
+          FROM public.favorites AS favorite
+          INNER JOIN public.listings AS favorite_listing ON favorite_listing.id = favorite.listing_id
+          WHERE favorite.user_id = ${user.id}
+            AND favorite_listing.category = ${listings.category}
+        ), 0) * 5
+        + CASE
+            WHEN ${user.universityId} IS NOT NULL AND ${listings.universityId} = ${user.universityId} THEN 4
+            ELSE 0
+          END
+        + CASE WHEN ${listings.featuredUntil} > now() THEN 1 ELSE 0 END
+      )`
+    : sql<number>`0`;
+
   const orderBy =
     sort === 'price_asc'
       ? [featuredPriority, sql`${listings.priceTsh} asc`, boostedRecency]
       : sort === 'price_desc'
         ? [featuredPriority, sql`${listings.priceTsh} desc`, boostedRecency]
-        : [featuredPriority, boostedRecency];
+        : sort === 'recommended' && user
+          ? [
+              sql`${recommendationScore} desc`,
+              featuredPriority,
+              boostedRecency,
+              sql`md5(${user.id}::text || ${listings.id}::text || current_date::text) asc`,
+            ]
+          : [featuredPriority, boostedRecency];
 
   const featuredConditions = [
     eq(listings.status, 'published'),
@@ -273,10 +308,10 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
         <div className="flex items-end justify-between gap-3">
           <div>
             <p className="text-[9px] font-black uppercase tracking-[0.17em] text-brand-700">
-              {isSwahili ? 'VITU VIPYA SOKONI' : 'FRESH FROM CAMPUS'}
+              {sort === 'recommended' && user ? (isSwahili ? 'VIMECHAGULIWA KWA AJILI YAKO' : 'PERSONALISED FOR YOU') : (isSwahili ? 'VITU VIPYA SOKONI' : 'FRESH FROM CAMPUS')}
             </p>
             <h2 className="mt-1 text-lg font-extrabold tracking-tight text-ink sm:text-xl">
-              {t('latest')}
+              {sort === 'recommended' && user ? (isSwahili ? 'Kwa ajili yako' : 'For you') : t('latest')}
             </h2>
           </div>
           <span className="text-[10px] font-semibold text-ink-muted">

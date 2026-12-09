@@ -8,6 +8,7 @@ import { getSession } from '@/lib/session';
 import { ProfileActions } from '@/components/auth/profile-actions';
 import { WhatsAppProfileForm } from '@/components/auth/whatsapp-profile-form';
 import { GrowthPanel } from '@/components/growth/growth-panel';
+import { PushNotificationSettings } from '@/components/notifications/push-notification-settings';
 
 import { db } from '@/db';
 import { listings, sellerReviews, sellerVerifications, userNotifications, users } from '@/db/schema';
@@ -186,6 +187,8 @@ export default async function ProfilePage() {
             ))}</div> : <p className="mt-3 rounded-xl bg-slate-50 p-4 text-center text-xs text-slate-500">{locale === 'sw' ? 'Bado hujapokea tathmini za muuzaji.' : 'You have not received any seller reviews yet.'}</p>}
           </div>
         </section>
+
+        <PushNotificationSettings />
 
         {/* WhatsApp profile */}
         <section className="rounded-[24px] border border-divider bg-white p-4 shadow-sm sm:p-5">

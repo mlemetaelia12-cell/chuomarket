@@ -61,10 +61,12 @@ export function MessagesInbox({ viewerId }: { viewerId: string }) {
     };
     document.addEventListener('visibilitychange', refreshWhenActive);
     window.addEventListener('focus', refreshWhenActive);
+    window.addEventListener('online', refreshWhenActive);
     return () => {
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', refreshWhenActive);
       window.removeEventListener('focus', refreshWhenActive);
+      window.removeEventListener('online', refreshWhenActive);
     };
   }, [load, viewerId]);
 
@@ -90,6 +92,10 @@ export function MessagesInbox({ viewerId }: { viewerId: string }) {
         </p>
       </header>
 
+      <div className="flex flex-wrap items-center gap-2 px-1">
+        <span className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[10px] font-bold text-slate-600">{rows.length} {sw ? 'mazungumzo' : 'conversations'}</span>
+        <span className="rounded-full border border-emerald-100 bg-emerald-50 px-3 py-1.5 text-[10px] font-bold text-emerald-800">{rows.reduce((sum, row) => sum + row.unreadCount, 0)} {sw ? 'ujumbe mpya' : 'unread messages'}</span>
+      </div>
       <SocialTabs active="messages" />
 
       <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[22px] border border-slate-200 bg-white shadow-sm">
@@ -121,8 +127,8 @@ export function MessagesInbox({ viewerId }: { viewerId: string }) {
         ) : visible.length > 0 ? (
           <div className="divide-y divide-slate-100">
             {visible.map((row) => (
-              <Link className="group flex min-w-0 items-center gap-3 px-3 py-4 transition hover:bg-[#f5f6f6] sm:px-5" href={`/messages/${row.id}`} key={row.id}>
-                <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-[#dfe5e7] text-lg font-black uppercase text-[#54656f] shadow-sm">{row.counterpartUsername.charAt(0)}</span>
+              <Link className="group flex min-w-0 items-center gap-3 px-3 py-4 transition hover:bg-emerald-50/50 focus-visible:bg-emerald-50/60 focus-visible:outline-none sm:px-5" href={`/messages/${row.id}`} key={row.id}>
+                <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#0b7668] to-[#147fba] text-lg font-black uppercase text-white shadow-sm">{row.counterpartUsername.charAt(0)}</span>
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-2"><span className="truncate text-sm font-extrabold text-slate-900">@{row.counterpartUsername}</span>{row.unreadCount > 0 && <span className="size-2 shrink-0 rounded-full bg-[#00a884]" />}</span>
                   <span className="mt-1 flex min-w-0 items-center gap-1 text-[10px] font-semibold text-[#008069]"><Package className="size-3 shrink-0" /><span className="truncate">{row.listingTitle}</span></span>
