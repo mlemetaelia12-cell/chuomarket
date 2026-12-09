@@ -1681,6 +1681,47 @@ export const legalAcceptances = pgTable(
   ],
 );
 
+
+export const pushSubscriptions = pgTable(
+  'push_subscriptions',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    endpoint: text('endpoint').notNull().unique(),
+    p256dh: text('p256dh').notNull(),
+    auth: text('auth').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('push_subscriptions_user_idx').on(t.userId)],
+);
+
+export const marketplaceTransactions = pgTable(
+  'marketplace_transactions',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    conversationId: uuid('conversation_id').notNull().unique().references(() => messageConversations.id, { onDelete: 'cascade' }),
+    listingId: uuid('listing_id').notNull().references(() => listings.id, { onDelete: 'cascade' }),
+    buyerId: uuid('buyer_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    sellerId: uuid('seller_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    status: varchar('status', { length: 24 }).notNull().default('agreed'),
+    meetingPlace: varchar('meeting_place', { length: 180 }),
+    meetingAt: timestamp('meeting_at', { withTimezone: true }),
+    buyerCompletedAt: timestamp('buyer_completed_at', { withTimezone: true }),
+    sellerCompletedAt: timestamp('seller_completed_at', { withTimezone: true }),
+    completedAt: timestamp('completed_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('marketplace_transactions_buyer_created_idx').on(t.buyerId, t.createdAt),
+    index('marketplace_transactions_seller_created_idx').on(t.sellerId, t.createdAt),
+    index('marketplace_transactions_status_updated_idx').on(t.status, t.updatedAt),
+    check('marketplace_transactions_status_check', sql`${t.status} IN ('agreed', 'meeting_arranged', 'completed', 'cancelled')`),
+    check('marketplace_transactions_participants_check', sql`${t.buyerId} <> ${t.sellerId}`),
+  ],
+);
+
 // ============================================================
 // EXPORTS
 // ============================================================

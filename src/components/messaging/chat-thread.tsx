@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useLocale } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import { ChatPriceNegotiation } from '@/components/messaging/chat-price-negotiation';
+import { TransactionPanel } from '@/components/transactions/transaction-panel';
 import { ArrowLeft, ImagePlus, LoaderCircle, MoreHorizontal, Package, Paperclip, Send, ShieldCheck, X } from 'lucide-react';
 
 type ChatMessage = {
@@ -283,6 +284,10 @@ export function ChatThread({ conversationId }: { conversationId: string }) {
           </div>
         )}
       </section>
+
+      {!conversation.isWanted && conversation.listingId && (
+        <TransactionPanel conversationId={conversationId} listingId={conversation.listingId} currentUserId={currentUserId} />
+      )}
 
       <ChatPriceNegotiation conversationId={conversationId} currentUserId={currentUserId} />
 

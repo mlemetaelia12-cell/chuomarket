@@ -7,6 +7,7 @@ import { Plus_Jakarta_Sans } from 'next/font/google';
 import { notFound } from 'next/navigation';
 
 import { AppSplashScreen } from '@/components/branding/app-splash-screen';
+import { PwaRuntime } from '@/components/pwa/pwa-runtime';
 import { LegalAcceptanceGate } from '@/components/legal/legal-acceptance-gate';
 import { UniversityGate } from '@/components/auth/university-gate';
 import { BottomNavigation } from '@/components/navigation/bottom-navigation';
@@ -87,6 +88,7 @@ export default async function LocaleLayout({ children, params }: LocaleLayoutPro
         className={`${plusJakartaSans.variable} min-h-screen bg-canvas font-sans text-ink antialiased`}
       >
         <NextIntlClientProvider messages={messages}>
+          <PwaRuntime />
           <AppSplashScreen />
           <UniversityGate />
           <LegalAcceptanceGate />

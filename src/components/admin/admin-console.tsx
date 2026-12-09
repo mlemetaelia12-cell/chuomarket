@@ -27,6 +27,10 @@ type AdminData = {
     activeSellers: number;
     publishedListings: number;
     openReports: number;
+    pushEnabledUsers: number;
+    activeTransactions: number;
+    completedTransactions: number;
+    weeklyPriceAlerts: number;
     popularCategories: { category: string; count: number }[];
     weeklyActivity: { users: number; listings: number; reports: number; messages: number };
   };
@@ -256,6 +260,14 @@ export function AdminConsole({ superadmin }: { superadmin: boolean }) {
               [sw ? 'Matangazo hai' : 'Live listings', data.analytics.publishedListings, 'bg-blue-50 text-blue-700'],
               [sw ? 'Ripoti wazi' : 'Open reports', data.analytics.openReports, 'bg-rose-50 text-rose-700'],
               [sw ? 'Ujumbe · siku 7' : 'Messages · 7 days', data.analytics.weeklyActivity.messages, 'bg-violet-50 text-violet-700'],
+            ].map(([label, value, tone]) => <article className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4" key={String(label)}><p className="text-[9px] font-bold text-slate-500">{label}</p><p className="mt-1 text-2xl font-black tabular-nums text-slate-900">{Number(value).toLocaleString('en-TZ')}</p><span className={`mt-2 inline-flex rounded-full px-2 py-1 text-[8px] font-extrabold ${tone}`}>{sw ? 'Takwimu' : 'Metric'}</span></article>)}
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {[
+              [sw ? 'Push notifications' : 'Push subscribers', data.analytics.pushEnabledUsers, 'bg-cyan-50 text-cyan-800'],
+              [sw ? 'Miamala inayoendelea' : 'Active transactions', data.analytics.activeTransactions, 'bg-amber-50 text-amber-800'],
+              [sw ? 'Miamala iliyokamilika' : 'Completed transactions', data.analytics.completedTransactions, 'bg-emerald-50 text-emerald-800'],
+              [sw ? 'Tahadhari za bei · siku 7' : 'Price alerts · 7 days', data.analytics.weeklyPriceAlerts, 'bg-violet-50 text-violet-800'],
             ].map(([label, value, tone]) => <article className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4" key={String(label)}><p className="text-[9px] font-bold text-slate-500">{label}</p><p className="mt-1 text-2xl font-black tabular-nums text-slate-900">{Number(value).toLocaleString('en-TZ')}</p><span className={`mt-2 inline-flex rounded-full px-2 py-1 text-[8px] font-extrabold ${tone}`}>{sw ? 'Takwimu' : 'Metric'}</span></article>)}
           </div>
           <div className="grid gap-3 lg:grid-cols-[1fr_1fr]">
