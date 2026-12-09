@@ -23,8 +23,8 @@ export async function POST(request: Request) {
   if (!bucket) return NextResponse.json({ error: 'private_storage_not_configured' }, { status: 503 });
   try {
     const objectKey = `library/${user.id}/${randomUUID()}.pdf`;
-    const command = new PutObjectCommand({ Bucket: bucket, Key: objectKey, ContentType: 'application/pdf', ContentLength: parsed.data.size });
-    const uploadUrl = await getSignedUrl(getR2Client(), command, { expiresIn: 300 });
+    const command = new PutObjectCommand({ Bucket: bucket, Key: objectKey, ContentType: 'application/pdf' });
+    const uploadUrl = await getSignedUrl(getR2Client(), command, { expiresIn: 300, signableHeaders: new Set(['content-type']) });
     return NextResponse.json({ uploadUrl, objectKey }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     console.error('Library file signing failed.', error);
