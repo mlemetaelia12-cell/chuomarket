@@ -25,6 +25,8 @@ import {
 
 import { db } from '@/db';
 import {
+  launchOfferCampaigns,
+  launchOfferEnrollments,
   listingStats,
   listings,
   orders,
@@ -56,7 +58,7 @@ export default async function MyListingsPage() {
 
   const now = new Date();
 
-  const [rows, activePlans, openReports, recentPayments] =
+  const [rows, activePlans, openReports, recentPayments, launchOfferRows] =
     await Promise.all([
       // Seller listings and statistics.
       db
@@ -156,9 +158,31 @@ export default async function MyListingsPage() {
         .where(eq(orders.userId, user.id))
         .orderBy(desc(orders.createdAt))
         .limit(3),
+
+      // Founding 100 allowance and progress for this seller.
+      db
+        .select({
+          slotNumber: launchOfferEnrollments.slotNumber,
+          freeListingsUsed: launchOfferEnrollments.freeListingsUsed,
+          freeListingsPerUser: launchOfferCampaigns.freeListingsPerUser,
+          maxUsers: launchOfferCampaigns.maxUsers,
+        })
+        .from(launchOfferEnrollments)
+        .innerJoin(
+          launchOfferCampaigns,
+          eq(launchOfferEnrollments.campaignCode, launchOfferCampaigns.code),
+        )
+        .where(
+          and(
+            eq(launchOfferEnrollments.userId, user.id),
+            eq(launchOfferEnrollments.campaignCode, 'founding-100'),
+          ),
+        )
+        .limit(1),
     ]);
 
   const currentPlan = activePlans[0];
+  const launchOffer = launchOfferRows[0];
 
   const daysRemaining = currentPlan
     ? Math.max(
@@ -316,6 +340,42 @@ export default async function MyListingsPage() {
           startsAt={currentPlan?.startsAt ?? now}
           swahili={locale === 'sw'}
         />
+
+        {launchOffer && (
+          <section className="rounded-[22px] border border-amber-200 bg-gradient-to-r from-amber-50 via-white to-pink-50 p-4 shadow-sm sm:p-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="text-[9px] font-black uppercase tracking-[0.18em] text-amber-800">
+                  {locale === 'sw' ? 'OFa YA WANACHAMA 100 WA KWANZA' : 'FOUNDING 100 MEMBER BENEFIT'}
+                </p>
+                <h2 className="mt-1 text-base font-black text-slate-950">
+                  {locale === 'sw' ? 'Haki yako ya bidhaa tano bure' : 'Your five free product listings'}
+                </h2>
+                <p className="mt-1 text-xs leading-5 text-slate-600">
+                  {locale === 'sw'
+                    ? `Upo nafasi ya ${launchOffer.slotNumber} kati ya ${launchOffer.maxUsers}. Umetumia ${launchOffer.freeListingsUsed} kati ya ${launchOffer.freeListingsPerUser}; umebakiza ${Math.max(0, launchOffer.freeListingsPerUser - launchOffer.freeListingsUsed)}.`
+                    : `You are founding member #${launchOffer.slotNumber} of ${launchOffer.maxUsers}. You have used ${launchOffer.freeListingsUsed} of ${launchOffer.freeListingsPerUser} free listings; ${Math.max(0, launchOffer.freeListingsPerUser - launchOffer.freeListingsUsed)} remain.`}
+                </p>
+              </div>
+              <span className="rounded-xl border border-amber-200 bg-white px-3 py-2 text-sm font-black tabular-nums text-amber-900">
+                {Math.max(0, launchOffer.freeListingsPerUser - launchOffer.freeListingsUsed)} / {launchOffer.freeListingsPerUser}
+              </span>
+            </div>
+            <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-amber-100" aria-hidden="true">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-amber-500 to-pink-500"
+                style={{ width: `${(launchOffer.freeListingsUsed / launchOffer.freeListingsPerUser) * 100}%` }}
+              />
+            </div>
+            {launchOffer.freeListingsUsed >= launchOffer.freeListingsPerUser && (
+              <p className="mt-2 text-[10px] font-semibold text-slate-600">
+                {locale === 'sw'
+                  ? 'Umetumia haki zote tano za ofa. Unaweza kuendelea kwa kuchagua mpango wa muuzaji.'
+                  : 'You have used all five offer listings. Choose a seller plan to publish more.'}
+              </p>
+            )}
+          </section>
+        )}
 
         {/* Ending soon warning */}
         {endingSoon && (
