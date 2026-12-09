@@ -101,10 +101,14 @@ export async function POST(request: Request, context: Context) {
   });
   await db.update(messageConversations).set({ updatedAt: new Date() }).where(eq(messageConversations.id, id));
 
-  const title = parsed.data.kind === 'image' ? 'New photo message' : parsed.data.kind === 'product' ? 'Product shared with you' : 'New message';
+  const title = parsed.data.kind === 'image'
+    ? `${user.username} sent you a photo`
+    : parsed.data.kind === 'product'
+      ? `${user.username} shared a product`
+      : `New message from ${user.username}`;
   const message = parsed.data.kind === 'text'
     ? parsed.data.body.slice(0, 240)
-    : parsed.data.kind === 'image' ? 'You received a photo.' : 'A product was shared in your conversation.';
+    : parsed.data.kind === 'image' ? 'Sent you a photo.' : 'Shared a product with you.';
   await db.insert(appNotifications).values({
     userId: recipientId,
     kind: 'message',
@@ -114,9 +118,9 @@ export async function POST(request: Request, context: Context) {
   });
   await sendPushToUser(recipientId, {
     title,
-    body: 'You received a new message in ChuoBasket.',
+    body: message.slice(0, 180),
     url: `/messages/${id}`,
-    tag: `message-${id}`,
+    tag: `message-${created.id}`,
   });
 
   return NextResponse.json({ message: created }, { status: 201 });
