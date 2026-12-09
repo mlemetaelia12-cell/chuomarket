@@ -1,6 +1,32 @@
-import { BookOpenCheck, FileText, Headset, MessageCircle, ShieldCheck, ShoppingBag } from 'lucide-react';
+import type { Metadata } from 'next';
+import { BookOpenCheck, Building2, FileText, Headset, Info, Mail, MessageCircle, ShieldCheck, ShoppingBag } from 'lucide-react';
 import { Link } from '@/i18n/navigation';
 import { getLocale } from 'next-intl/server';
+
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getLocale();
+  const sw = locale === 'sw';
+  const title = sw ? 'Kituo cha Msaada cha ChuoBasket' : 'ChuoBasket Help Centre';
+  const description = sw
+    ? 'Pata msaada wa ChuoBasket, maelekezo ya usalama na mawasiliano rasmi ya Brell Company.'
+    : 'Get ChuoBasket support, safe-trading guidance and official Brell Company contact details.';
+
+  return {
+    title,
+    description,
+    alternates: {
+      canonical: `/${locale}/help`,
+      languages: { en: '/en/help', sw: '/sw/help' },
+    },
+    openGraph: {
+      type: 'website',
+      siteName: 'ChuoBasket',
+      title,
+      description,
+      url: `/${locale}/help`,
+    },
+  };
+}
 
 export default async function HelpPage() {
   const locale = await getLocale();
@@ -48,6 +74,13 @@ export default async function HelpPage() {
       description: sw ? 'Fahamu data tunazokusanya na namna ya kuomba taarifa zako.' : 'Understand the data we process and how to make a privacy request.',
       tone: 'from-pink-500 to-rose-700',
     },
+    {
+      href: '/about',
+      icon: Info,
+      title: sw ? 'Kuhusu ChuoBasket' : 'About ChuoBasket',
+      description: sw ? 'Fahamu jukwaa, kampuni inayoliendesha na huduma zake.' : 'Learn about the platform, its company and student services.',
+      tone: 'from-fuchsia-500 to-purple-700',
+    },
   ];
 
   return (
@@ -72,6 +105,48 @@ export default async function HelpPage() {
             </Link>
           );
         })}
+      </section>
+
+      <section className="rounded-[24px] border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+        <div className="flex items-center gap-3">
+          <span className="flex size-11 items-center justify-center rounded-2xl bg-violet-50 text-violet-700">
+            <Building2 className="size-5" />
+          </span>
+          <div>
+            <p className="text-[9px] font-black uppercase tracking-[0.18em] text-violet-700">
+              {sw ? 'MAWASILIANO RASMI' : 'OFFICIAL COMPANY CONTACT'}
+            </p>
+            <h2 className="mt-1 text-lg font-black text-slate-950">
+              {sw ? 'Brell Company' : 'Brell Company'}
+            </h2>
+          </div>
+        </div>
+        <p className="mt-3 text-xs leading-5 text-slate-600">
+          {sw
+            ? 'ChuoBasket inatengenezwa na kuendeshwa na Brell Company. Kwa msaada, maswali ya akaunti, taarifa au maombi ya faragha, tumia mawasiliano rasmi hapa chini.'
+            : 'ChuoBasket is developed and operated by Brell Company. For support, account questions, reports or privacy requests, use the official contacts below.'}
+        </p>
+        <p className="mt-3 text-xs font-bold text-slate-800">
+          {sw ? 'CEO na Mwanzilishi:' : 'CEO & Founder:'} Elijah Bernard Mlemeta
+        </p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <a
+            className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-800 transition hover:border-violet-300 hover:bg-violet-50"
+            href="mailto:buildwebtz@gmail.com"
+          >
+            <Mail className="size-4" />
+            buildwebtz@gmail.com
+          </a>
+          <a
+            className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#128C7E] px-3 py-2 text-xs font-bold text-white transition hover:bg-[#0e796d]"
+            href="https://wa.me/255784452159"
+            rel="noopener noreferrer"
+            target="_blank"
+          >
+            <MessageCircle className="size-4" />
+            WhatsApp +255 784 452 159
+          </a>
+        </div>
       </section>
 
       <aside className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs leading-5 text-amber-950">
