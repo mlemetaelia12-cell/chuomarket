@@ -4,6 +4,7 @@ import Image from 'next/image';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useLocale } from 'next-intl';
 import { Link } from '@/i18n/navigation';
+import { ChatPriceNegotiation } from '@/components/messaging/chat-price-negotiation';
 import { ArrowLeft, ImagePlus, LoaderCircle, MoreHorizontal, Package, Paperclip, Send, ShieldCheck, X } from 'lucide-react';
 
 type ChatMessage = {
@@ -21,7 +22,9 @@ type ChatMessage = {
 };
 type Conversation = {
   id: string;
-  listingId: string;
+  listingId: string | null;
+  wantedProductId: string | null;
+  isWanted: boolean;
   listingTitle: string;
   listingDescription: string;
   listingPriceTsh: number;
@@ -180,7 +183,7 @@ export function ChatThread({ conversationId }: { conversationId: string }) {
   }
 
   async function toggleReservation() {
-    if (!conversation || conversation.isBuyer || reservationBusy) return;
+    if (!conversation || !conversation.listingId || conversation.isWanted || conversation.isBuyer || reservationBusy) return;
 
     const nextReserved = !conversation.listingReserved;
     setReservationBusy(true);
@@ -211,7 +214,9 @@ export function ChatThread({ conversationId }: { conversationId: string }) {
   }
 
   const isOwn = (message: ChatMessage) => message.senderId === currentUserId;
-  const statusLabel = conversation.listingStatus === 'sold'
+  const statusLabel = conversation.isWanted
+    ? (sw ? 'OMBI LIMEUNGANISHWA' : 'WANTED REQUEST')
+    : conversation.listingStatus === 'sold'
     ? (sw ? 'IMEUZWA' : 'SOLD')
     : conversation.listingStatus === 'published' && conversation.listingReserved
       ? (sw ? 'IMEHIFADHIWA' : 'RESERVED')
@@ -243,12 +248,12 @@ export function ChatThread({ conversationId }: { conversationId: string }) {
       </header>
 
       <section className="shrink-0 border-b border-slate-100 bg-slate-50/70 px-3 py-3 sm:px-5">
-        <Link className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-2.5 transition hover:border-[#b7e4d8]" href={`/listing/${conversation.listingId}`}>
+        <Link className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-2.5 transition hover:border-[#b7e4d8]" href={conversation.listingId ? `/listing/${conversation.listingId}` : `/wanted/${conversation.wantedProductId}`}>
           {conversation.listingImage ? <Image alt={conversation.listingTitle} className="size-14 rounded-xl bg-slate-50 object-cover" height={56} src={conversation.listingImage} unoptimized width={56} /> : <span className="flex size-14 items-center justify-center rounded-xl bg-blue-50 text-[#008069]"><Package className="size-6" /></span>}
           <span className="min-w-0 flex-1"><span className="block truncate text-xs font-extrabold text-slate-900">{conversation.listingTitle}</span><span className="mt-1 block text-sm font-black text-[#008069]">TSh {conversation.listingPriceTsh.toLocaleString('en-TZ')}</span><span className="mt-0.5 block text-[9px] text-slate-400">{sw ? 'Bidhaa inayozungumziwa' : 'Product being discussed'}</span></span>
           <span className={`shrink-0 rounded-full px-2.5 py-1.5 text-[8px] font-black tracking-wide ${conversation.listingStatus === 'sold' ? 'bg-slate-100 text-slate-500' : conversation.listingReserved ? 'bg-amber-50 text-amber-700' : conversation.listingStatus === 'published' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>{statusLabel}</span>
         </Link>
-        {!conversation.isBuyer && conversation.listingStatus === 'published' && (
+        {Boolean(conversation.listingId) && !conversation.isWanted && !conversation.isBuyer && conversation.listingStatus === 'published' && (
           <div className="mt-2 flex justify-end">
             <button
               className={`inline-flex min-h-8 items-center justify-center rounded-lg border px-3 py-2 text-[10px] font-extrabold transition disabled:opacity-50 ${conversation.listingReserved ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-amber-200 bg-amber-50 text-amber-800'}`}
@@ -265,6 +270,8 @@ export function ChatThread({ conversationId }: { conversationId: string }) {
           </div>
         )}
       </section>
+
+      <ChatPriceNegotiation conversationId={conversationId} currentUserId={currentUserId} />
 
       <section
         aria-live="polite"

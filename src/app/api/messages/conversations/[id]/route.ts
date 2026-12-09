@@ -1,9 +1,9 @@
-import { and, asc, eq, isNull, ne, or } from 'drizzle-orm';
+import { and, asc, eq, isNull, ne, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { NextResponse } from 'next/server';
 
 import { db } from '@/db';
-import { chatMessages, listingImages, listings, messageConversations, universities, users } from '@/db/schema';
+import { chatMessages, listingImages, listings, messageConversations, universities, users, wantedProductOffers, wantedProducts } from '@/db/schema';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
 import { r2PublicUrl } from '@/lib/r2';
 import { hasAcceptedCurrentLegalTerms } from '@/lib/legal';
@@ -30,12 +30,14 @@ export async function GET(_request: Request, context: Context) {
     .select({
       id: messageConversations.id,
       listingId: listings.id,
-      listingTitle: listings.title,
-      listingDescription: listings.description,
-      listingPriceTsh: listings.priceTsh,
-      listingStatus: listings.status,
-      listingReserved: listings.isReserved,
-      listingMeetingPlace: listings.meetingPlace,
+      wantedProductId: wantedProducts.id,
+      isWanted: sql<boolean>`${messageConversations.wantedProductOfferId} IS NOT NULL`,
+      listingTitle: sql<string>`coalesce(${listings.title}, ${wantedProducts.title})`,
+      listingDescription: sql<string>`coalesce(${listings.description}, ${wantedProducts.description})`,
+      listingPriceTsh: sql<number>`coalesce(${listings.priceTsh}, ${wantedProductOffers.offeredPriceTsh})`,
+      listingStatus: sql<string>`coalesce(${listings.status}, ${wantedProducts.status})`,
+      listingReserved: sql<boolean>`coalesce(${listings.isReserved}, false)`,
+      listingMeetingPlace: sql<string>`coalesce(${listings.meetingPlace}, ${wantedProductOffers.sellerLocation}, ${wantedProducts.preferredLocation})`,
       listingImage: listingImages.fileUrl,
       buyerId: messageConversations.buyerId,
       sellerId: messageConversations.sellerId,
@@ -44,7 +46,9 @@ export async function GET(_request: Request, context: Context) {
       sellerUniversity: universities.acronym,
     })
     .from(messageConversations)
-    .innerJoin(listings, eq(messageConversations.listingId, listings.id))
+    .leftJoin(listings, eq(messageConversations.listingId, listings.id))
+    .leftJoin(wantedProductOffers, eq(messageConversations.wantedProductOfferId, wantedProductOffers.id))
+    .leftJoin(wantedProducts, eq(wantedProductOffers.requestId, wantedProducts.id))
     .innerJoin(buyer, eq(messageConversations.buyerId, buyer.id))
     .innerJoin(seller, eq(messageConversations.sellerId, seller.id))
     .leftJoin(universities, eq(seller.universityId, universities.id))

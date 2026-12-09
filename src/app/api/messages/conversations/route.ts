@@ -4,7 +4,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 
 import { db } from '@/db';
-import { listings, messageConversations, users } from '@/db/schema';
+import { listings, messageConversations, users, wantedProductOffers, wantedProducts } from '@/db/schema';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
 import { hasAcceptedCurrentLegalTerms } from '@/lib/legal';
@@ -26,10 +26,12 @@ export async function GET() {
     .select({
       id: messageConversations.id,
       listingId: listings.id,
-      listingTitle: listings.title,
-      listingPriceTsh: listings.priceTsh,
-      listingStatus: listings.status,
-      listingReserved: listings.isReserved,
+      wantedProductId: wantedProducts.id,
+      isWanted: sql<boolean>`${messageConversations.wantedProductOfferId} IS NOT NULL`,
+      listingTitle: sql<string>`coalesce(${listings.title}, ${wantedProducts.title})`,
+      listingPriceTsh: sql<number>`coalesce(${listings.priceTsh}, ${wantedProductOffers.offeredPriceTsh})`,
+      listingStatus: sql<string>`coalesce(${listings.status}, ${wantedProducts.status})`,
+      listingReserved: sql<boolean>`coalesce(${listings.isReserved}, false)`,
       buyerId: messageConversations.buyerId,
       sellerId: messageConversations.sellerId,
       buyerUsername: buyer.username,
@@ -60,7 +62,9 @@ export async function GET() {
       )`,
     })
     .from(messageConversations)
-    .innerJoin(listings, eq(messageConversations.listingId, listings.id))
+    .leftJoin(listings, eq(messageConversations.listingId, listings.id))
+    .leftJoin(wantedProductOffers, eq(messageConversations.wantedProductOfferId, wantedProductOffers.id))
+    .leftJoin(wantedProducts, eq(wantedProductOffers.requestId, wantedProducts.id))
     .innerJoin(buyer, eq(messageConversations.buyerId, buyer.id))
     .innerJoin(seller, eq(messageConversations.sellerId, seller.id))
     .where(or(eq(messageConversations.buyerId, user.id), eq(messageConversations.sellerId, user.id)))
