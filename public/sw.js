@@ -1,5 +1,5 @@
 /* ChuoBasket service worker: push + safe offline fallback only. */
-const CACHE_NAME = 'chuobasket-offline-v3';
+const CACHE_NAME = 'chuobasket-offline-v4';
 const OFFLINE_URL = '/offline.html';
 const APP_ICON = '/icons/chuobasket-pwa-20261209.png';
 const APP_BADGE = '/icons/chuobasket-notification-badge.svg';
