@@ -19,8 +19,6 @@ import '../globals.css';
 
 const pwaIcon = '/icons/chuobasket-pwa-20261209.png';
 const pwaIconSvg = '/icons/chuobasket-pwa-20261209.svg';
-const pwaIcon192Svg = '/icons/chuobasket-pwa-192-20261209.svg';
-const pwaMaskableSvg = '/icons/chuobasket-pwa-maskable-20261209.svg';
 const pwaFavicon = '/favicon.svg';
 const appleTouchIcon = '/icons/chuobasket-apple-touch-20261209.png';
 
