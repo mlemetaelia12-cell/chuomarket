@@ -741,3 +741,27 @@ body.chat-thread-open #main-content {
     padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
   }
 }
+
+
+/* Make the conversations inbox as immersive as an open chat thread. */
+body.messages-inbox-open {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+body.messages-inbox-open .app-shell-header,
+body.messages-inbox-open .app-bottom-navigation,
+body.chat-thread-open .pwa-install-offer,
+body.messages-inbox-open .pwa-install-offer {
+  display: none !important;
+}
+
+body.messages-inbox-open #main-content {
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}

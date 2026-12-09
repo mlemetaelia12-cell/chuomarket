@@ -1,5 +1,5 @@
 import 'server-only';
-import { createCipheriv, createECDH, createPrivateKey, hkdfSync, randomBytes, sign } from 'node:crypto';
+import { createCipheriv, createECDH, createPrivateKey, createPublicKey, hkdfSync, randomBytes, sign } from 'node:crypto';
 import { eq, inArray } from 'drizzle-orm';
 import { db } from '@/db';
 import { pushSubscriptions } from '@/db/schema';
@@ -9,6 +9,31 @@ type SubscriptionRow = typeof pushSubscriptions.$inferSelect;
 const toBase64Url = (value: Buffer) => value.toString('base64url');
 const hkdf = (ikm: Buffer, salt: Buffer, info: Buffer, length: number) =>
   Buffer.from(hkdfSync('sha256', ikm, salt, info, length));
+
+export function isWebPushConfigured(): boolean {
+  const publicValue = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+  const privateValue = process.env.VAPID_PRIVATE_KEY;
+  const subject = process.env.VAPID_SUBJECT;
+  if (!publicValue || !privateValue || !subject) return false;
+
+  try {
+    if (!(subject.startsWith('mailto:') || /^https?:\/\//i.test(subject))) return false;
+    const point = Buffer.from(publicValue, 'base64url');
+    const privateBytes = Buffer.from(privateValue, 'base64url');
+    if (point.length !== 65 || point[0] !== 4 || privateBytes.length !== 32) return false;
+
+    const x = toBase64Url(point.subarray(1, 33));
+    const y = toBase64Url(point.subarray(33, 65));
+    const key = createPrivateKey({
+      key: { kty: 'EC', crv: 'P-256', x, y, d: toBase64Url(privateBytes) },
+      format: 'jwk',
+    });
+    const derived = createPublicKey(key).export({ format: 'jwk' }) as { x?: string; y?: string };
+    return derived.x === x && derived.y === y;
+  } catch {
+    return false;
+  }
+}
 
 function vapidToken(endpoint: string): string {
   const publicValue = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
@@ -25,8 +50,8 @@ function vapidToken(endpoint: string): string {
   const audience = new URL(endpoint).origin;
   const header = toBase64Url(Buffer.from(JSON.stringify({ typ: 'JWT', alg: 'ES256' })));
   const claims = toBase64Url(Buffer.from(JSON.stringify({ aud: audience, exp: Math.floor(Date.now() / 1000) + 12 * 60 * 60, sub: subject })));
-  const input = `${header}.${claims}`;
-  return `${input}.${toBase64Url(sign('sha256', Buffer.from(input), { key, dsaEncoding: 'ieee-p1363' }))}`;
+  const input = header + '.' + claims;
+  return input + '.' + toBase64Url(sign('sha256', Buffer.from(input), { key, dsaEncoding: 'ieee-p1363' }));
 }
 
 function encryptPayload(subscription: SubscriptionRow, payload: PushPayload): Buffer {
@@ -57,7 +82,7 @@ async function sendOne(subscription: SubscriptionRow, payload: PushPayload) {
   const response = await fetch(subscription.endpoint, {
     method: 'POST',
     headers: {
-      Authorization: `vapid t=${token}, k=${process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY}`,
+      Authorization: 'vapid t=' + token + ', k=' + process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY,
       'Content-Type': 'application/octet-stream',
       'Content-Encoding': 'aes128gcm',
       TTL: '2419200',
@@ -72,7 +97,7 @@ async function sendOne(subscription: SubscriptionRow, payload: PushPayload) {
 }
 
 export async function sendPushToUsers(userIds: string[], payload: PushPayload): Promise<void> {
-  if (!userIds.length || !process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || !process.env.VAPID_PRIVATE_KEY || !process.env.VAPID_SUBJECT) return;
+  if (!userIds.length || !isWebPushConfigured()) return;
   try {
     const uniqueUserIds = [...new Set(userIds)];
     const subscriptions = await db.select().from(pushSubscriptions).where(inArray(pushSubscriptions.userId, uniqueUserIds));

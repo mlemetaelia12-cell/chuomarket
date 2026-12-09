@@ -6,6 +6,7 @@ import { pushSubscriptions } from '@/db/schema';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
 import { hasAcceptedCurrentLegalTerms } from '@/lib/legal';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
+import { isWebPushConfigured } from '@/lib/web-push';
 
 export const dynamic = 'force-dynamic';
 
@@ -36,12 +37,21 @@ const subscriptionSchema = z.object({
 export async function GET() {
   const user = await requireMarketplaceUser();
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
-  const [subscription] = await db.select({ id: pushSubscriptions.id })
-    .from(pushSubscriptions).where(eq(pushSubscriptions.userId, user.id)).limit(1);
-  return NextResponse.json({
-    subscribed: Boolean(subscription),
-    enabled: Boolean(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY && process.env.VAPID_SUBJECT),
-  }, { headers: { 'Cache-Control': 'private, no-store, max-age=0' } });
+
+  try {
+    const [subscription] = await db.select({ id: pushSubscriptions.id })
+      .from(pushSubscriptions).where(eq(pushSubscriptions.userId, user.id)).limit(1);
+    return NextResponse.json({
+      subscribed: Boolean(subscription),
+      enabled: isWebPushConfigured(),
+    }, { headers: { 'Cache-Control': 'private, no-store, max-age=0' } });
+  } catch (error) {
+    console.error('[push] subscription status lookup failed', error);
+    return NextResponse.json({ error: 'push_storage_unavailable' }, {
+      status: 503,
+      headers: { 'Cache-Control': 'private, no-store, max-age=0' },
+    });
+  }
 }
 
 export async function POST(request: Request) {
@@ -49,28 +59,33 @@ export async function POST(request: Request) {
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   if (!(await hasAcceptedCurrentLegalTerms(user.id))) return NextResponse.json({ error: 'terms_required' }, { status: 428 });
   if (!(await enforceUserRateLimit(request, 'push-subscribe', user.id, 10, 20, 3600))) return NextResponse.json({ error: 'rate_limited' }, { status: 429 });
-  if (!process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || !process.env.VAPID_PRIVATE_KEY || !process.env.VAPID_SUBJECT) {
-    return NextResponse.json({ error: 'push_not_configured' }, { status: 503 });
-  }
+  if (!isWebPushConfigured()) return NextResponse.json({ error: 'push_not_configured' }, { status: 503 });
+
   const parsed = subscriptionSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: 'invalid_subscription' }, { status: 400 });
   if (!allowedPushEndpoint(parsed.data.endpoint)) return NextResponse.json({ error: 'invalid_subscription' }, { status: 400 });
-  await db.insert(pushSubscriptions).values({
-    userId: user.id,
-    endpoint: parsed.data.endpoint,
-    p256dh: parsed.data.keys.p256dh,
-    auth: parsed.data.keys.auth,
-    updatedAt: new Date(),
-  }).onConflictDoUpdate({
-    target: pushSubscriptions.endpoint,
-    set: {
+
+  try {
+    await db.insert(pushSubscriptions).values({
       userId: user.id,
+      endpoint: parsed.data.endpoint,
       p256dh: parsed.data.keys.p256dh,
       auth: parsed.data.keys.auth,
       updatedAt: new Date(),
-    },
-  });
-  return NextResponse.json({ ok: true }, { status: 201 });
+    }).onConflictDoUpdate({
+      target: pushSubscriptions.endpoint,
+      set: {
+        userId: user.id,
+        p256dh: parsed.data.keys.p256dh,
+        auth: parsed.data.keys.auth,
+        updatedAt: new Date(),
+      },
+    });
+    return NextResponse.json({ ok: true }, { status: 201 });
+  } catch (error) {
+    console.error('[push] subscription save failed', error);
+    return NextResponse.json({ error: 'push_storage_unavailable' }, { status: 503 });
+  }
 }
 
 export async function DELETE(request: Request) {
