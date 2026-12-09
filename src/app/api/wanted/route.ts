@@ -17,6 +17,7 @@ export async function GET(request:Request){
  const url=new URL(request.url),mine=url.searchParams.get('mine')==='1';
  const user=mine?await requireMarketplaceUser():null;
  if(mine&&!user)return NextResponse.json({error:'unauthorized'},{status:401});
+ await db.update(wantedProducts).set({status:'expired',updatedAt:new Date()}).where(and(inArray(wantedProducts.status,['open','negotiating']),lte(wantedProducts.deadlineAt,new Date())));
  const q=url.searchParams.get('q')?.trim().slice(0,80),universityId=url.searchParams.get('universityId'),location=url.searchParams.get('location')?.trim().slice(0,80);
  const rows=await db.select({
   id:wantedProducts.id,title:wantedProducts.title,category:wantedProducts.category,description:wantedProducts.description,
