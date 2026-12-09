@@ -64,7 +64,7 @@ export function PushNotificationSettings() {
           return;
         }
 
-        const registration = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+        await navigator.serviceWorker.register('/sw.js', { scope: '/' });
         const ready = await navigator.serviceWorker.ready;
         const localSubscription = await ready.pushManager.getSubscription();
 
