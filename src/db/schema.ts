@@ -1441,6 +1441,77 @@ export const userNotifications = pgTable(
 
 
 // ============================================================
+// WANTED PRODUCTS & SELLER OFFERS
+// ============================================================
+
+export const wantedProducts = pgTable(
+  'wanted_products',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    buyerId: uuid('buyer_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    title: varchar('title', { length: 140 }).notNull(),
+    category: listingCategoryEnum('category').notNull(),
+    description: text('description').notNull(),
+    minBudgetTsh: integer('min_budget_tsh'),
+    maxBudgetTsh: integer('max_budget_tsh'),
+    universityId: uuid('university_id').references(() => universities.id, { onDelete: 'set null' }),
+    preferredLocation: varchar('preferred_location', { length: 180 }).notNull(),
+    condition: varchar('condition', { length: 24 }).notNull().default('any'),
+    photoUrls: jsonb('photo_urls').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    deadlineAt: timestamp('deadline_at', { withTimezone: true }),
+    status: varchar('status', { length: 20 }).notNull().default('open'),
+    ...timestamps(),
+  },
+  (t) => [
+    index('wanted_products_status_created_idx').on(t.status, t.createdAt),
+    index('wanted_products_university_status_idx').on(t.universityId, t.status),
+    index('wanted_products_location_idx').on(t.preferredLocation),
+    index('wanted_products_buyer_created_idx').on(t.buyerId, t.createdAt),
+    check('wanted_products_budget_check', sql`${t.minBudgetTsh} IS NULL OR ${t.maxBudgetTsh} IS NULL OR ${t.minBudgetTsh} <= ${t.maxBudgetTsh}`),
+    check('wanted_products_condition_check', sql`${t.condition} IN ('any', 'new', 'like_new', 'used', 'refurbished')`),
+    check('wanted_products_status_check', sql`${t.status} IN ('open', 'negotiating', 'fulfilled', 'cancelled', 'expired')`),
+  ],
+);
+
+export const wantedProductOffers = pgTable(
+  'wanted_product_offers',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    requestId: uuid('request_id').notNull().references(() => wantedProducts.id, { onDelete: 'cascade' }),
+    sellerId: uuid('seller_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    offeredPriceTsh: integer('offered_price_tsh').notNull(),
+    condition: varchar('condition', { length: 24 }).notNull().default('used'),
+    sellerLocation: varchar('seller_location', { length: 180 }).notNull(),
+    details: text('details').notNull(),
+    photoUrls: jsonb('photo_urls').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    status: varchar('status', { length: 20 }).notNull().default('pending'),
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex('wanted_product_offers_request_seller_unique').on(t.requestId, t.sellerId),
+    index('wanted_product_offers_request_status_idx').on(t.requestId, t.status),
+    index('wanted_product_offers_seller_created_idx').on(t.sellerId, t.createdAt),
+    check('wanted_product_offers_price_check', sql`${t.offeredPriceTsh} > 0`),
+    check('wanted_product_offers_status_check', sql`${t.status} IN ('pending', 'accepted', 'rejected', 'withdrawn')`),
+    check('wanted_product_offers_condition_check', sql`${t.condition} IN ('new', 'like_new', 'used', 'refurbished')`),
+  ],
+);
+
+export const wantedProductSaved = pgTable(
+  'wanted_product_saved',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    requestId: uuid('request_id').notNull().references(() => wantedProducts.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('wanted_product_saved_request_user_unique').on(t.requestId, t.userId),
+    index('wanted_product_saved_user_created_idx').on(t.userId, t.createdAt),
+  ],
+);
+
+// ============================================================
 // MARKETPLACE MESSAGING
 // ============================================================
 
@@ -1448,16 +1519,41 @@ export const messageConversations = pgTable(
   'message_conversations',
   {
     id: uuid('id').defaultRandom().primaryKey(),
-    listingId: uuid('listing_id').notNull().references(() => listings.id, { onDelete: 'cascade' }),
+    listingId: uuid('listing_id').references(() => listings.id, { onDelete: 'cascade' }),
+    wantedProductOfferId: uuid('wanted_product_offer_id').references(() => wantedProductOffers.id, { onDelete: 'cascade' }),
     buyerId: uuid('buyer_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
     sellerId: uuid('seller_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
     ...timestamps(),
   },
   (t) => [
-    uniqueIndex('message_conversations_listing_buyer_unique').on(t.listingId, t.buyerId),
+    uniqueIndex('message_conversations_listing_buyer_unique').on(t.listingId, t.buyerId).where(sql`${t.listingId} IS NOT NULL`),
+    uniqueIndex('message_conversations_wanted_offer_buyer_unique').on(t.wantedProductOfferId, t.buyerId).where(sql`${t.wantedProductOfferId} IS NOT NULL`),
     index('message_conversations_buyer_updated_idx').on(t.buyerId, t.updatedAt),
     index('message_conversations_seller_updated_idx').on(t.sellerId, t.updatedAt),
     check('message_conversations_participants_check', sql`${t.buyerId} <> ${t.sellerId}`),
+    check('message_conversations_subject_check', sql`(${t.listingId} IS NOT NULL AND ${t.wantedProductOfferId} IS NULL) OR (${t.listingId} IS NULL AND ${t.wantedProductOfferId} IS NOT NULL)`),
+  ],
+);
+
+export const chatPriceOffers = pgTable(
+  'chat_price_offers',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    conversationId: uuid('conversation_id').notNull().references(() => messageConversations.id, { onDelete: 'cascade' }),
+    proposerId: uuid('proposer_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    recipientId: uuid('recipient_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    amountTsh: integer('amount_tsh').notNull(),
+    previousOfferId: uuid('previous_offer_id').references((): AnyPgColumn => chatPriceOffers.id, { onDelete: 'set null' }),
+    status: varchar('status', { length: 20 }).notNull().default('pending'),
+    respondedAt: timestamp('responded_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('chat_price_offers_conversation_created_idx').on(t.conversationId, t.createdAt),
+    uniqueIndex('chat_price_offers_one_pending_per_conversation').on(t.conversationId).where(sql`${t.status} = 'pending'`),
+    check('chat_price_offers_amount_check', sql`${t.amountTsh} > 0`),
+    check('chat_price_offers_participants_check', sql`${t.proposerId} <> ${t.recipientId}`),
+    check('chat_price_offers_status_check', sql`${t.status} IN ('pending', 'accepted', 'rejected', 'countered')`),
   ],
 );
 
@@ -1507,6 +1603,7 @@ export const sellerVerifications = pgTable(
     userId: uuid('user_id').notNull().unique().references(() => users.id, { onDelete: 'cascade' }),
     status: varchar('status', { length: 20 }).notNull().default('pending'),
     requestNote: text('request_note'),
+    reviewerNote: text('reviewer_note'),
     reviewerId: uuid('reviewer_id').references(() => users.id, { onDelete: 'set null' }),
     reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
     ...timestamps(),

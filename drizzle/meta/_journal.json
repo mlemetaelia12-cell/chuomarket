@@ -148,6 +148,13 @@
       "when": 1796760000000,
       "tag": "0020_legal_acceptances",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796810400000,
+      "tag": "0021_wanted_products_price_negotiation_trust",
+      "breakpoints": true
     }
   ]
 }
