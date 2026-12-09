@@ -1722,6 +1722,23 @@ export const marketplaceTransactions = pgTable(
   ],
 );
 
+
+export const userListingEvents = pgTable(
+  'user_listing_events',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    listingId: uuid('listing_id').notNull().references(() => listings.id, { onDelete: 'cascade' }),
+    eventType: varchar('event_type', { length: 16 }).notNull().default('view'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('user_listing_events_user_created_idx').on(t.userId, t.createdAt),
+    index('user_listing_events_listing_created_idx').on(t.listingId, t.createdAt),
+    check('user_listing_events_type_check', sql`${t.eventType} IN ('view')`),
+  ],
+);
+
 // ============================================================
 // EXPORTS
 // ============================================================

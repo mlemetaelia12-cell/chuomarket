@@ -1,4 +1,4 @@
-import { getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { Search, SlidersHorizontal } from 'lucide-react';
 import { universities } from '@/data/universities';
 
@@ -15,7 +15,8 @@ const fieldClass =
   'min-w-0 w-full rounded-xl border border-divider bg-slate-50 px-3 py-2.5 text-xs font-medium text-ink outline-none transition placeholder:text-slate-400 focus:border-brand-600 focus:bg-white focus:ring-2 focus:ring-brand-600/10';
 
 export async function BrowseFilters({ search, category, minPrice, maxPrice, sort, university }: Props) {
-  const t = await getTranslations('Browse');
+  const [t, locale] = await Promise.all([getTranslations('Browse'), getLocale()]);
+  const sw = locale === 'sw';
   const categories = ['books', 'electronics', 'clothes', 'utensils', 'other'];
 
   return (
@@ -69,6 +70,7 @@ export async function BrowseFilters({ search, category, minPrice, maxPrice, sort
         <label className="min-w-0">
           <span className="mb-1 block px-1 text-[9px] font-bold uppercase tracking-wider text-slate-400">{t('sortBy')}</span>
           <select aria-label={t('sortBy')} className={fieldClass} defaultValue={sort} name="sort">
+            <option value="recommended">{sw ? 'Kwa ajili yako' : 'For you'}</option>
             <option value="newest">{t('newest')}</option>
             <option value="price_asc">{t('priceLowHigh')}</option>
             <option value="price_desc">{t('priceHighLow')}</option>

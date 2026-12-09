@@ -1,11 +1,11 @@
 
 import Image from 'next/image';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, gte, sql } from 'drizzle-orm';
 import { notFound } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
 
 import { db } from '@/db';
-import { favorites, listingStats, listings } from '@/db/schema';
+import { favorites, listingStats, listings, userListingEvents } from '@/db/schema';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
 import { ListingInteractions } from '@/components/browse/listing-interactions';
 import { Link } from '@/i18n/navigation';
@@ -59,6 +59,26 @@ export default async function ListingDetailPage({ params }: Props) {
         updatedAt: new Date(),
       },
     });
+
+  if (user && listing.ownerId !== user.id) {
+    const recentCutoff = new Date(Date.now() - 6 * 60 * 60 * 1000);
+    const [recentView] = await db.select({ id: userListingEvents.id })
+      .from(userListingEvents)
+      .where(and(
+        eq(userListingEvents.userId, user.id),
+        eq(userListingEvents.listingId, listing.id),
+        eq(userListingEvents.eventType, 'view'),
+        gte(userListingEvents.createdAt, recentCutoff),
+      ))
+      .limit(1);
+    if (!recentView) {
+      await db.insert(userListingEvents).values({
+        userId: user.id,
+        listingId: listing.id,
+        eventType: 'view',
+      });
+    }
+  }
 
   const favorite = user
     ? await db.query.favorites.findFirst({
