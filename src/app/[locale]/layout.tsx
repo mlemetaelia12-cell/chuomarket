@@ -23,7 +23,7 @@ const appleTouchIcon = '/icons/chuobasket-apple-touch-20261209.png';
 
 export async function generateMetadata({
   params,
-}: LocaleLayoutProps): Promise<Metadata> {
+}: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale } = await params;
   const sw = locale === 'sw';
   const title = sw
