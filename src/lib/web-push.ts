@@ -1,20 +1,11 @@
 import 'server-only';
-
-import {
-  createCipheriv,
-  createECDH,
-  createPrivateKey,
-  hkdfSync,
-  randomBytes,
-  sign,
-} from 'node:crypto';
+import { createCipheriv, createECDH, createPrivateKey, hkdfSync, randomBytes, sign } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { pushSubscriptions } from '@/db/schema';
 
 type PushPayload = { title: string; body: string; url?: string; tag?: string };
 type SubscriptionRow = typeof pushSubscriptions.$inferSelect;
-
 const toBase64Url = (value: Buffer) => value.toString('base64url');
 const hkdf = (ikm: Buffer, salt: Buffer, info: Buffer, length: number) =>
   Buffer.from(hkdfSync('sha256', ikm, salt, info, length));
@@ -24,54 +15,35 @@ function vapidToken(endpoint: string): string {
   const privateValue = process.env.VAPID_PRIVATE_KEY;
   const subject = process.env.VAPID_SUBJECT;
   if (!publicValue || !privateValue || !subject) throw new Error('VAPID is not configured.');
-
   const point = Buffer.from(publicValue, 'base64url');
   const privateBytes = Buffer.from(privateValue, 'base64url');
   if (point.length !== 65 || privateBytes.length !== 32) throw new Error('Invalid VAPID key material.');
-
-  const jwk = {
-    kty: 'EC',
-    crv: 'P-256',
-    x: toBase64Url(point.subarray(1, 33)),
-    y: toBase64Url(point.subarray(33, 65)),
-    d: toBase64Url(privateBytes),
-  };
-  const key = createPrivateKey({ key: jwk, format: 'jwk' });
+  const key = createPrivateKey({
+    key: { kty: 'EC', crv: 'P-256', x: toBase64Url(point.subarray(1, 33)), y: toBase64Url(point.subarray(33, 65)), d: toBase64Url(privateBytes) },
+    format: 'jwk',
+  });
   const audience = new URL(endpoint).origin;
   const header = toBase64Url(Buffer.from(JSON.stringify({ typ: 'JWT', alg: 'ES256' })));
-  const claims = toBase64Url(Buffer.from(JSON.stringify({
-    aud: audience,
-    exp: Math.floor(Date.now() / 1000) + 12 * 60 * 60,
-    sub: subject,
-  })));
+  const claims = toBase64Url(Buffer.from(JSON.stringify({ aud: audience, exp: Math.floor(Date.now() / 1000) + 12 * 60 * 60, sub: subject })));
   const input = `${header}.${claims}`;
-  const signature = sign('sha256', Buffer.from(input), { key, dsaEncoding: 'ieee-p1363' });
-  return `${input}.${toBase64Url(signature)}`;
+  return `${input}.${toBase64Url(sign('sha256', Buffer.from(input), { key, dsaEncoding: 'ieee-p1363' }))}`;
 }
 
 function encryptPayload(subscription: SubscriptionRow, payload: PushPayload): Buffer {
   const receiverPublicKey = Buffer.from(subscription.p256dh, 'base64url');
   const authSecret = Buffer.from(subscription.auth, 'base64url');
-  if (receiverPublicKey.length !== 65 || authSecret.length !== 16) {
-    throw new Error('Invalid push subscription keys.');
-  }
-
+  if (receiverPublicKey.length !== 65 || authSecret.length !== 16) throw new Error('Invalid push subscription keys.');
   const ecdh = createECDH('prime256v1');
   ecdh.generateKeys();
   const serverPublicKey = ecdh.getPublicKey(undefined, 'uncompressed');
   const sharedSecret = ecdh.computeSecret(receiverPublicKey);
-  const keyInfo = Buffer.concat([
-    Buffer.from('WebPush: info\0', 'utf8'),
-    receiverPublicKey,
-    serverPublicKey,
-  ]);
+  const keyInfo = Buffer.concat([Buffer.from('WebPush: info\0', 'utf8'), receiverPublicKey, serverPublicKey]);
   const inputKeyMaterial = hkdf(sharedSecret, authSecret, keyInfo, 32);
   const salt = randomBytes(16);
   const cek = hkdf(inputKeyMaterial, salt, Buffer.from('Content-Encoding: aes128gcm\0', 'utf8'), 16);
   const nonce = hkdf(inputKeyMaterial, salt, Buffer.from('Content-Encoding: nonce\0', 'utf8'), 12);
   const plaintext = Buffer.concat([Buffer.from(JSON.stringify(payload), 'utf8'), Buffer.from([0x02])]);
   if (plaintext.length + 86 > 4096) throw new Error('Push payload is too large.');
-
   const cipher = createCipheriv('aes-128-gcm', cek, nonce);
   const ciphertext = Buffer.concat([cipher.update(plaintext), cipher.final(), cipher.getAuthTag()]);
   const recordSize = Buffer.alloc(4);
@@ -91,10 +63,9 @@ async function sendOne(subscription: SubscriptionRow, payload: PushPayload) {
       TTL: '2419200',
       Urgency: 'high',
     },
-    body,
+    body: body as unknown as BodyInit,
     signal: AbortSignal.timeout(3500),
   });
-
   if (response.status === 404 || response.status === 410) {
     await db.delete(pushSubscriptions).where(eq(pushSubscriptions.id, subscription.id));
   }

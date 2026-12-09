@@ -155,6 +155,13 @@
       "when": 1796810400000,
       "tag": "0021_wanted_products_price_negotiation_trust",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796816097680,
+      "tag": "0022_push_transactions",
+      "breakpoints": true
     }
   ]
 }
