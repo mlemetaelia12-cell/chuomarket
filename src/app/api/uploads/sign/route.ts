@@ -25,9 +25,8 @@ export async function POST(request: Request) {
   const command = new PutObjectCommand({
     Bucket: r2Bucket,
     Key: key,
-    ContentType: parsed.data.contentType,
-    ContentLength: parsed.data.size,
+    ContentType: parsed.data.contentType
   });
-  const uploadUrl = await getSignedUrl(getR2Client(), command, { expiresIn: 300 });
+  const uploadUrl = await getSignedUrl(getR2Client(), command, { expiresIn: 300, signableHeaders: new Set(['content-type']) });
   return NextResponse.json({ uploadUrl, fileUrl: `${r2PublicUrl}/${key}`, key });
 }
