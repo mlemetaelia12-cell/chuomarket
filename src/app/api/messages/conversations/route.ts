@@ -115,6 +115,7 @@ export async function POST(request: Request) {
     .values({ listingId: listing.id, buyerId: user.id, sellerId: listing.ownerId })
     .onConflictDoUpdate({
       target: [messageConversations.listingId, messageConversations.buyerId],
+      targetWhere: sql`${messageConversations.listingId} IS NOT NULL`,
       set: { updatedAt: new Date() },
     })
     .returning({ id: messageConversations.id });
