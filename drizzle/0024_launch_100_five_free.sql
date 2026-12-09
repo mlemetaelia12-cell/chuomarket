@@ -115,7 +115,7 @@ $$;
 --> statement-breakpoint
 DROP TRIGGER IF EXISTS users_enroll_launch_offer ON public.users;
 CREATE TRIGGER users_enroll_launch_offer
-AFTER INSERT OR UPDATE OF role, banned ON public.users
+AFTER INSERT ON public.users
 FOR EACH ROW
 EXECUTE FUNCTION public.enroll_launch_offer_user();
 --> statement-breakpoint
