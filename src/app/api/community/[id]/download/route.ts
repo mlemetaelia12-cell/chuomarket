@@ -103,6 +103,8 @@ export async function GET(
       'X-Content-Type-Options': 'nosniff',
       'Accept-Ranges': 'bytes',
       'Cross-Origin-Resource-Policy': 'same-origin',
+      'X-Frame-Options': 'SAMEORIGIN',
+      'Content-Security-Policy': "frame-ancestors 'self'",
     });
     if (typeof object.ContentLength === 'number') headers.set('Content-Length', String(object.ContentLength));
     if (object.ContentRange) headers.set('Content-Range', object.ContentRange);
