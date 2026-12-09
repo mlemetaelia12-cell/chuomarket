@@ -15,6 +15,8 @@ import {
   BellRing,
   BriefcaseBusiness,
   MessageCircle,
+  Search,
+  ClipboardList,
 } from 'lucide-react';
 
 import { Link, usePathname } from '@/i18n/navigation';
@@ -28,6 +30,9 @@ const navigationItems = [
 
 const actions = [
   { key: 'messages', Icon: MessageCircle, href: '/messages' },
+  { key: 'wanted', Icon: Search, href: '/wanted' },
+  { key: 'myWanted', Icon: ClipboardList, href: '/wanted/mine' },
+  { key: 'myOffers', Icon: ClipboardList, href: '/wanted/offers' },
   { key: 'updates', Icon: BellRing, href: '/notifications' },
   { key: 'sellItem', Icon: ShoppingBag, href: '/sell' },
   { key: 'rooms', Icon: House, href: '/rooms' },
