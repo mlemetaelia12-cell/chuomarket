@@ -676,3 +676,68 @@ input[type='file'] {
     opacity: .75;
   }
 }
+
+
+/* Immersive, WhatsApp-like conversation layout. */
+body.chat-thread-open {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+body.chat-thread-open .app-shell-header,
+body.chat-thread-open .app-bottom-navigation {
+  display: none !important;
+}
+
+body.chat-thread-open #main-content {
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.chat-thread-shell {
+  isolation: isolate;
+  overscroll-behavior: none;
+  padding-top: env(safe-area-inset-top, 0px);
+  background: #fff;
+}
+
+.chat-thread-shell .chat-tools-disclosure > summary {
+  list-style: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.chat-thread-shell .chat-tools-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+.chat-thread-shell .chat-tools-disclosure[open] > summary {
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.chat-thread-shell .chat-composer {
+  flex: 0 0 auto;
+  padding-bottom: max(0.65rem, env(safe-area-inset-bottom, 0px));
+  background: #fff;
+}
+
+.chat-thread-shell textarea {
+  field-sizing: content;
+  scroll-margin-bottom: 12px;
+}
+
+@media (max-width: 639px) {
+  .chat-thread-shell {
+    width: 100vw;
+    border-radius: 0;
+  }
+
+  .chat-thread-shell .chat-composer {
+    padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
+    padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
+  }
+}
