@@ -35,7 +35,7 @@ export async function GET(_request: Request, context: Context) {
       listingTitle: sql<string>`coalesce(${listings.title}, ${wantedProducts.title})`,
       listingDescription: sql<string>`coalesce(${listings.description}, ${wantedProducts.description})`,
       listingPriceTsh: sql<number>`coalesce(${listings.priceTsh}, ${wantedProductOffers.offeredPriceTsh})`,
-      listingStatus: sql<string>`coalesce(${listings.status}, ${wantedProducts.status})`,
+      listingStatus: sql<string>`coalesce(${listings.status}::text, ${wantedProducts.status}::text)`,
       listingReserved: sql<boolean>`coalesce(${listings.isReserved}, false)`,
       listingMeetingPlace: sql<string>`coalesce(${listings.meetingPlace}, ${wantedProductOffers.sellerLocation}, ${wantedProducts.preferredLocation})`,
       listingImage: listingImages.fileUrl,
