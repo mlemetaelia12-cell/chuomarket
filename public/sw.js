@@ -1,7 +1,8 @@
 /* ChuoBasket service worker: push + safe offline fallback only. */
-const CACHE_NAME = 'chuobasket-offline-v2';
+const CACHE_NAME = 'chuobasket-offline-v3';
 const OFFLINE_URL = '/offline.html';
 const APP_ICON = '/icons/chuobasket-pwa-20261209.png';
+const APP_BADGE = '/icons/chuobasket-notification-badge.svg';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -45,9 +46,10 @@ self.addEventListener('push', (event) => {
   const options = {
     body: typeof payload.body === 'string' ? payload.body : 'You have a new update.',
     icon: APP_ICON,
-    badge: APP_ICON,
+    badge: APP_BADGE,
     tag: typeof payload.tag === 'string' ? payload.tag : 'chuobasket-update',
-    renotify: false,
+    renotify: true,
+    timestamp: Date.now(),
     data: { url: typeof payload.url === 'string' ? payload.url : '/' },
   };
   event.waitUntil(self.registration.showNotification(title, options));
