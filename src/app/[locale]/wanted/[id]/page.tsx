@@ -1,0 +1,1 @@
+import{notFound}from'next/navigation';import{WantedDetail}from'@/components/wanted/wanted-detail';type Props={params:Promise<{id:string}>};export default async function WantedDetailPage({params}:Props){const{id}=await params;if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id))notFound();return <WantedDetail id={id}/>;}
