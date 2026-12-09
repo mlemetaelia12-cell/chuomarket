@@ -30,6 +30,25 @@ type SearchParams = Promise<{
 
 const validCategories = ['books', 'electronics', 'clothes', 'utensils', 'other'] as const;
 
+function isMissingUserListingEventsTable(error: unknown): boolean {
+  const seen = new Set<unknown>();
+  let current: unknown = error;
+
+  for (let depth = 0; depth < 6 && current && typeof current === 'object' && !seen.has(current); depth += 1) {
+    seen.add(current);
+    const candidate = current as { code?: unknown; message?: unknown; cause?: unknown };
+    if (
+      candidate.code === '42P01' &&
+      String(candidate.message ?? '').includes('user_listing_events')
+    ) {
+      return true;
+    }
+    current = candidate.cause;
+  }
+
+  return false;
+}
+
 const categoryIcons = {
   books: BookOpen,
   electronics: Laptop,
@@ -139,6 +158,23 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
       limit: pageSize * page,
       offset: 0,
       with: { images: true },
+    }).catch((error: unknown) => {
+      // Keep the marketplace available while an older production database is awaiting this optional feed migration.
+      if (
+        !user ||
+        sort !== 'recommended' ||
+        !isMissingUserListingEventsTable(error)
+      ) {
+        throw error;
+      }
+
+      return db.query.listings.findMany({
+        where,
+        orderBy: [featuredPriority, boostedRecency],
+        limit: pageSize * page,
+        offset: 0,
+        with: { images: true },
+      });
     }),
     db.select({ total: count() }).from(listings).where(where),
     user
