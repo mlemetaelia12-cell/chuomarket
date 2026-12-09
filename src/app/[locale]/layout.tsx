@@ -17,30 +17,26 @@ import { routing } from '@/i18n/routing';
 
 import '../globals.css';
 
+const pwaIcon = '/icons/chuobasket-pwa-20261209.png';
+const pwaIconSvg = '/icons/chuobasket-pwa-20261209.svg';
+const appleTouchIcon = '/icons/chuobasket-apple-touch-20261209.png';
+
 export const metadata: Metadata = {
   title: {
     default: 'Chuobasket™',
     template: '%s | Chuobasket™',
   },
   description: 'Tanzania’s multi-university student marketplace to buy, sell and connect.',
-  manifest: '/manifest.webmanifest',
+  // Version the manifest URL so installed browsers fetch its refreshed icon list.
+  manifest: '/manifest.webmanifest?v=chuobasket-20261209',
   icons: {
-    // Use the exact Chuobasket artwork already shown in the app header.
-    // The versioned URL prompts browsers to refresh a previously cached favicon.
     icon: [
-      {
-        url: '/icons/icon-512.png?v=chuobasket-original',
-        sizes: '512x512',
-        type: 'image/png',
-      },
+      { url: pwaIconSvg, sizes: 'any', type: 'image/svg+xml' },
+      { url: pwaIcon, sizes: '512x512', type: 'image/png' },
     ],
-    shortcut: '/icons/icon-512.png?v=chuobasket-original',
+    shortcut: pwaIcon,
     apple: [
-      {
-        url: '/icons/icon-512.png?v=chuobasket-original',
-        sizes: '512x512',
-        type: 'image/png',
-      },
+      { url: appleTouchIcon, sizes: '512x512', type: 'image/png' },
     ],
   },
   appleWebApp: {
@@ -113,7 +109,7 @@ export default async function LocaleLayout({ children, params }: LocaleLayoutPro
                   className="size-10 rounded-xl object-cover shadow-sm transition group-hover:scale-105"
                   height={40}
                   priority
-                  src="/icons/icon-512.png"
+                  src={pwaIcon}
                   width={40}
                 />
 
