@@ -6,7 +6,7 @@ import { sellerVerifications, universities, users } from '@/db/schema';
 import { getAdminActor } from '@/lib/admin';
 
 export const dynamic = 'force-dynamic';
-const schema = z.object({ id: z.string().uuid(), status: z.enum(['verified', 'rejected']) });
+const schema = z.object({ id: z.string().uuid(), status: z.enum(['verified', 'rejected']), reviewerNote: z.string().trim().max(500).optional() });
 
 export async function GET() {
   const actor = await getAdminActor();
@@ -37,6 +37,7 @@ export async function PATCH(request: Request) {
   if (!adminProfile) return NextResponse.json({ error: 'admin_profile_missing' }, { status: 409 });
   const [updated] = await db.update(sellerVerifications).set({
     status: parsed.data.status,
+    reviewerNote: parsed.data.reviewerNote?.trim() || null,
     reviewerId: adminProfile.id,
     reviewedAt: new Date(),
     updatedAt: new Date(),

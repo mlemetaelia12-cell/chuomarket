@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull } from 'drizzle-orm';
+import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import { redirect } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { ArrowRight, Bell, CreditCard, GraduationCap, MessageCircle, ShieldCheck, UserRound } from 'lucide-react';
@@ -10,7 +10,7 @@ import { WhatsAppProfileForm } from '@/components/auth/whatsapp-profile-form';
 import { GrowthPanel } from '@/components/growth/growth-panel';
 
 import { db } from '@/db';
-import { listings, userNotifications } from '@/db/schema';
+import { listings, sellerReviews, sellerVerifications, userNotifications, users } from '@/db/schema';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
 import { Link } from '@/i18n/navigation';
 
@@ -31,7 +31,7 @@ export default async function ProfilePage() {
     redirect(`/${locale}/login`);
   }
 
-  const [boostable, reminders] = await Promise.all([
+  const [boostable, reminders, verification, reviewSummary, receivedReviews] = await Promise.all([
     db.query.listings.findMany({
       where: and(eq(listings.ownerId, user.id), eq(listings.status, 'published')),
       columns: {
@@ -49,6 +49,27 @@ export default async function ProfilePage() {
       .where(and(eq(userNotifications.userId, user.id), isNull(userNotifications.readAt)))
       .orderBy(desc(userNotifications.createdAt))
       .limit(5),
+
+    db.query.sellerVerifications.findFirst({ where: eq(sellerVerifications.userId, user.id) }),
+
+    db.select({
+      averageRating: sql<number>`coalesce(avg(${sellerReviews.rating}), 0)::float`,
+      reviewCount: sql<number>`count(*)::int`,
+    }).from(sellerReviews).where(eq(sellerReviews.sellerId, user.id)),
+
+    db.select({
+      id: sellerReviews.id,
+      rating: sellerReviews.rating,
+      comment: sellerReviews.comment,
+      createdAt: sellerReviews.createdAt,
+      reviewerUsername: users.username,
+      listingTitle: listings.title,
+    }).from(sellerReviews)
+      .innerJoin(users, eq(sellerReviews.reviewerId, users.id))
+      .innerJoin(listings, eq(sellerReviews.listingId, listings.id))
+      .where(eq(sellerReviews.sellerId, user.id))
+      .orderBy(desc(sellerReviews.createdAt))
+      .limit(8),
   ]);
 
   const username = session.user.username ?? user.username;
@@ -121,6 +142,48 @@ export default async function ProfilePage() {
               <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">{t('language')}</p>
               <p className="mt-1 text-xs font-extrabold text-ink">{session.user.language ?? user.language ?? locale}</p>
             </div>
+          </div>
+        </section>
+
+        {/* My Seller Trust */}
+        <section className="overflow-hidden rounded-[24px] border border-divider bg-white shadow-sm">
+          <div className="flex items-center justify-between gap-3 border-b border-divider bg-slate-50/70 p-4 sm:p-5">
+            <div className="flex items-center gap-3">
+              <span className="flex size-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700"><ShieldCheck className="size-5" /></span>
+              <div>
+                <h2 className="text-base font-extrabold text-ink">{locale === 'sw' ? 'Uaminifu wa Muuzaji' : 'My Seller Trust'}</h2>
+                <p className="mt-1 text-xs text-slate-500">{locale === 'sw' ? 'Uthibitisho na tathmini ulizopokea' : 'Your verification and received reviews'}</p>
+              </div>
+            </div>
+            <Link className="shrink-0 text-[10px] font-extrabold text-brand-700 hover:underline" href={`/seller/${user.username}`}>{locale === 'sw' ? 'Wasifu wa umma' : 'Public profile'} <ArrowRight className="inline size-3" /></Link>
+          </div>
+          <div className="grid gap-3 p-4 sm:grid-cols-2">
+            <div className="rounded-xl border border-divider bg-slate-50 p-3">
+              <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">{locale === 'sw' ? 'Hali ya uthibitisho' : 'Verification status'}</p>
+              <p className="mt-2 inline-flex items-center gap-2 text-sm font-black capitalize text-ink">
+                <span className={`size-2 rounded-full ${verification?.status === 'verified' ? 'bg-emerald-500' : verification?.status === 'pending' ? 'bg-amber-500' : verification?.status === 'rejected' ? 'bg-rose-500' : 'bg-slate-300'}`} />
+                {verification?.status === 'verified' ? (locale === 'sw' ? 'Imethibitishwa' : 'Verified') : verification?.status === 'pending' ? (locale === 'sw' ? 'Inasubiri ukaguzi' : 'Pending review') : verification?.status === 'rejected' ? (locale === 'sw' ? 'Imekataliwa' : 'Rejected') : (locale === 'sw' ? 'Bado hujaomba' : 'Not requested')}
+              </p>
+              {verification && <p className="mt-2 text-[10px] text-slate-500">{locale === 'sw' ? 'Uliomba: ' : 'Submitted: '}{new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(verification.createdAt)}</p>}
+              {verification?.reviewedAt && <p className="mt-1 text-[10px] text-slate-500">{locale === 'sw' ? 'Ilipitiwa: ' : 'Reviewed: '}{new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(verification.reviewedAt)}</p>}
+              {verification?.reviewerNote && <p className="mt-3 rounded-lg border border-blue-100 bg-blue-50 p-2 text-xs leading-5 text-blue-950"><strong>{locale === 'sw' ? 'Ujumbe wa admin: ' : 'Admin response: '}</strong>{verification.reviewerNote}</p>}
+              {!verification && <Link href="/trust" className="mt-3 inline-flex rounded-lg bg-brand-700 px-3 py-2 text-[10px] font-bold text-white">{locale === 'sw' ? 'Omba uthibitisho' : 'Request verification'}</Link>}
+            </div>
+            <div className="rounded-xl border border-divider bg-slate-50 p-3">
+              <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">{locale === 'sw' ? 'Ukadiriaji wako' : 'Your seller rating'}</p>
+              <p className="mt-2 text-2xl font-black text-ink">{Number(reviewSummary[0]?.averageRating ?? 0).toFixed(1)} <span className="text-amber-500">★</span></p>
+              <p className="text-[10px] text-slate-500">{Number(reviewSummary[0]?.reviewCount ?? 0)} {locale === 'sw' ? 'tathmini zimepokelewa' : 'reviews received'}</p>
+            </div>
+          </div>
+          <div className="border-t border-divider p-4">
+            <h3 className="text-xs font-extrabold text-ink">{locale === 'sw' ? 'Tathmini ulizopokea' : 'Reviews you received'}</h3>
+            {receivedReviews.length ? <div className="mt-3 space-y-2">{receivedReviews.map((review) => (
+              <article className="rounded-xl border border-divider bg-white p-3" key={review.id}>
+                <div className="flex items-center justify-between gap-2"><p className="text-xs font-bold text-ink">@{review.reviewerUsername}</p><span className="text-xs font-black text-amber-600">{'★'.repeat(review.rating)}<span className="text-slate-200">{'★'.repeat(5-review.rating)}</span></span></div>
+                <p className="mt-1 text-[10px] text-slate-400">{review.listingTitle} · {new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(review.createdAt)}</p>
+                {review.comment && <p className="mt-2 text-xs leading-5 text-slate-600">{review.comment}</p>}
+              </article>
+            ))}</div> : <p className="mt-3 rounded-xl bg-slate-50 p-4 text-center text-xs text-slate-500">{locale === 'sw' ? 'Bado hujapokea tathmini za muuzaji.' : 'You have not received any seller reviews yet.'}</p>}
           </div>
         </section>
 
