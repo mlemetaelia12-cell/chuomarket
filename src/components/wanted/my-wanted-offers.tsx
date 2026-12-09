@@ -8,7 +8,7 @@ import { ArrowLeft, LoaderCircle, MessageCircle, PackageSearch, RotateCcw, X } f
 type Row = {
   id:string; requestId:string; requestTitle:string; requestStatus:string; preferredLocation:string;
   offeredPriceTsh:number; condition:string; sellerLocation:string; details:string; status:string;
-  createdAt:string; buyerUsername:string; conversationId:string|null;
+  createdAt:string; buyerUsername:string; conversationId:string|null; photoUrls:string[];
 };
 
 export function MyWantedOffers() {
@@ -59,7 +59,7 @@ export function MyWantedOffers() {
         <div className="min-w-0"><Link href={`/wanted/${row.requestId}`} className="text-sm font-black text-slate-900 hover:text-blue-700">{row.requestTitle}</Link><p className="mt-1 text-[10px] text-slate-500">{sw?'Kwa':'For'} @{row.buyerUsername} · {row.preferredLocation}</p></div>
         <div className="text-right"><p className="text-base font-black text-emerald-700">TSh {row.offeredPriceTsh.toLocaleString('en-TZ')}</p><span className={`mt-1 inline-block rounded-full px-2.5 py-1 text-[9px] font-extrabold uppercase ${row.status==='accepted'?'bg-emerald-50 text-emerald-700':row.status==='pending'?'bg-amber-50 text-amber-700':'bg-slate-100 text-slate-500'}`}>{row.status}</span></div>
       </div>
-      <p className="mt-2 text-xs leading-5 text-slate-600">{row.details}</p>
+      <p className="mt-2 text-xs leading-5 text-slate-600">{row.details}</p>{row.photoUrls?.length>0&&<div className="mt-2 flex flex-wrap gap-2">{row.photoUrls.map(url=><a key={url} href={url} target="_blank" rel="noreferrer" className="relative size-16 overflow-hidden rounded-lg border border-slate-200"><img src={url} alt="Offer photo" className="h-full w-full object-cover"/></a>)}</div>}
       <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3">
         <Link href={`/wanted/${row.requestId}`} className="rounded-lg border border-slate-200 px-3 py-2 text-[10px] font-bold text-slate-700">{sw?'Angalia ombi':'View request'}</Link>
         {row.status==='accepted'&&row.conversationId&&<Link href={`/messages/${row.conversationId}`} className="inline-flex items-center gap-1 rounded-lg bg-blue-700 px-3 py-2 text-[10px] font-bold text-white"><MessageCircle className="size-3"/>{sw?'Fungua Chat':'Open Chat'}</Link>}
