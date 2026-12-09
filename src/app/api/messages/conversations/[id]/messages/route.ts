@@ -114,7 +114,7 @@ export async function POST(request: Request, context: Context) {
   });
   await sendPushToUser(recipientId, {
     title,
-    body: message,
+    body: 'You received a new message in ChuoBasket.',
     url: `/messages/${id}`,
     tag: `message-${id}`,
   });

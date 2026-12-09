@@ -9,6 +9,22 @@ import { enforceUserRateLimit } from '@/lib/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
+function allowedPushEndpoint(value: string): boolean {
+  try {
+    const url = new URL(value);
+    const host = url.hostname.toLowerCase();
+    const allowed = host === 'fcm.googleapis.com'
+      || host === 'web.push.apple.com'
+      || host === 'push.services.mozilla.com'
+      || host.endsWith('.push.services.mozilla.com')
+      || host === 'notify.windows.com'
+      || host.endsWith('.notify.windows.com');
+    return url.protocol === 'https:' && (!url.port || url.port === '443') && !url.username && !url.password && allowed;
+  } catch {
+    return false;
+  }
+}
+
 const subscriptionSchema = z.object({
   endpoint: z.string().url().max(2048),
   keys: z.object({
@@ -38,7 +54,7 @@ export async function POST(request: Request) {
   }
   const parsed = subscriptionSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: 'invalid_subscription' }, { status: 400 });
-  if (new URL(parsed.data.endpoint).protocol !== 'https:') return NextResponse.json({ error: 'invalid_subscription' }, { status: 400 });
+  if (!allowedPushEndpoint(parsed.data.endpoint)) return NextResponse.json({ error: 'invalid_subscription' }, { status: 400 });
   await db.insert(pushSubscriptions).values({
     userId: user.id,
     endpoint: parsed.data.endpoint,
