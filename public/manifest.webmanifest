@@ -1,7 +1,7 @@
 {
   "id": "/en",
-  "name": "Chuobasket™",
-  "short_name": "Chuobasket",
+  "name": "ChuoBasket™",
+  "short_name": "ChuoBasket",
   "description": "Tanzania's multi-university student marketplace to buy, sell and connect.",
   "lang": "en-TZ",
   "start_url": "/en",
@@ -10,11 +10,14 @@
   "orientation": "portrait-primary",
   "background_color": "#07172F",
   "theme_color": "#07172F",
-  "categories": ["shopping", "social"],
+  "categories": [
+    "shopping",
+    "social"
+  ],
   "icons": [
     {
-      "src": "/icons/chuobasket-pwa-20261209.svg",
-      "sizes": "any",
+      "src": "/icons/chuobasket-pwa-192-20261209.svg",
+      "sizes": "192x192",
       "type": "image/svg+xml",
       "purpose": "any"
     },
@@ -23,6 +26,12 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
+    },
+    {
+      "src": "/icons/chuobasket-pwa-maskable-20261209.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
     }
   ]
 }
