@@ -58,7 +58,6 @@ export async function POST(request: Request) {
   const user = await requireMarketplaceUser();
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   if (!(await hasAcceptedCurrentLegalTerms(user.id))) return NextResponse.json({ error: 'terms_required' }, { status: 428 });
-  if (!(await enforceUserRateLimit(request, 'push-subscribe', user.id, 10, 20, 3600))) return NextResponse.json({ error: 'rate_limited' }, { status: 429 });
   if (!isWebPushConfigured()) return NextResponse.json({ error: 'push_not_configured' }, { status: 503 });
 
   const parsed = subscriptionSchema.safeParse(await request.json().catch(() => null));
@@ -66,6 +65,24 @@ export async function POST(request: Request) {
   if (!allowedPushEndpoint(parsed.data.endpoint)) return NextResponse.json({ error: 'invalid_subscription' }, { status: 400 });
 
   try {
+    const [existing] = await db.select({
+      userId: pushSubscriptions.userId,
+      p256dh: pushSubscriptions.p256dh,
+      auth: pushSubscriptions.auth,
+    }).from(pushSubscriptions)
+      .where(eq(pushSubscriptions.endpoint, parsed.data.endpoint))
+      .limit(1);
+
+    if (existing?.userId === user.id
+      && existing.p256dh === parsed.data.keys.p256dh
+      && existing.auth === parsed.data.keys.auth) {
+      return NextResponse.json({ ok: true, unchanged: true });
+    }
+
+    if (!(await enforceUserRateLimit(request, 'push-subscribe', user.id, 10, 20, 3600))) {
+      return NextResponse.json({ error: 'rate_limited' }, { status: 429 });
+    }
+
     await db.insert(pushSubscriptions).values({
       userId: user.id,
       endpoint: parsed.data.endpoint,
