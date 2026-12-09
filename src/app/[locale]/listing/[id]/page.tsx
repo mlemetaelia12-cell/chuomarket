@@ -10,6 +10,25 @@ import { requireMarketplaceUser } from '@/lib/marketplace-user';
 import { ListingInteractions } from '@/components/browse/listing-interactions';
 import { Link } from '@/i18n/navigation';
 
+function isMissingUserListingEventsTable(error: unknown): boolean {
+  const seen = new Set<unknown>();
+  let current: unknown = error;
+
+  for (let depth = 0; depth < 6 && current && typeof current === 'object' && !seen.has(current); depth += 1) {
+    seen.add(current);
+    const candidate = current as { code?: unknown; message?: unknown; cause?: unknown };
+    if (
+      candidate.code === '42P01' &&
+      String(candidate.message ?? '').includes('user_listing_events')
+    ) {
+      return true;
+    }
+    current = candidate.cause;
+  }
+
+  return false;
+}
+
 type Props = {
   params: Promise<{ id: string }>;
 };
@@ -61,22 +80,27 @@ export default async function ListingDetailPage({ params }: Props) {
     });
 
   if (user && listing.ownerId !== user.id) {
-    const recentCutoff = new Date(Date.now() - 6 * 60 * 60 * 1000);
-    const [recentView] = await db.select({ id: userListingEvents.id })
-      .from(userListingEvents)
-      .where(and(
-        eq(userListingEvents.userId, user.id),
-        eq(userListingEvents.listingId, listing.id),
-        eq(userListingEvents.eventType, 'view'),
-        gte(userListingEvents.createdAt, recentCutoff),
-      ))
-      .limit(1);
-    if (!recentView) {
-      await db.insert(userListingEvents).values({
-        userId: user.id,
-        listingId: listing.id,
-        eventType: 'view',
-      });
+    try {
+      const recentCutoff = new Date(Date.now() - 6 * 60 * 60 * 1000);
+      const [recentView] = await db.select({ id: userListingEvents.id })
+        .from(userListingEvents)
+        .where(and(
+          eq(userListingEvents.userId, user.id),
+          eq(userListingEvents.listingId, listing.id),
+          eq(userListingEvents.eventType, 'view'),
+          gte(userListingEvents.createdAt, recentCutoff),
+        ))
+        .limit(1);
+      if (!recentView) {
+        await db.insert(userListingEvents).values({
+          userId: user.id,
+          listingId: listing.id,
+          eventType: 'view',
+        });
+      }
+    } catch (error) {
+      // Recommendation tracking is optional; it must never prevent a listing from opening.
+      if (!isMissingUserListingEventsTable(error)) throw error;
     }
   }
 
