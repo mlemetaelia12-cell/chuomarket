@@ -6,7 +6,7 @@ import { appNotifications, favorites, listings } from '@/db/schema';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
 import { hasAcceptedCurrentLegalTerms } from '@/lib/legal';
-import { sendPushToUser } from '@/lib/web-push';
+import { sendPushToUsers } from '@/lib/web-push';
 
 const schema = z.object({ priceTsh: z.number().int().positive().max(1000000000) });
 type Context = { params: Promise<{ id: string }> };
@@ -55,12 +55,12 @@ export async function PATCH(request: Request, context: Context) {
       message: alertMessage,
       href: `/listing/${id}`,
     })));
-    await Promise.all(savedBy.map((item) => sendPushToUser(item.userId, {
+    await sendPushToUsers(savedBy.map((item) => item.userId), {
       title: 'ChuoBasket · price drop',
       body: alertMessage,
       url: `/listing/${id}`,
       tag: `price-drop-${id}`,
-    })));
+    });
   }
 
   return NextResponse.json({ ok: true, listing: updated, notified: savedBy.length });

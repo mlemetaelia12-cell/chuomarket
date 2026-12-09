@@ -1,6 +1,6 @@
 import 'server-only';
 import { createCipheriv, createECDH, createPrivateKey, hkdfSync, randomBytes, sign } from 'node:crypto';
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { db } from '@/db';
 import { pushSubscriptions } from '@/db/schema';
 
@@ -71,12 +71,17 @@ async function sendOne(subscription: SubscriptionRow, payload: PushPayload) {
   }
 }
 
-export async function sendPushToUser(userId: string, payload: PushPayload): Promise<void> {
-  if (!process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || !process.env.VAPID_PRIVATE_KEY || !process.env.VAPID_SUBJECT) return;
+export async function sendPushToUsers(userIds: string[], payload: PushPayload): Promise<void> {
+  if (!userIds.length || !process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || !process.env.VAPID_PRIVATE_KEY || !process.env.VAPID_SUBJECT) return;
   try {
-    const subscriptions = await db.select().from(pushSubscriptions).where(eq(pushSubscriptions.userId, userId));
+    const uniqueUserIds = [...new Set(userIds)];
+    const subscriptions = await db.select().from(pushSubscriptions).where(inArray(pushSubscriptions.userId, uniqueUserIds));
     await Promise.allSettled(subscriptions.map((subscription) => sendOne(subscription, payload)));
   } catch {
     // Push failures must never block durable in-app notifications or message delivery.
   }
+}
+
+export async function sendPushToUser(userId: string, payload: PushPayload): Promise<void> {
+  return sendPushToUsers([userId], payload);
 }
