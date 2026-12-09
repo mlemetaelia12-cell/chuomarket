@@ -50,19 +50,44 @@ export function PushNotificationSettings() {
     if (!available) return;
 
     let cancelled = false;
-    void fetch('/api/push/subscriptions', { cache: 'no-store' })
-      .then(async (response) => {
+    void (async () => {
+      try {
+        const response = await fetch('/api/push/subscriptions', { cache: 'no-store' });
         const data = await response.json().catch(() => ({})) as { subscribed?: boolean; enabled?: boolean; error?: string };
         if (!response.ok) throw new Error(data.error || 'status_failed');
         if (cancelled) return;
-        setSubscribed(Boolean(data.subscribed));
+
         setEnabled(Boolean(data.enabled));
-        if (!data.enabled) setMessage(friendlyError('push_not_configured', sw));
-      })
-      .catch((error) => {
+        if (!data.enabled) {
+          setSubscribed(false);
+          setMessage(friendlyError('push_not_configured', sw));
+          return;
+        }
+
+        await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+        const ready = await navigator.serviceWorker.ready;
+        const localSubscription = await ready.pushManager.getSubscription();
+
+        if (!localSubscription || Notification.permission !== 'granted') {
+          setSubscribed(false);
+          return;
+        }
+
+        // A browser subscription survives sign-out. Rebind this device endpoint to
+        // the account currently signed in, so push alerts go to the correct person.
+        const syncResponse = await fetch('/api/push/subscriptions', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(localSubscription.toJSON()),
+        });
+        const syncResult = await syncResponse.json().catch(() => ({})) as { error?: string; ok?: boolean };
+        if (!syncResponse.ok || !syncResult.ok) throw new Error(syncResult.error || 'save_failed');
+        if (!cancelled) setSubscribed(true);
+      } catch (error) {
         if (cancelled) return;
         setMessage(friendlyError(error instanceof Error ? error.message : 'status_failed', sw));
-      });
+      }
+    })();
 
     return () => { cancelled = true; };
   }, [sw]);

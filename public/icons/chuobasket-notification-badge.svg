@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">
+  <title>ChuoBasket notification badge</title>
+  <g fill="#fff">
+    <path d="M48 5 7 24l41 19 41-19L48 5Z"/>
+    <path d="M23 32v15c14 10 36 10 50 0V32L48 44 23 32Z"/>
+    <path d="M82 25v22h3V25l4-1-41-19L7 24l41 19 34-16Z" opacity=".0"/>
+  </g>
+  <g fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="6">
+    <path d="M17 51h10l7 29h34l10-25H31"/>
+    <path d="M48 44v8"/>
+  </g>
+  <g fill="#fff">
+    <circle cx="40" cy="87" r="4"/>
+    <circle cx="67" cy="87" r="4"/>
+  </g>
+</svg>

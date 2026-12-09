@@ -89,21 +89,69 @@ async function sendOne(subscription: SubscriptionRow, payload: PushPayload) {
       Urgency: 'high',
     },
     body: body as unknown as BodyInit,
-    signal: AbortSignal.timeout(3500),
+    signal: AbortSignal.timeout(8000),
   });
+
   if (response.status === 404 || response.status === 410) {
     await db.delete(pushSubscriptions).where(eq(pushSubscriptions.id, subscription.id));
+    return { status: response.status, expired: true };
   }
+
+  if (!response.ok) {
+    const detail = (await response.text().catch(() => '')).slice(0, 240);
+    throw new Error(`Push provider rejected delivery with HTTP ${response.status}${detail ? `: ${detail}` : ''}.`);
+  }
+
+  return { status: response.status, expired: false };
 }
 
 export async function sendPushToUsers(userIds: string[], payload: PushPayload): Promise<void> {
   if (!userIds.length || !isWebPushConfigured()) return;
+
   try {
     const uniqueUserIds = [...new Set(userIds)];
     const subscriptions = await db.select().from(pushSubscriptions).where(inArray(pushSubscriptions.userId, uniqueUserIds));
-    await Promise.allSettled(subscriptions.map((subscription) => sendOne(subscription, payload)));
-  } catch {
-    // Push failures must never block durable in-app notifications or message delivery.
+
+    if (!subscriptions.length) {
+      console.info('[push] no active subscriptions for recipient accounts');
+      return;
+    }
+
+    const outcomes = await Promise.allSettled(
+      subscriptions.map((subscription) => sendOne(subscription, payload)),
+    );
+    let accepted = 0;
+    let expired = 0;
+    let failed = 0;
+
+    outcomes.forEach((outcome, index) => {
+      const subscription = subscriptions[index];
+      const provider = new URL(subscription.endpoint).hostname;
+      if (outcome.status === 'rejected') {
+        failed += 1;
+        const reason = outcome.reason instanceof Error ? outcome.reason.message : 'Unknown push delivery error';
+        console.error('[push] delivery failed', { provider, reason: reason.slice(0, 280) });
+        return;
+      }
+
+      if (outcome.value.expired) {
+        expired += 1;
+        return;
+      }
+      accepted += 1;
+      console.info('[push] provider accepted delivery', { provider, status: outcome.value.status });
+    });
+
+    console.info('[push] delivery summary', {
+      recipientAccounts: uniqueUserIds.length,
+      subscriptions: subscriptions.length,
+      accepted,
+      expired,
+      failed,
+    });
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : 'Unknown push delivery preparation error';
+    console.error('[push] delivery preparation failed', { reason: reason.slice(0, 280) });
   }
 }
 
