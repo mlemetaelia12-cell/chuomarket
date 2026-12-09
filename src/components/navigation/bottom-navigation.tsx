@@ -127,7 +127,7 @@ export function BottomNavigation() {
 
       <nav
         aria-label={t('mainNavigation')}
-        className="fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-1/2 z-50 grid w-[min(460px,calc(100vw-24px))] -translate-x-1/2 grid-cols-5 items-center rounded-2xl border border-divider bg-white/95 px-2 py-2 shadow-[0_8px_30px_rgba(15,23,42,0.14)] backdrop-blur-xl"
+        className="app-bottom-navigation fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-1/2 z-50 grid w-[min(460px,calc(100vw-24px))] -translate-x-1/2 grid-cols-5 items-center rounded-2xl border border-divider bg-white/95 px-2 py-2 shadow-[0_8px_30px_rgba(15,23,42,0.14)] backdrop-blur-xl"
       >
         {navigationItems.slice(0, 2).map(({ key, href, Icon }) => {
           const active = isActive(href);
