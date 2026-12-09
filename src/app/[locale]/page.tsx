@@ -201,7 +201,7 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
             AND favorite_listing.category = ${listings.category}
         ), 0) * 5
         + CASE
-            WHEN ${user.universityId} IS NOT NULL AND ${listings.universityId} = ${user.universityId} THEN 4
+            WHEN ${listings.universityId} = ${user.universityId} THEN 4
             ELSE 0
           END
         + CASE WHEN ${listings.featuredUntil} > now() THEN 1 ELSE 0 END
