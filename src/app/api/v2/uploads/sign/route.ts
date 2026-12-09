@@ -29,7 +29,6 @@ export async function POST(request: Request) {
       Bucket: r2Bucket,
       Key: objectKey,
       ContentType: 'image/webp',
-      ContentLength: parsed.data.size,
     });
     const uploadUrl = await getSignedUrl(getR2Client(), command, { expiresIn: 300, signableHeaders: new Set(['content-type']) });
     return NextResponse.json({ uploadUrl, objectKey }, { headers: { 'Cache-Control': 'no-store' } });
