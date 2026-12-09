@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import { SocialTabs } from '@/components/navigation/social-tabs';
@@ -32,8 +32,11 @@ export function MessagesInbox({ viewerId }: { viewerId: string }) {
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
   const [loading, setLoading] = useState(() => !conversationCache.has(viewerId));
   const [error, setError] = useState('');
+  const requestInFlight = useRef(false);
 
   const load = useCallback(async (quiet = false) => {
+    if (requestInFlight.current) return;
+    requestInFlight.current = true;
     if (!quiet && !conversationCache.has(viewerId)) setLoading(true);
     try {
       const response = await fetch('/api/messages/conversations', { cache: 'no-store' });
@@ -45,14 +48,24 @@ export function MessagesInbox({ viewerId }: { viewerId: string }) {
     } catch {
       setError(sw ? 'Imeshindikana kupakia mazungumzo.' : 'Could not load conversations.');
     } finally {
+      requestInFlight.current = false;
       setLoading(false);
     }
   }, [sw, viewerId]);
 
   useEffect(() => {
     void load(conversationCache.has(viewerId));
-    const timer = window.setInterval(() => void load(true), 7000);
-    return () => window.clearInterval(timer);
+    const timer = window.setInterval(() => void load(true), 60_000);
+    const refreshWhenActive = () => {
+      if (document.visibilityState === 'visible') void load(true);
+    };
+    document.addEventListener('visibilitychange', refreshWhenActive);
+    window.addEventListener('focus', refreshWhenActive);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refreshWhenActive);
+      window.removeEventListener('focus', refreshWhenActive);
+    };
   }, [load, viewerId]);
 
   const visible = useMemo(() => rows.filter((row) => {

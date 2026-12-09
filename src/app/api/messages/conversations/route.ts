@@ -30,7 +30,8 @@ export async function GET() {
       isWanted: sql<boolean>`${messageConversations.wantedProductOfferId} IS NOT NULL`,
       listingTitle: sql<string>`coalesce(${listings.title}, ${wantedProducts.title})`,
       listingPriceTsh: sql<number>`coalesce(${listings.priceTsh}, ${wantedProductOffers.offeredPriceTsh})`,
-      listingStatus: sql<string>`coalesce(${listings.status}, ${wantedProducts.status})`,
+      listingStatus: sql<string>`coalesce(${listings.status}::text, ${wantedProducts.status}::text)`,
+
       listingReserved: sql<boolean>`coalesce(${listings.isReserved}, false)`,
       buyerId: messageConversations.buyerId,
       sellerId: messageConversations.sellerId,

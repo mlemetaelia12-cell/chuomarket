@@ -80,9 +80,12 @@ export function ChatThread({ conversationId }: { conversationId: string }) {
   const initialScrollDone = useRef(false);
   const wasAtBottom = useRef(true);
   const initialLoaded = useRef(false);
+  const requestInFlight = useRef(false);
   const api = `/api/messages/conversations/${conversationId}`;
 
   const load = useCallback(async (quiet = false) => {
+    if (requestInFlight.current) return;
+    requestInFlight.current = true;
     if (!quiet && !initialLoaded.current) setBusy(true);
     try {
       const response = await fetch(api, { cache: 'no-store' });
@@ -96,14 +99,24 @@ export function ChatThread({ conversationId }: { conversationId: string }) {
     } catch {
       setError(sw ? 'Imeshindikana kufungua mazungumzo haya.' : 'Could not open this conversation.');
     } finally {
-      setBusy(false);
+      requestInFlight.current = false;
+      if (!quiet) setBusy(false);
     }
   }, [api, sw]);
 
   useEffect(() => {
     void load();
-    const timer = window.setInterval(() => void load(true), 4500);
-    return () => window.clearInterval(timer);
+    const timer = window.setInterval(() => void load(true), 3000);
+    const refreshWhenActive = () => {
+      if (document.visibilityState === 'visible') void load(true);
+    };
+    document.addEventListener('visibilitychange', refreshWhenActive);
+    window.addEventListener('focus', refreshWhenActive);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refreshWhenActive);
+      window.removeEventListener('focus', refreshWhenActive);
+    };
   }, [load]);
 
   useEffect(() => {
