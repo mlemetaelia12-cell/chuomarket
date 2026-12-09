@@ -90,12 +90,12 @@ export async function generateMetadata({
     manifest: '/manifest.webmanifest?v=chuobasket-icons-20261210',
     icons: {
       icon: [
-        { url: pwaFavicon, sizes: 'any', type: 'image/svg+xml' },
         { url: '/api/pwa/icon-192', sizes: '192x192', type: 'image/png' },
-        { url: pwaIconSvg, sizes: 'any', type: 'image/svg+xml' },
         { url: pwaIcon, sizes: '512x512', type: 'image/png' },
+        { url: pwaFavicon, sizes: 'any', type: 'image/svg+xml' },
+        { url: pwaIconSvg, sizes: 'any', type: 'image/svg+xml' },
       ],
-      shortcut: pwaFavicon,
+      shortcut: '/api/pwa/icon-192',
       apple: [
         { url: appleTouchIcon, sizes: '512x512', type: 'image/png' },
       ],
