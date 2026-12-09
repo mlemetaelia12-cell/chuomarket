@@ -24,6 +24,7 @@ export async function GET() {
     condition: wantedProductOffers.condition,
     sellerLocation: wantedProductOffers.sellerLocation,
     details: wantedProductOffers.details,
+    photoUrls: wantedProductOffers.photoUrls,
     status: wantedProductOffers.status,
     createdAt: wantedProductOffers.createdAt,
     buyerUsername: buyer.username,

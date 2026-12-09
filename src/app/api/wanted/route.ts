@@ -6,12 +6,13 @@ import { wantedProducts, users, universities } from '@/db/schema';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
 import { hasAcceptedCurrentLegalTerms } from '@/lib/legal';
+import { r2PublicUrl } from '@/lib/r2';
 export const dynamic = 'force-dynamic';
 const createSchema = z.object({
  title:z.string().trim().min(2).max(140),category:z.enum(['books','electronics','clothes','utensils','other']),
  description:z.string().trim().min(10).max(1500),minBudgetTsh:z.number().int().nonnegative().max(1000000000).nullable().optional(),
  maxBudgetTsh:z.number().int().positive().max(1000000000).nullable().optional(),preferredLocation:z.string().trim().min(2).max(180),
- condition:z.enum(['any','new','like_new','used','refurbished']).default('any'),deadlineAt:z.string().datetime().nullable().optional()
+ condition:z.enum(['any','new','like_new','used','refurbished']).default('any'),deadlineAt:z.string().datetime().nullable().optional(),photoUrls:z.array(z.string().url().max(1500)).max(3).optional()
 });
 export async function GET(request:Request){
  const url=new URL(request.url),mine=url.searchParams.get('mine')==='1';
@@ -36,8 +37,8 @@ export async function POST(request:Request){
  if(!(await hasAcceptedCurrentLegalTerms(user.id)))return NextResponse.json({error:'terms_required'},{status:428});
  if(!(await enforceUserRateLimit(request,'wanted-request-create',user.id,5,12,3600)))return NextResponse.json({error:'rate_limited'},{status:429});
  const parsed=createSchema.safeParse(await request.json().catch(()=>null));if(!parsed.success)return NextResponse.json({error:'invalid_request',details:parsed.error.flatten()},{status:400});
- const v=parsed.data;if(v.minBudgetTsh!=null&&v.maxBudgetTsh!=null&&v.minBudgetTsh>v.maxBudgetTsh)return NextResponse.json({error:'invalid_budget_range'},{status:400});
+ const v=parsed.data;if(v.minBudgetTsh!=null&&v.maxBudgetTsh!=null&&v.minBudgetTsh>v.maxBudgetTsh)return NextResponse.json({error:'invalid_budget_range'},{status:400});const imagePrefix=r2PublicUrl? r2PublicUrl+'/listings/'+user.id+'/':'';if((v.photoUrls??[]).some(url=>!imagePrefix||!url.startsWith(imagePrefix)||!url.endsWith('.webp')))return NextResponse.json({error:'invalid_image_url'},{status:400});
  const deadline=v.deadlineAt?new Date(v.deadlineAt):null;if(deadline&&(deadline<=new Date()||deadline.getTime()>Date.now()+90*86400000))return NextResponse.json({error:'invalid_deadline'},{status:400});
- const [created]=await db.insert(wantedProducts).values({buyerId:user.id,title:v.title,category:v.category,description:v.description,minBudgetTsh:v.minBudgetTsh??null,maxBudgetTsh:v.maxBudgetTsh??null,universityId:user.universityId??null,preferredLocation:v.preferredLocation,condition:v.condition,deadlineAt:deadline}).returning({id:wantedProducts.id});
+ const [created]=await db.insert(wantedProducts).values({buyerId:user.id,title:v.title,category:v.category,description:v.description,minBudgetTsh:v.minBudgetTsh??null,maxBudgetTsh:v.maxBudgetTsh??null,universityId:user.universityId??null,preferredLocation:v.preferredLocation,condition:v.condition,deadlineAt:deadline,photoUrls:v.photoUrls??[]}).returning({id:wantedProducts.id});
  return NextResponse.json({id:created.id},{status:201});
 }
