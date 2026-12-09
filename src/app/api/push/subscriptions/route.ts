@@ -1,5 +1,4 @@
 import { and, eq } from 'drizzle-orm';
-import { createPrivateKey, createPublicKey } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { db } from '@/db';
