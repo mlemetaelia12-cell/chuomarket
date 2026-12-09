@@ -10,7 +10,27 @@ function decodeApplicationServerKey(value: string): Uint8Array {
   const raw = window.atob(base64);
   const bytes = new Uint8Array(raw.length);
   for (let index = 0; index < raw.length; index += 1) bytes[index] = raw.charCodeAt(index);
+  if (bytes.length !== 65 || bytes[0] !== 4) throw new Error('invalid_vapid_key');
   return bytes;
+}
+
+function friendlyError(reason: string, sw: boolean): string {
+  const messages: Record<string, [string, string]> = {
+    permission_blocked: ['Ruhusa ya notifications imezuiwa. Fungua ruhusa za tovuti kwenye Chrome na uruhusu Notifications.', 'Notifications are blocked. Open Chrome site settings and allow Notifications.'],
+    terms_required: ['Tafadhali fungua Masharti ya Huduma, kubali toleo la sasa, kisha ujaribu tena.', 'Please review and accept the latest Terms of Service, then try again.'],
+    rate_limited: ['Umejaribu mara nyingi kwa muda mfupi. Subiri kidogo kisha ujaribu tena.', 'Too many attempts in a short time. Please wait a little and try again.'],
+    push_not_configured: ['Huduma ya push notifications haijasanidiwa vizuri kwa sasa. Msimamizi anahitaji kukagua VAPID keys.', 'Push notifications are not configured correctly yet. The administrator needs to check the VAPID keys.'],
+    push_storage_unavailable: ['Server imeshindwa kuhifadhi usajili wa notifications. Jaribu tena baadaye.', 'The server could not save your notification subscription. Please try again later.'],
+    invalid_subscription: ['Browser imetoa subscription isiyokubalika. Refresh ukurasa na ujaribu tena.', 'The browser returned an invalid subscription. Refresh the page and try again.'],
+    unauthorized: ['Session yako imeisha. Ingia tena kisha ujaribu kuwasha notifications.', 'Your session has expired. Sign in again and enable notifications.'],
+    invalid_vapid_key: ['Public key ya notifications haiko sahihi. Msimamizi anahitaji kurekebisha VAPID configuration.', 'The notification public key is invalid. The administrator needs to correct the VAPID configuration.'],
+    service_worker_failed: ['Service worker haijaanza vizuri. Hakikisha una intaneti, refresh ukurasa kisha ujaribu tena.', 'The service worker did not start. Check your connection, refresh the page and try again.'],
+    network_error: ['Hakuna mawasiliano na server. Hakikisha una intaneti kisha ujaribu tena.', 'Could not reach the server. Check your internet connection and try again.'],
+    save_failed: ['Server haikuweza kuhifadhi notifications. Jaribu tena.', 'The server could not save notifications. Please try again.'],
+    status_failed: ['Imeshindikana kuthibitisha hali ya notifications. Refresh ukurasa ujaribu tena.', 'Could not check notification status. Refresh the page and try again.'],
+  };
+  const pair = messages[reason] || messages.save_failed;
+  return pair[sw ? 0 : 1];
 }
 
 export function PushNotificationSettings() {
@@ -18,54 +38,95 @@ export function PushNotificationSettings() {
   const sw = locale === 'sw';
   const [supported, setSupported] = useState(false);
   const [subscribed, setSubscribed] = useState(false);
+  const [enabled, setEnabled] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
 
   useEffect(() => {
-    const available = typeof window !== 'undefined'
-      && 'serviceWorker' in navigator
+    const available = 'serviceWorker' in navigator
       && 'PushManager' in window
       && 'Notification' in window;
     setSupported(available);
     if (!available) return;
+
+    let cancelled = false;
     void fetch('/api/push/subscriptions', { cache: 'no-store' })
-      .then(async (response) => response.ok ? response.json() as Promise<{ subscribed: boolean }> : null)
-      .then((data) => { if (data) setSubscribed(data.subscribed); })
-      .catch(() => undefined);
-  }, []);
+      .then(async (response) => {
+        const data = await response.json().catch(() => ({})) as { subscribed?: boolean; enabled?: boolean; error?: string };
+        if (!response.ok) throw new Error(data.error || 'status_failed');
+        if (cancelled) return;
+        setSubscribed(Boolean(data.subscribed));
+        setEnabled(Boolean(data.enabled));
+        if (!data.enabled) setMessage(friendlyError('push_not_configured', sw));
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        setMessage(friendlyError(error instanceof Error ? error.message : 'status_failed', sw));
+      });
+
+    return () => { cancelled = true; };
+  }, [sw]);
 
   async function enable() {
-    if (!supported || busy) return;
+    if (!supported || busy || enabled === false) return;
     setBusy(true);
     setMessage('');
     try {
-      const key = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
-      if (!key) throw new Error('not_configured');
+      if (Notification.permission === 'denied') throw new Error('permission_blocked');
       const permission = Notification.permission === 'granted'
         ? 'granted'
         : await Notification.requestPermission();
-      if (permission !== 'granted') throw new Error('permission_denied');
+      if (permission !== 'granted') throw new Error('permission_blocked');
+
+      const key = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+      if (!key) throw new Error('invalid_vapid_key');
+      const applicationServerKey = decodeApplicationServerKey(key);
 
       const registration = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
       const ready = await navigator.serviceWorker.ready;
-      const subscription = await ready.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: decodeApplicationServerKey(key) as BufferSource,
-      });
+      const pushManager = ready.pushManager || registration.pushManager;
+      if (!pushManager) throw new Error('service_worker_failed');
+
+      let subscription = await pushManager.getSubscription();
+      if (subscription) {
+        const previousKey = subscription.options.applicationServerKey;
+        if (previousKey) {
+          const previousBytes = new Uint8Array(previousKey);
+          const matches = previousBytes.length === applicationServerKey.length
+            && previousBytes.every((value, index) => value === applicationServerKey[index]);
+          if (!matches) {
+            await subscription.unsubscribe();
+            subscription = null;
+          }
+        }
+      }
+
+      if (!subscription) {
+        subscription = await pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: applicationServerKey as BufferSource,
+        });
+      }
+
       const response = await fetch('/api/push/subscriptions', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(subscription.toJSON()),
       });
-      if (!response.ok) throw new Error('save_failed');
+      const result = await response.json().catch(() => ({})) as { error?: string; ok?: boolean };
+      if (!response.ok || !result.ok) throw new Error(result.error || 'save_failed');
+
       setSubscribed(true);
-      setMessage(sw ? 'Notifications zimewashwa.' : 'Notifications are enabled.');
-      void registration;
+      setEnabled(true);
+      setMessage(sw ? 'Notifications zimewashwa kikamilifu.' : 'Notifications are now enabled.');
     } catch (error) {
-      const reason = error instanceof Error ? error.message : 'failed';
-      setMessage(reason === 'permission_denied'
-        ? (sw ? 'Ruhusa ya notifications imekataliwa kwenye browser.' : 'Notification permission was denied in your browser.')
-        : (sw ? 'Imeshindikana kuwasha notifications. Jaribu tena.' : 'Could not enable notifications. Please try again.'));
+      const reason = error instanceof Error ? error.message : 'save_failed';
+      const mapped = reason === 'NotAllowedError' ? 'permission_blocked'
+        : reason === 'InvalidAccessError' || reason === 'DataError' ? 'invalid_vapid_key'
+        : reason === 'AbortError' || reason === 'InvalidStateError' ? 'service_worker_failed'
+        : reason === 'TypeError' && !navigator.onLine ? 'network_error'
+        : reason;
+      setMessage(friendlyError(mapped, sw));
     } finally {
       setBusy(false);
     }
@@ -84,13 +145,14 @@ export function PushNotificationSettings() {
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ endpoint: subscription.endpoint }),
         });
-        if (!response.ok) throw new Error('remove_failed');
+        const result = await response.json().catch(() => ({})) as { error?: string };
+        if (!response.ok) throw new Error(result.error || 'save_failed');
         await subscription.unsubscribe();
       }
       setSubscribed(false);
       setMessage(sw ? 'Notifications zimezimwa.' : 'Notifications are turned off.');
-    } catch {
-      setMessage(sw ? 'Imeshindikana kuzima notifications.' : 'Could not turn notifications off.');
+    } catch (error) {
+      setMessage(friendlyError(error instanceof Error ? error.message : 'save_failed', sw));
     } finally {
       setBusy(false);
     }
@@ -103,7 +165,7 @@ export function PushNotificationSettings() {
           {subscribed ? <BellRing className="size-5" /> : <BellOff className="size-5" />}
         </span>
         <div className="min-w-0 flex-1">
-          <h2 className="text-base font-extrabold text-ink">{sw ? 'Push notifications' : 'Push notifications'}</h2>
+          <h2 className="text-base font-extrabold text-ink">Push notifications</h2>
           <p className="mt-1 text-xs leading-5 text-slate-500">
             {sw
               ? 'Pokea ujumbe, punguzo la bei na taarifa za miamala hata app ikiwa haijafunguliwa.'
@@ -113,7 +175,7 @@ export function PushNotificationSettings() {
         {supported && (
           <button
             className="inline-flex min-h-10 items-center justify-center gap-2 rounded-full bg-brand-700 px-4 py-2 text-xs font-extrabold text-white transition hover:bg-brand-800 disabled:opacity-50"
-            disabled={busy}
+            disabled={busy || enabled === false}
             onClick={() => void (subscribed ? disable() : enable())}
             type="button"
           >
@@ -124,7 +186,7 @@ export function PushNotificationSettings() {
           </button>
         )}
       </div>
-      {!supported && <p className="mt-3 rounded-xl bg-amber-50 p-3 text-xs text-amber-900">{sw ? 'Browser hii haitumii push notifications. Jaribu Chrome/Edge au sakinisha app kwenye Home Screen ya iPhone.' : 'This browser does not support push notifications. Try Chrome/Edge, or add the app to the iPhone Home Screen.'}</p>}
+      {!supported && <p className="mt-3 rounded-xl bg-amber-50 p-3 text-xs text-amber-900">{sw ? 'Browser hii haitumii push notifications. Jaribu Chrome au sakinisha app kwenye Home Screen ya iPhone.' : 'This browser does not support push notifications. Try Chrome, or add the app to the iPhone Home Screen.'}</p>}
       {message && <p className="mt-3 text-xs font-semibold text-slate-600" role="status">{message}</p>}
     </section>
   );
