@@ -19,6 +19,9 @@ import '../globals.css';
 
 const pwaIcon = '/icons/chuobasket-pwa-20261209.png';
 const pwaIconSvg = '/icons/chuobasket-pwa-20261209.svg';
+const pwaIcon192Svg = '/icons/chuobasket-pwa-192-20261209.svg';
+const pwaMaskableSvg = '/icons/chuobasket-pwa-maskable-20261209.svg';
+const pwaFavicon = '/favicon.svg';
 const appleTouchIcon = '/icons/chuobasket-apple-touch-20261209.png';
 
 export async function generateMetadata({
@@ -86,13 +89,15 @@ export async function generateMetadata({
       images: [pwaIcon],
     },
     // Version the manifest URL so installed browsers fetch its refreshed icon list.
-    manifest: '/manifest.webmanifest?v=chuobasket-20261209',
+    manifest: '/manifest.webmanifest?v=chuobasket-icons-20261210',
     icons: {
       icon: [
+        { url: pwaFavicon, sizes: 'any', type: 'image/svg+xml' },
+        { url: pwaIcon192Svg, sizes: '192x192', type: 'image/svg+xml' },
         { url: pwaIconSvg, sizes: 'any', type: 'image/svg+xml' },
         { url: pwaIcon, sizes: '512x512', type: 'image/png' },
       ],
-      shortcut: pwaIcon,
+      shortcut: pwaFavicon,
       apple: [
         { url: appleTouchIcon, sizes: '512x512', type: 'image/png' },
       ],
