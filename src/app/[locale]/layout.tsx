@@ -54,6 +54,7 @@ export const viewport: Viewport = {
   themeColor: '#07172F',
   width: 'device-width',
   initialScale: 1,
+  viewportFit: 'cover',
 };
 
 const plusJakartaSans = Plus_Jakarta_Sans({
@@ -100,7 +101,7 @@ export default async function LocaleLayout({ children, params }: LocaleLayoutPro
             {locale === 'sw' ? 'Ruka kwenda kwenye maudhui' : 'Skip to main content'}
           </a>
 
-          <header className="sticky top-0 z-30 border-b border-divider bg-white/90 shadow-sm backdrop-blur-xl">
+          <header className="app-shell-header sticky top-0 z-30 border-b border-divider bg-white/90 shadow-sm backdrop-blur-xl">
             <div className="mx-auto flex h-[68px] w-full max-w-6xl items-center justify-between px-4 sm:px-6">
               <Link
                 aria-label="Chuobasket home"
@@ -137,7 +138,7 @@ export default async function LocaleLayout({ children, params }: LocaleLayoutPro
           </header>
 
           <div
-            className="mx-auto min-h-[calc(100svh-68px)] w-full max-w-6xl pb-36 pt-6 sm:pt-8"
+            className="app-shell-content mx-auto min-h-[calc(100svh-68px)] w-full max-w-6xl pb-36 pt-6 sm:pt-8"
             id="main-content"
             tabIndex={-1}
           >
