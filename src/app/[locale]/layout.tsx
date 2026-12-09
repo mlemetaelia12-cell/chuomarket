@@ -54,6 +54,7 @@ export const viewport: Viewport = {
   themeColor: '#07172F',
   width: 'device-width',
   initialScale: 1,
+  viewportFit: 'cover',
 };
 
 const plusJakartaSans = Plus_Jakarta_Sans({
