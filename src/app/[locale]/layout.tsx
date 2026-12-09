@@ -21,30 +21,89 @@ const pwaIcon = '/icons/chuobasket-pwa-20261209.png';
 const pwaIconSvg = '/icons/chuobasket-pwa-20261209.svg';
 const appleTouchIcon = '/icons/chuobasket-apple-touch-20261209.png';
 
-export const metadata: Metadata = {
-  title: {
-    default: 'Chuobasket™',
-    template: '%s | Chuobasket™',
-  },
-  description: 'Tanzania’s multi-university student marketplace to buy, sell and connect.',
-  // Version the manifest URL so installed browsers fetch its refreshed icon list.
-  manifest: '/manifest.webmanifest?v=chuobasket-20261209',
-  icons: {
-    icon: [
-      { url: pwaIconSvg, sizes: 'any', type: 'image/svg+xml' },
-      { url: pwaIcon, sizes: '512x512', type: 'image/png' },
+export async function generateMetadata({
+  params,
+}: LocaleLayoutProps): Promise<Metadata> {
+  const { locale } = await params;
+  const sw = locale === 'sw';
+  const title = sw
+    ? 'ChuoBasket™ — Soko la Wanafunzi la Vyuo Tanzania'
+    : "ChuoBasket™ — Tanzania's Multi-University Student Marketplace";
+  const description = sw
+    ? 'ChuoBasket ni soko na jukwaa la jamii ya wanafunzi wa vyuo mbalimbali Tanzania. Nunua na uza bidhaa, pata huduma za wanafunzi, wasiliana na wauzaji, soma tathmini na gundua taarifa za chuoni.'
+    : 'ChuoBasket is a Tanzania-focused multi-university student marketplace and campus community platform. Buy and sell products, discover student services, chat with sellers, read reviews and find campus resources.';
+
+  return {
+    metadataBase: new URL('https://chuobasket.vercel.app'),
+    title: {
+      default: title,
+      template: '%s | ChuoBasket™',
+    },
+    description,
+    applicationName: 'ChuoBasket',
+    category: 'shopping',
+    keywords: [
+      'ChuoBasket',
+      'Chuobasket Tanzania',
+      'student marketplace Tanzania',
+      'university marketplace Tanzania',
+      'campus marketplace',
+      'buy and sell on campus',
+      'student services Tanzania',
+      'university students',
+      'Brell Company',
     ],
-    shortcut: pwaIcon,
-    apple: [
-      { url: appleTouchIcon, sizes: '512x512', type: 'image/png' },
-    ],
-  },
-  appleWebApp: {
-    capable: true,
-    statusBarStyle: 'default',
-    title: 'Chuobasket',
-  },
-};
+    authors: [{ name: 'Brell Company' }],
+    creator: 'Brell Company',
+    publisher: 'Brell Company',
+    alternates: {
+      canonical: `/${locale}`,
+      languages: {
+        en: '/en',
+        sw: '/sw',
+      },
+    },
+    openGraph: {
+      type: 'website',
+      siteName: 'ChuoBasket',
+      title,
+      description,
+      url: `/${locale}`,
+      locale: sw ? 'sw_TZ' : 'en_TZ',
+      images: [
+        {
+          url: pwaIcon,
+          width: 512,
+          height: 512,
+          alt: 'ChuoBasket logo',
+        },
+      ],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title,
+      description,
+      images: [pwaIcon],
+    },
+    // Version the manifest URL so installed browsers fetch its refreshed icon list.
+    manifest: '/manifest.webmanifest?v=chuobasket-20261209',
+    icons: {
+      icon: [
+        { url: pwaIconSvg, sizes: 'any', type: 'image/svg+xml' },
+        { url: pwaIcon, sizes: '512x512', type: 'image/png' },
+      ],
+      shortcut: pwaIcon,
+      apple: [
+        { url: appleTouchIcon, sizes: '512x512', type: 'image/png' },
+      ],
+    },
+    appleWebApp: {
+      capable: true,
+      statusBarStyle: 'default',
+      title: 'ChuoBasket',
+    },
+  };
+}
 
 export const viewport: Viewport = {
   themeColor: '#07172F',
