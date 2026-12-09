@@ -23,7 +23,7 @@ export async function GET(request:Request){
   id:wantedProducts.id,title:wantedProducts.title,category:wantedProducts.category,description:wantedProducts.description,
   minBudgetTsh:wantedProducts.minBudgetTsh,maxBudgetTsh:wantedProducts.maxBudgetTsh,preferredLocation:wantedProducts.preferredLocation,
   condition:wantedProducts.condition,status:wantedProducts.status,createdAt:wantedProducts.createdAt,deadlineAt:wantedProducts.deadlineAt,
-  buyerId:wantedProducts.buyerId,buyerUsername:users.username,universityId:wantedProducts.universityId,university:universities.acronym,
+  buyerUsername:users.username,university:universities.acronym,
   offerCount:sql<number>`(SELECT count(*)::int FROM wanted_product_offers o WHERE o.request_id=${wantedProducts.id} AND o.status IN ('pending','accepted'))`
  }).from(wantedProducts).innerJoin(users,eq(wantedProducts.buyerId,users.id)).leftJoin(universities,eq(wantedProducts.universityId,universities.id))
  .where(and(inArray(wantedProducts.status,['open','negotiating']),mine&&user?eq(wantedProducts.buyerId,user.id):undefined,
