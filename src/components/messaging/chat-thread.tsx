@@ -6,6 +6,7 @@ import { useLocale } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import { ChatPriceNegotiation } from '@/components/messaging/chat-price-negotiation';
 import { TransactionPanel } from '@/components/transactions/transaction-panel';
+import { SellerReviewForm } from '@/components/sellers/seller-review-form';
 import { ArrowLeft, ImagePlus, LoaderCircle, MoreHorizontal, Package, Paperclip, Send, ShieldCheck, X } from 'lucide-react';
 
 type ChatMessage = {
@@ -39,6 +40,7 @@ type Conversation = {
   sellerUsername: string;
   sellerUniversity: string | null;
   isBuyer: boolean;
+  hasReviewed: boolean;
   counterpartUsername: string;
 };
 type Product = { id: string; title: string; priceTsh: number; imageUrl: string | null };
@@ -370,6 +372,19 @@ export function ChatThread({ conversationId }: { conversationId: string }) {
           </div>
         )}
       </section>
+
+      {!conversation.isWanted && conversation.listingId && conversation.listingStatus === 'sold' && (
+        <section className="shrink-0 border-b border-emerald-100 bg-emerald-50/70 px-3 py-3 sm:px-5">
+          {conversation.isBuyer
+            ? conversation.hasReviewed
+              ? <div className="rounded-xl border border-emerald-200 bg-white px-3 py-3 text-xs font-bold text-emerald-800">{sw ? '✓ Tayari umetuma tathmini yako kwa muuzaji. Asante!' : '✓ You have already reviewed this seller. Thank you!'}</div>
+              : <SellerReviewForm username={conversation.sellerUsername} listingId={conversation.listingId} listingTitle={conversation.listingTitle} />
+            : <div className="rounded-xl border border-emerald-200 bg-white px-3 py-3">
+                <p className="text-xs font-extrabold text-emerald-900">{sw ? 'Bidhaa imewekewa alama ya kuuzwa' : 'Item marked as sold'}</p>
+                <p className="mt-1 text-[10px] leading-4 text-emerald-800">{sw ? 'Mnunuzi anaweza sasa kutoa tathmini yake ya muuzaji ndani ya mazungumzo haya.' : 'The buyer can now leave a seller review directly in this conversation.'}</p>
+              </div>}
+        </section>
+      )}
 
       <details className="chat-tools-disclosure shrink-0 border-b border-slate-100 bg-white">
         <summary className="flex min-h-10 cursor-pointer items-center gap-2 px-4 py-2 text-[11px] font-extrabold text-slate-700">
