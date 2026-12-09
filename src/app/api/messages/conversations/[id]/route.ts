@@ -3,7 +3,7 @@ import { alias } from 'drizzle-orm/pg-core';
 import { NextResponse } from 'next/server';
 
 import { db } from '@/db';
-import { chatMessages, listingImages, listings, messageConversations, universities, users, wantedProductOffers, wantedProducts } from '@/db/schema';
+import { chatMessages, listingImages, listings, messageConversations, sellerReviews, universities, users, wantedProductOffers, wantedProducts } from '@/db/schema';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
 import { r2PublicUrl } from '@/lib/r2';
 import { hasAcceptedCurrentLegalTerms } from '@/lib/legal';
@@ -44,6 +44,7 @@ export async function GET(_request: Request, context: Context) {
       buyerUsername: buyer.username,
       sellerUsername: seller.username,
       sellerUniversity: universities.acronym,
+      hasReviewed: sql<boolean>`exists (select 1 from ${sellerReviews} where ${sellerReviews.listingId} = ${listings.id} and ${sellerReviews.reviewerId} = ${user.id})`,
     })
     .from(messageConversations)
     .leftJoin(listings, eq(messageConversations.listingId, listings.id))
