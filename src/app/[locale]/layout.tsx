@@ -93,7 +93,7 @@ export async function generateMetadata({
     icons: {
       icon: [
         { url: pwaFavicon, sizes: 'any', type: 'image/svg+xml' },
-        { url: pwaIcon192Svg, sizes: '192x192', type: 'image/svg+xml' },
+        { url: '/api/pwa/icon-192', sizes: '192x192', type: 'image/png' },
         { url: pwaIconSvg, sizes: 'any', type: 'image/svg+xml' },
         { url: pwaIcon, sizes: '512x512', type: 'image/png' },
       ],
