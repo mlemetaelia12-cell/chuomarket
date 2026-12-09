@@ -11,7 +11,7 @@ import {
 import { getLocale, getTranslations } from 'next-intl/server';
 
 import { db } from '@/db';
-import { favorites, listings } from '@/db/schema';
+import { favorites, launchOfferCampaigns, launchOfferEnrollments, listings } from '@/db/schema';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
 import { BrowseFilters } from '@/components/browse/browse-filters';
 import { ListingCard } from '@/components/browse/listing-card';
@@ -29,6 +29,91 @@ type SearchParams = Promise<{
 }>;
 
 const validCategories = ['books', 'electronics', 'clothes', 'utensils', 'other'] as const;
+
+const LAUNCH_OFFER_CODE = 'founding-100';
+
+type LaunchOfferStats = {
+  maxUsers: number;
+  enrolled: number;
+  remaining: number;
+  active: boolean;
+} | null;
+
+async function getLaunchOfferStats(): Promise<LaunchOfferStats> {
+  try {
+    const [campaign] = await db
+      .select({
+        maxUsers: launchOfferCampaigns.maxUsers,
+        active: launchOfferCampaigns.active,
+      })
+      .from(launchOfferCampaigns)
+      .where(eq(launchOfferCampaigns.code, LAUNCH_OFFER_CODE))
+      .limit(1);
+
+    if (!campaign) return null;
+
+    const [countRow] = await db
+      .select({ enrolled: count() })
+      .from(launchOfferEnrollments)
+      .where(eq(launchOfferEnrollments.campaignCode, LAUNCH_OFFER_CODE));
+
+    const enrolled = Math.min(Number(countRow?.enrolled ?? 0), campaign.maxUsers);
+
+    return {
+      maxUsers: campaign.maxUsers,
+      enrolled,
+      remaining: Math.max(0, campaign.maxUsers - enrolled),
+      active: campaign.active,
+    };
+  } catch {
+    // Keep the marketplace available on preview environments before the campaign migration is applied.
+    return null;
+  }
+}
+
+const organizationSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'Organization',
+  '@id': 'https://chuobasket.vercel.app/#organization',
+  name: 'Brell Company',
+  url: 'https://chuobasket.vercel.app',
+  logo: 'https://chuobasket.vercel.app/icons/chuobasket-pwa-20261209.png',
+  founder: {
+    '@type': 'Person',
+    name: 'Elijah Bernard Mlemeta',
+    jobTitle: 'CEO & Founder',
+  },
+  contactPoint: {
+    '@type': 'ContactPoint',
+    contactType: 'customer support',
+    email: 'buildwebtz@gmail.com',
+    telephone: '+255784452159',
+    availableLanguage: ['English', 'Swahili'],
+    url: 'https://wa.me/255784452159',
+  },
+};
+
+const applicationSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'WebApplication',
+  '@id': 'https://chuobasket.vercel.app/#webapplication',
+  name: 'ChuoBasket',
+  alternateName: 'Chuobasket',
+  url: 'https://chuobasket.vercel.app',
+  applicationCategory: 'ShoppingApplication',
+  operatingSystem: 'Any device with a modern web browser',
+  inLanguage: ['en', 'sw'],
+  description:
+    'A Tanzania-focused multi-university student marketplace and campus community platform for buying and selling products, finding student services, messaging sellers, sharing learning resources, housing and campus information.',
+  publisher: { '@id': 'https://chuobasket.vercel.app/#organization' },
+  offers: {
+    '@type': 'Offer',
+    price: '0',
+    priceCurrency: 'TZS',
+    description:
+      'Browsing is free. The first 100 eligible accounts can publish up to five product listings free in total. Seller subscriptions and optional listing promotions are paid features.',
+  },
+};
 
 function isMissingUserListingEventsTable(error: unknown): boolean {
   const seen = new Set<unknown>();
@@ -145,7 +230,7 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
     featuredConditions.push(eq(listings.universityId, selectedUniversity.id));
   }
 
-  const [featured, rows, totalRows, favoriteRows] = await Promise.all([
+  const [featured, rows, totalRows, favoriteRows, launchOfferStats] = await Promise.all([
     db.query.listings.findMany({
       where: and(...featuredConditions),
       orderBy: [desc(listings.featuredUntil)],
@@ -183,6 +268,7 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
           .from(favorites)
           .where(eq(favorites.userId, user.id))
       : Promise.resolve([]),
+    getLaunchOfferStats(),
   ]);
 
   const total = totalRows[0]?.total ?? 0;
@@ -202,6 +288,8 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
 
   return (
     <main className="space-y-6 pb-8 sm:space-y-8">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationSchema) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(applicationSchema) }} />
       {/* Compact hybrid hero: marketplace clarity with a social, campus-first feel. */}
       <section className="relative isolate overflow-hidden rounded-[1.75rem] bg-[#101D3A] px-5 py-6 text-white shadow-xl shadow-indigo-950/10 sm:px-8 sm:py-8 lg:px-10">
         <div
@@ -259,6 +347,60 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
           </div>
         </div>
       </section>
+
+      {launchOfferStats?.active && (
+        <section
+          aria-label={isSwahili ? 'Ofa ya uzinduzi wa ChuoBasket' : 'ChuoBasket launch offer'}
+          className="relative overflow-hidden rounded-[24px] border border-amber-200 bg-gradient-to-r from-amber-50 via-white to-pink-50 p-4 shadow-sm sm:p-5"
+        >
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="max-w-2xl">
+              <p className="text-[9px] font-black uppercase tracking-[0.18em] text-amber-800">
+                {isSwahili ? 'OFa MAALUM YA UZINDUZI' : 'FOUNDING MEMBER LAUNCH OFFER'}
+              </p>
+              <h2 className="mt-1 text-lg font-black tracking-tight text-slate-950 sm:text-xl">
+                {isSwahili ? 'Bidhaa 5 bure kwa watu 100 wa kwanza' : '5 free product listings for the first 100 users'}
+              </h2>
+              <p className="mt-1.5 text-xs leading-5 text-slate-700">
+                {launchOfferStats.remaining > 0
+                  ? isSwahili
+                    ? `Nafasi ${launchOfferStats.remaining} kati ya ${launchOfferStats.maxUsers} zimebaki. Akaunti zinazostahili zinaweza kuchapisha bidhaa tano bure kwa jumla. Tangazo la bure lililotumika kabla ya ofa linahesabiwa ndani ya matano hayo.`
+                    : `${launchOfferStats.remaining} of ${launchOfferStats.maxUsers} places remain. Eligible accounts can publish five product listings free in total. Any lifetime free listing used before the offer counts toward the five.`
+                  : isSwahili
+                    ? 'Nafasi zote 100 zimejazwa. Wanachama waliopata ofa wataendelea kutumia haki yao ya bidhaa tano; akaunti nyingine zitafuata utaratibu wa kawaida.'
+                    : 'All 100 places have been claimed. Founding members keep their five-listing allowance; other accounts follow the standard seller offer.'}
+              </p>
+              <p className="mt-1 text-[10px] leading-4 text-slate-500">
+                {isSwahili
+                  ? 'Baada ya haki ya ofa kutumika, mipango ya kawaida ya wauzaji na matangazo ya ziada itaendelea kama ilivyo.'
+                  : 'After the free allowance is used, standard seller plans and optional promotions continue as usual.'}
+              </p>
+            </div>
+            <div className="flex shrink-0 items-center gap-3 sm:flex-col sm:items-end">
+              <div className="min-w-[110px]">
+                <p className="text-right text-2xl font-black tabular-nums text-amber-800">
+                  {launchOfferStats.remaining}
+                </p>
+                <p className="text-right text-[9px] font-bold uppercase tracking-wide text-slate-600">
+                  {isSwahili ? 'nafasi zimebaki' : 'places remaining'}
+                </p>
+              </div>
+              <Link
+                className="inline-flex min-h-10 items-center justify-center rounded-xl bg-slate-950 px-4 py-2 text-[11px] font-extrabold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-slate-800"
+                href={user ? '/sell' : '/signup'}
+              >
+                {isSwahili ? 'Anza sasa' : 'Get started'}
+              </Link>
+            </div>
+          </div>
+          <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-amber-100" aria-hidden="true">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-amber-500 to-pink-500"
+              style={{ width: `${(launchOfferStats.enrolled / launchOfferStats.maxUsers) * 100}%` }}
+            />
+          </div>
+        </section>
+      )}
 
       {/* Existing server-side search and all marketplace filters are preserved. */}
       <section className="space-y-3">
