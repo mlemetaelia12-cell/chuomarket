@@ -113,10 +113,12 @@ export function ChatThread({ conversationId }: { conversationId: string }) {
     };
     document.addEventListener('visibilitychange', refreshWhenActive);
     window.addEventListener('focus', refreshWhenActive);
+    window.addEventListener('online', refreshWhenActive);
     return () => {
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', refreshWhenActive);
       window.removeEventListener('focus', refreshWhenActive);
+      window.removeEventListener('online', refreshWhenActive);
     };
   }, [load]);
 
