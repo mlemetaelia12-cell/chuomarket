@@ -87,7 +87,17 @@ export async function resolveMessageThread(
 
   if (directThread) return directThread;
 
-  const legacyThreadId = await ensurePairThreadForConversation(identifier);
+  const [legacyConversation] = await db
+    .select({ id: messageConversations.id })
+    .from(messageConversations)
+    .where(and(
+      eq(messageConversations.id, identifier),
+      or(eq(messageConversations.buyerId, userId), eq(messageConversations.sellerId, userId)),
+    ))
+    .limit(1);
+  if (!legacyConversation) return null;
+
+  const legacyThreadId = await ensurePairThreadForConversation(legacyConversation.id);
   if (!legacyThreadId) return null;
 
   const [thread] = await db
