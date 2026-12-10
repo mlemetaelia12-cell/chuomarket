@@ -25,9 +25,12 @@ Use a computer with:
 Install Bubblewrap:
 
 ```bash
-npm install --global @bubblewrap/cli
+npm install --global @bubblewrap/cli@1.27.0
+bubblewrap --version
 bubblewrap doctor
 ```
+
+Use Bubblewrap CLI **1.27.0** for this release build. Its project template includes `compileSdkVersion 36` and `targetSdkVersion 36`; the Google Play target requirement is therefore met when the generated Gradle project is kept at that value. Do not build the upload bundle with an older Bubblewrap-generated project. After `init` or `update`, inspect `android/app/build.gradle` and confirm `targetSdkVersion 36` before building. The Bubblewrap CLI version above pins the release toolchain so a future `latest` version does not silently change the generated project.
 
 Generate the native Android project from the live PWA manifest into a separate folder so this configuration file stays intact:
 
@@ -44,7 +47,7 @@ bubblewrap update --manifest="../twa-manifest.json"
 bubblewrap build --manifest="../twa-manifest.json"
 ```
 
-Bubblewrap should produce a signed APK for device testing and an Android App Bundle (`.aab`) for Play Console. Before release, inspect the generated Android Gradle configuration and make sure `targetSdk` is **36 or higher**. Google Play's current policy requires new apps and updates to target Android 16 / API 36 or higher.
+Bubblewrap should produce a signed APK for device testing and an Android App Bundle (`.aab`) for Play Console. Before release, inspect the generated Android Gradle configuration and make sure `targetSdkVersion` is **36 or higher** (for this pinned Bubblewrap release, confirm it is `36`). Google Play's current policy requires new apps and updates to target Android 16 / API 36 or higher.
 
 ## Signing key — important
 
