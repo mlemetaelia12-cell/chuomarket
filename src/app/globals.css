@@ -1253,3 +1253,90 @@ html[data-theme="dark"] .hover\:bg-pink-50\/50:hover,
 html[data-theme="dark"] .hover\:bg-rose-50\/60:hover {
   background-color: #20334b !important;
 }
+
+
+/* =========================================================
+   DARK THEME FOLLOW-UP — pale gradients and opacity text
+   Keep text and every pale gradient stop on matching dark
+   surfaces across the marketplace, plans, trust and cards.
+   ========================================================= */
+
+/* Launch-offer and seller-plan pastel gradient surfaces. */
+html[data-theme="dark"] [class~="from-amber-50"] {
+  --tw-gradient-from: #3a2d18 var(--tw-gradient-from-position) !important;
+  --tw-gradient-to: rgb(58 45 24 / 0) var(--tw-gradient-to-position) !important;
+}
+html[data-theme="dark"] [class~="from-cyan-50"],
+html[data-theme="dark"] [class~="from-sky-50"],
+html[data-theme="dark"] [class~="from-blue-50"] {
+  --tw-gradient-from: #172e49 var(--tw-gradient-from-position) !important;
+  --tw-gradient-to: rgb(23 46 73 / 0) var(--tw-gradient-to-position) !important;
+}
+html[data-theme="dark"] [class~="from-emerald-50"] {
+  --tw-gradient-from: #12382f var(--tw-gradient-from-position) !important;
+  --tw-gradient-to: rgb(18 56 47 / 0) var(--tw-gradient-to-position) !important;
+}
+html[data-theme="dark"] [class~="from-violet-50"],
+html[data-theme="dark"] [class~="from-pink-50"],
+html[data-theme="dark"] [class~="from-fuchsia-50"] {
+  --tw-gradient-from: #33213a var(--tw-gradient-from-position) !important;
+  --tw-gradient-to: rgb(51 33 58 / 0) var(--tw-gradient-to-position) !important;
+}
+html[data-theme="dark"] [class~="from-brand-50"] {
+  --tw-gradient-from: #172e49 var(--tw-gradient-from-position) !important;
+  --tw-gradient-to: rgb(23 46 73 / 0) var(--tw-gradient-to-position) !important;
+}
+
+/* Pastel gradient icons also need dark stops, not just dark card backgrounds. */
+html[data-theme="dark"] [class~="from-sky-100"],
+html[data-theme="dark"] [class~="from-cyan-100"] {
+  --tw-gradient-from: #1a3552 var(--tw-gradient-from-position) !important;
+  --tw-gradient-to: rgb(26 53 82 / 0) var(--tw-gradient-to-position) !important;
+}
+html[data-theme="dark"] [class~="to-violet-100"],
+html[data-theme="dark"] [class~="to-violet-50"],
+html[data-theme="dark"] [class~="to-pink-50"],
+html[data-theme="dark"] [class~="to-fuchsia-50"] {
+  --tw-gradient-to: #392b4c var(--tw-gradient-to-position) !important;
+}
+html[data-theme="dark"] [class~="to-emerald-50"] {
+  --tw-gradient-to: #12382f var(--tw-gradient-to-position) !important;
+}
+html[data-theme="dark"] [class~="to-amber-50"] {
+  --tw-gradient-to: #3a2d18 var(--tw-gradient-to-position) !important;
+}
+html[data-theme="dark"] [class~="to-sky-50"],
+html[data-theme="dark"] [class~="to-cyan-50"] {
+  --tw-gradient-to: #172e49 var(--tw-gradient-to-position) !important;
+}
+
+/* White mid-stops otherwise leave a bright strip through dark gradients. */
+html[data-theme="dark"] [class~="via-white"] {
+  --tw-gradient-stops: var(--tw-gradient-from), #17263a var(--tw-gradient-via-position), var(--tw-gradient-to) !important;
+}
+
+/* The few translucent white surfaces used as content panels need dark fills too. */
+html[data-theme="dark"] [class~="bg-white/70"] {
+  background-color: rgba(16, 29, 48, .94) !important;
+}
+
+/* Tailwind's opacity text utilities have distinct class names from solid colors. */
+html[data-theme="dark"] [class~="text-emerald-900/75"] {
+  color: #9fe6c5 !important;
+}
+html[data-theme="dark"] [class~="text-amber-900/75"] {
+  color: #f6d18a !important;
+}
+
+/* Keep pastel borders subtle on dark cards instead of near-white outlines. */
+html[data-theme="dark"] :is(
+  .border-amber-100, .border-amber-200,
+  .border-cyan-100, .border-cyan-200,
+  .border-emerald-100, .border-emerald-200,
+  .border-pink-100, .border-pink-200,
+  .border-violet-100, .border-violet-200,
+  .border-sky-100, .border-sky-200,
+  .border-rose-100, .border-rose-200
+) {
+  border-color: #34465d !important;
+}
