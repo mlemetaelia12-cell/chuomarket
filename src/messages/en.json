@@ -65,7 +65,17 @@
     "notProvided": "Not provided",
     "saveWhatsapp": "Save WhatsApp number",
     "whatsappSaved": "WhatsApp number saved.",
-    "whatsappSaveError": "Could not save your WhatsApp number. Try again."
+    "whatsappSaveError": "Could not save your WhatsApp number. Try again.",
+    "deleteAccountLink": "Delete account and data",
+    "deleteAccountPageTitle": "Delete your account",
+    "deleteAccountPasswordLabel": "Current password (optional for Google sign-in)",
+    "deleteAccountPasswordPlaceholder": "Enter your current password",
+    "deleteAccountPasswordHint": "Enter your password to verify ownership. If you use Google and signed in recently, you may leave this blank.",
+    "deleteAccountConfirmationLabel": "Type DELETE to confirm",
+    "deleteAccountConfirmationError": "Type DELETE exactly to confirm.",
+    "deleteAccountButton": "Delete account permanently",
+    "deleteAccountWorking": "Deleting account…",
+    "deleteAccountError": "The account could not be deleted. Check your password or sign in again and retry."
   },
   "Listings": {
     "myListings": "MY LISTINGS",

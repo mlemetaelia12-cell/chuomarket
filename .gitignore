@@ -21,3 +21,17 @@ drizzle/meta/_journal.json.backup
 drizzle/0010_better_auth_admin_fields.sqlcode
 migration-backups/
 .vercel/
+
+
+# Android / Bubblewrap signing material and local build output
+android/android.keystore
+android/*.keystore
+android/*.jks
+android/.gradle/
+android/local.properties
+android/native/
+android/app/build/
+android/build/
+android/*.apk
+android/*.aab
+android/service-account*.json

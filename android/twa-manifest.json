@@ -1,0 +1,42 @@
+{
+  "packageId": "com.brellcompany.chuobasket",
+  "host": "chuobasket.vercel.app",
+  "name": "ChuoBasket",
+  "launcherName": "ChuoBasket",
+  "display": "standalone",
+  "themeColor": "#07172F",
+  "themeColorDark": "#07172F",
+  "navigationColor": "#07172F",
+  "navigationColorDark": "#07172F",
+  "navigationDividerColor": "#07172F",
+  "navigationDividerColorDark": "#07172F",
+  "backgroundColor": "#07172F",
+  "enableNotifications": true,
+  "startUrl": "/en",
+  "iconUrl": "https://chuobasket.vercel.app/icons/chuobasket-pwa-20261209.png",
+  "maskableIconUrl": "https://chuobasket.vercel.app/api/pwa/icon-maskable-512",
+  "splashScreenFadeOutDuration": 250,
+  "signingKey": {
+    "path": "./android.keystore",
+    "alias": "chuobasket-upload"
+  },
+  "appVersionName": "1.0.0",
+  "appVersionCode": 1,
+  "shortcuts": [],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://chuobasket.vercel.app/manifest.webmanifest",
+  "fallbackType": "customtabs",
+  "features": {},
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "minSdkVersion": 23,
+  "orientation": "portrait",
+  "fingerprints": [],
+  "additionalTrustedOrigins": [],
+  "retainedBundles": [],
+  "appVersion": "1.0.0"
+}

@@ -65,7 +65,17 @@
     "notProvided": "Haijawekwa",
     "saveWhatsapp": "Hifadhi namba ya WhatsApp",
     "whatsappSaved": "Namba ya WhatsApp imehifadhiwa.",
-    "whatsappSaveError": "Imeshindikana kuhifadhi namba yako ya WhatsApp. Jaribu tena."
+    "whatsappSaveError": "Imeshindikana kuhifadhi namba yako ya WhatsApp. Jaribu tena.",
+    "deleteAccountLink": "Futa akaunti na data",
+    "deleteAccountPageTitle": "Futa akaunti yako",
+    "deleteAccountPasswordLabel": "Nenosiri la sasa (si lazima kwa kuingia kwa Google)",
+    "deleteAccountPasswordPlaceholder": "Weka nenosiri lako la sasa",
+    "deleteAccountPasswordHint": "Weka nenosiri lako ili kuthibitisha. Ukitumia Google na umeingia hivi karibuni, unaweza kuacha sehemu hii wazi.",
+    "deleteAccountConfirmationLabel": "Andika DELETE kuthibitisha",
+    "deleteAccountConfirmationError": "Andika DELETE sawasawa ili kuthibitisha.",
+    "deleteAccountButton": "Futa akaunti kabisa",
+    "deleteAccountWorking": "Inafuta akaunti…",
+    "deleteAccountError": "Akaunti haikuweza kufutwa. Hakikisha nenosiri ni sahihi au ingia tena kisha ujaribu."
   },
   "Listings": {
     "myListings": "MATANGAZO YANGU",

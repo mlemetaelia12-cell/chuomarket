@@ -149,6 +149,17 @@ export const auth = betterAuth({
   },
 
   user: {
+    deleteUser: {
+      enabled: true,
+      beforeDelete: async (user) => {
+        const { cleanupAccountStorage } = await import('@/lib/account-deletion');
+        await cleanupAccountStorage(user.id);
+      },
+      afterDelete: async (user) => {
+        const { removeMarketplaceProfile } = await import('@/lib/account-deletion');
+        await removeMarketplaceProfile(user.id);
+      },
+    },
     additionalFields: {
       role: {
         type: 'string',
