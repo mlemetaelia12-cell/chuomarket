@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { PutObjectCommand } from '@aws-sdk/client-s3';
+import { DeleteObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
 import { NextResponse } from 'next/server';
 
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
@@ -93,4 +93,38 @@ export async function POST(request: Request, context: Context) {
     status: 201,
     headers: { 'Cache-Control': 'private, no-store, max-age=0' },
   });
+}
+
+export async function DELETE(request: Request, context: Context) {
+  const user = await requireMarketplaceUser();
+  if (!user) return NextResponse.json({ error: 'not_found' }, { status: 404 });
+  if (!(await hasAcceptedCurrentLegalTerms(user.id))) {
+    return NextResponse.json({ error: 'terms_required' }, { status: 428 });
+  }
+
+  const { id } = await context.params;
+  if (!uuidPattern.test(id)) return NextResponse.json({ error: 'not_found' }, { status: 404 });
+  const thread = await resolveMessageThread(id, user.id);
+  if (!thread) return NextResponse.json({ error: 'not_found' }, { status: 404 });
+
+  const body = await request.json().catch(() => null) as {
+    objectKey?: unknown;
+    contextConversationId?: unknown;
+  } | null;
+  if (typeof body?.objectKey !== 'string' || typeof body.contextConversationId !== 'string') {
+    return NextResponse.json({ error: 'invalid_request' }, { status: 400 });
+  }
+  const validContext = await resolveThreadContext(thread.id, body.contextConversationId);
+  if (!validContext) return NextResponse.json({ error: 'invalid_context' }, { status: 400 });
+
+  const prefix = `chat/${validContext}/${user.id}/`;
+  const filename = body.objectKey.startsWith(prefix) ? body.objectKey.slice(prefix.length) : '';
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.(webm|ogg|m4a|aac|mp3)$/i.test(filename)) {
+    return NextResponse.json({ error: 'not_found' }, { status: 404 });
+  }
+
+  const bucket = getPrivateR2Bucket();
+  if (!bucket) return NextResponse.json({ error: 'private_storage_not_configured' }, { status: 503 });
+  await getR2Client().send(new DeleteObjectCommand({ Bucket: bucket, Key: body.objectKey }));
+  return NextResponse.json({ deleted: true }, { headers: { 'Cache-Control': 'private, no-store' } });
 }
