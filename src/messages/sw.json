@@ -370,6 +370,8 @@
     "alreadyAnswered": "Umesha jibu chapisho hili",
     "oneAnswerReward": "Unaweza kutuma jibu moja kwa chapisho hili. Pointi hutolewa mara moja tu.",
     "previewReady": "Muonekano wa PDF uko tayari",
+    "previewPdf": "Hakiki PDF",
+    "previewHelp": "Hati itafunguka kwenye PDF viewer ya kivinjari. Tumia kitufe cha kupakua kuhifadhi nakala.",
     "confirmFound": "Umefanikiwa kuipata bidhaa? Hatua hii itafuta tangazo na picha yake kabisa.",
     "confirmDeleteMaterial": "Ufute tangazo hili la PDF na faili lake kabisa?",
     "foundRemoved": "Imethibitishwa kuwa bidhaa imepatikana. Tangazo na picha yake vimefutwa.",

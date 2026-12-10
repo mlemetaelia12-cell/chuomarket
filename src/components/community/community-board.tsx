@@ -59,7 +59,7 @@ export function CommunityBoard({
       const objectUrl = URL.createObjectURL(file);
       const anchor = document.createElement('a');
       anchor.href = objectUrl;
-      anchor.download = `chuo-market-material-${id.slice(0, 8)}.pdf`;
+      anchor.download = `chuobasket-material-${id.slice(0, 8)}.pdf`;
       document.body.appendChild(anchor);
       anchor.click();
       anchor.remove();
@@ -286,12 +286,23 @@ export function CommunityBoard({
                   <div className="relative mt-3 overflow-hidden rounded-xl border border-slate-200 bg-slate-100 shadow-sm">
                     <span className="pointer-events-none absolute right-2 top-2 z-10 rounded-full border border-white/20 bg-slate-950/75 px-2 py-1 text-[8px] font-black tracking-wider text-white">PDF · PAGE 1</span>
                     {loggedIn ? (
-                      <iframe
-                        className="h-56 w-full bg-white"
-                        loading="lazy"
-                        src={`/api/community/${post.id}/download?preview=1#page=1&toolbar=0&navpanes=0`}
-                        title={`${post.title} · PDF first-page preview`}
-                      />
+                      <div className="flex min-h-36 flex-col items-center justify-center gap-3 px-4 py-5 text-center sm:min-h-40">
+                      <span className="flex size-12 items-center justify-center rounded-2xl bg-brand-50 text-brand-700">
+                        <BookOpen className="size-6" />
+                      </span>
+                      <div className="space-y-1">
+                        <p className="text-sm font-extrabold text-slate-800">{t('previewReady')}</p>
+                        <p className="max-w-xs text-[11px] leading-5 text-slate-500">{t('previewHelp')}</p>
+                      </div>
+                      <a
+                        className="inline-flex items-center justify-center rounded-full bg-brand-700 px-5 py-2.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-brand-800 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2"
+                        href={`/api/community/${post.id}/download?preview=1`}
+                        rel="noopener noreferrer"
+                        target="_blank"
+                      >
+                        {t('previewPdf')}
+                      </a>
+                    </div>
                     ) : (
                       <div className="flex h-52 flex-col items-center justify-center gap-2 px-4 text-center">
                         <BookOpen className="size-8 text-slate-400" />

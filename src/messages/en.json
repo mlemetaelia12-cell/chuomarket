@@ -370,6 +370,8 @@
     "alreadyAnswered": "You have already answered this post",
     "oneAnswerReward": "One answer per post. Points are awarded once only.",
     "previewReady": "PDF preview ready",
+    "previewPdf": "Preview PDF",
+    "previewHelp": "Open the document in your browser's PDF viewer. Use its download control to save a copy.",
     "confirmFound": "Have you successfully found the item? This will permanently remove the post and its photo.",
     "confirmDeleteMaterial": "Permanently delete this PDF post and file?",
     "foundRemoved": "Marked as found. The post and its uploaded photo have been deleted.",

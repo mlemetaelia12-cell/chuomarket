@@ -1,7 +1,7 @@
 /* ChuoBasket service worker: push + safe offline fallback only. */
-const CACHE_NAME = 'chuobasket-offline-v4';
+const CACHE_NAME = 'chuobasket-offline-v5';
 const OFFLINE_URL = '/offline.html';
-const APP_ICON = '/icons/chuobasket-pwa-20261209.png';
+const APP_ICON = '/icons/chuobasket-pwa-20261209.png?v=20261210-pdf-favicon-fix';
 const APP_BADGE = '/icons/chuobasket-notification-badge.svg';
 
 self.addEventListener('install', (event) => {
