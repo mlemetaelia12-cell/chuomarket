@@ -1094,67 +1094,67 @@ html[data-theme="dark"] :is(
 ) { border-color: #34465d !important; }
 
 /* Readable hover states for menus and action rows in dark mode. */
-html[data-theme="dark"] .hover\\:bg-slate-50:hover,
-html[data-theme="dark"] .hover\\:bg-slate-100:hover,
-html[data-theme="dark"] .hover\\:bg-gray-50:hover,
-html[data-theme="dark"] .hover\\:bg-zinc-50:hover,
-html[data-theme="dark"] .hover\\:bg-pink-50:hover,
-html[data-theme="dark"] .hover\\:bg-blue-50:hover {
+html[data-theme="dark"] .hover\:bg-slate-50:hover,
+html[data-theme="dark"] .hover\:bg-slate-100:hover,
+html[data-theme="dark"] .hover\:bg-gray-50:hover,
+html[data-theme="dark"] .hover\:bg-zinc-50:hover,
+html[data-theme="dark"] .hover\:bg-pink-50:hover,
+html[data-theme="dark"] .hover\:bg-blue-50:hover {
   background-color: #20334b !important;
 }
 
-html[data-theme="dark"] .hover\\:text-slate-900:hover,
-html[data-theme="dark"] .hover\\:text-slate-800:hover,
-html[data-theme="dark"] .hover\\:text-slate-700:hover,
-html[data-theme="dark"] .hover\\:text-gray-900:hover,
-html[data-theme="dark"] .hover\\:text-gray-800:hover {
+html[data-theme="dark"] .hover\:text-slate-900:hover,
+html[data-theme="dark"] .hover\:text-slate-800:hover,
+html[data-theme="dark"] .hover\:text-slate-700:hover,
+html[data-theme="dark"] .hover\:text-gray-900:hover,
+html[data-theme="dark"] .hover\:text-gray-800:hover {
   color: #edf3fb !important;
 }
 
 /* Re-map pale green helper surfaces used by the chat composer and product picker. */
-html[data-theme="dark"] .bg-\\[\\#e7f8f3\\],
-html[data-theme="dark"] .hover\\:bg-\\[\\#e7f8f3\\]:hover,
-html[data-theme="dark"] .hover\\:bg-\\[\\#e7f8f3\\]\\/40:hover {
+html[data-theme="dark"] .bg-\[\#e7f8f3\],
+html[data-theme="dark"] .hover\:bg-\[\#e7f8f3\]:hover,
+html[data-theme="dark"] .hover\:bg-\[\#e7f8f3\]\/40:hover {
   background-color: #173a32 !important;
 }
 
 /* Exact custom text colors used in the WhatsApp-like conversation UI. */
-html[data-theme="dark"] .text-\\[\\#667781\\] {
+html[data-theme="dark"] .text-\[\#667781\] {
   color: #b7c7d5 !important;
 }
-html[data-theme="dark"] .text-\\[\\#111b21\\] {
+html[data-theme="dark"] .text-\[\#111b21\] {
   color: #f0f5fb !important;
 }
-html[data-theme="dark"] .text-\\[\\#008069\\] {
+html[data-theme="dark"] .text-\[\#008069\] {
   color: #63dfbf !important;
 }
-html[data-theme="dark"] .text-\\[\\#102d5b\\],
-html[data-theme="dark"] .text-\\[\\#14264B\\],
-html[data-theme="dark"] .text-\\[\\#172B55\\] {
+html[data-theme="dark"] .text-\[\#102d5b\],
+html[data-theme="dark"] .text-\[\#14264B\],
+html[data-theme="dark"] .text-\[\#172B55\] {
   color: #d4e8ff !important;
 }
-html[data-theme="dark"] .text-\\[\\#c28a12\\] {
+html[data-theme="dark"] .text-\[\#c28a12\] {
   color: #f6d18a !important;
 }
 
 /* Keep the day separators and unselected product context readable. */
-html[data-theme="dark"] .chat-thread-shell .bg-white\\/85,
-html[data-theme="dark"] .chat-thread-shell .bg-white\\/90 {
+html[data-theme="dark"] .chat-thread-shell .bg-white\/85,
+html[data-theme="dark"] .chat-thread-shell .bg-white\/90 {
   background-color: rgba(23, 38, 58, .96) !important;
 }
-html[data-theme="dark"] .chat-thread-shell .bg-\\[\\#e7f8f3\\] {
+html[data-theme="dark"] .chat-thread-shell .bg-\[\#e7f8f3\] {
   background-color: #173a32 !important;
 }
-html[data-theme="dark"] .chat-thread-shell .text-\\[\\#667781\\] {
+html[data-theme="dark"] .chat-thread-shell .text-\[\#667781\] {
   color: #b7c7d5 !important;
 }
 
 /* Light notification gradient stops otherwise leave white strips behind pale text. */
-html[data-theme="dark"] .from-violet-50\\/65 {
+html[data-theme="dark"] .from-violet-50\/65 {
   --tw-gradient-from: rgb(56 40 76 / 0.72) var(--tw-gradient-from-position);
   --tw-gradient-to: rgb(56 40 76 / 0) var(--tw-gradient-to-position);
 }
-html[data-theme="dark"] .via-pink-50\\/60 {
+html[data-theme="dark"] .via-pink-50\/60 {
   --tw-gradient-via: rgb(62 35 59 / 0.7) var(--tw-gradient-via-position);
 }
 html[data-theme="dark"] .to-white {
