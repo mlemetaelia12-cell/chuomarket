@@ -9,7 +9,7 @@ import { AppearanceControl } from '@/components/appearance/appearance-control';
 import { TransactionPanel } from '@/components/transactions/transaction-panel';
 import { SellerReviewForm } from '@/components/sellers/seller-review-form';
 import { VoiceNotePlayer } from '@/components/messaging/voice-note-player';
-import { ArrowLeft, AudioLines, House, ImagePlus, LoaderCircle, Mic, MoreHorizontal, Package, Paperclip, Reply, Send, ShieldCheck, X } from 'lucide-react';
+import { ArrowLeft, AudioLines, Ban, Flag, Forward, House, ImagePlus, LoaderCircle, Mic, MoreHorizontal, Package, Paperclip, Reply, Search, Send, ShieldCheck, Smile, Trash2, X } from 'lucide-react';
 
 type ChatMessage = {
   id: string;
@@ -30,6 +30,8 @@ type ChatMessage = {
   deliveredAt?: string | null;
   createdAt: string;
   readAt: string | null;
+  deleted?: boolean;
+  reactions?: { userId: string; emoji: string }[];
 };
 type Conversation = {
   id: string;
@@ -53,6 +55,11 @@ type Conversation = {
   isBuyer: boolean;
   hasReviewed: boolean;
   counterpartUsername: string;
+  counterpartLastSeenAt?: string | null;
+  counterpartOnline?: boolean;
+  counterpartTyping?: boolean;
+  blockedByMe?: boolean;
+  blockedMe?: boolean;
   threadId: string;
   contextConversationId: string;
   contexts: Array<{
@@ -124,6 +131,13 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
   const [productPickerOpen, setProductPickerOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [replyingTo, setReplyingTo] = useState<ChatMessage | null>(null);
+  const [pendingPhoto, setPendingPhoto] = useState<{ blob: Blob; url: string } | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [reactionTarget, setReactionTarget] = useState<string | null>(null);
+  const [forwardingMessage, setForwardingMessage] = useState<ChatMessage | null>(null);
+  const [forwardThreads, setForwardThreads] = useState<{ id: string; counterpartUsername: string }[]>([]);
+  const [blockedByMe, setBlockedByMe] = useState(false);
   const [voicePreviewUrl, setVoicePreviewUrl] = useState<string | null>(null);
   const [voicePreviewBlob, setVoicePreviewBlob] = useState<Blob | null>(null);
   const [voiceRecording, setVoiceRecording] = useState(false);
@@ -169,6 +183,7 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
       if (!response.ok) throw new Error('load_failed');
       const data = await response.json() as { conversation: Conversation; messages: ChatMessage[]; currentUserId: string };
       setConversation(data.conversation);
+      setBlockedByMe(Boolean(data.conversation.blockedByMe));
       setContextConversationId((current) => current ?? data.conversation.contextConversationId ?? data.conversation.id);
       setMessages(data.messages);
       setCurrentUserId(data.currentUserId);
@@ -203,6 +218,90 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
       window.removeEventListener('online', refreshWhenActive);
     };
   }, [load]);
+
+  const activeConversationId = conversation?.id;
+  const hasDraft = Boolean(draft.trim());
+
+  useEffect(() => {
+    if (!activeConversationId) return;
+    const pingTyping = (typing: boolean) => fetch(api + '/presence', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ typing }),
+    }).catch(() => undefined);
+    void pingTyping(hasDraft);
+    const timer = hasDraft ? window.setInterval(() => void pingTyping(true), 4000) : null;
+    return () => {
+      if (timer !== null) window.clearInterval(timer);
+      void pingTyping(false);
+    };
+  }, [api, activeConversationId, hasDraft]);
+
+  useEffect(() => {
+    if (!activeConversationId) return;
+    const ping = () => fetch(api + '/presence', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({}),
+    }).catch(() => undefined);
+    void ping();
+    const timer = window.setInterval(ping, 20000);
+    return () => { window.clearInterval(timer); void fetch(api + '/presence', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ typing: false }),
+    }).catch(() => undefined); };
+  }, [api, activeConversationId]);
+
+  useEffect(() => {
+    if (!pendingPhoto?.url) return;
+    return () => URL.revokeObjectURL(pendingPhoto.url);
+  }, [pendingPhoto?.url]);
+
+  async function runMessageAction(payload: Record<string, string>) {
+    const response = await fetch(api + '/actions', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload),
+    });
+    const result = await response.json().catch(() => ({})) as { error?: string };
+    if (!response.ok) {
+      setError(result.error === 'delete_window_expired'
+        ? (sw ? 'Muda wa kufuta kwa wote umeisha.' : 'The delete-for-everyone time window has expired.')
+        : (sw ? 'Hatua haikukamilika. Jaribu tena.' : 'The action could not be completed.'));
+      return false;
+    }
+    await load(true);
+    return true;
+  }
+
+  async function openForward(message: ChatMessage) {
+    const response = await fetch('/api/messages/conversations', { cache: 'no-store' });
+    const result = await response.json().catch(() => ({})) as { conversations?: { id: string; counterpartUsername: string }[] };
+    if (!response.ok) { setError(sw ? 'Imeshindikana kupakia chats.' : 'Could not load chats.'); return; }
+    setForwardThreads((result.conversations ?? []).filter((item) => item.id !== conversation?.threadId));
+    setForwardingMessage(message);
+  }
+
+  async function sendForward(targetThreadId: string) {
+    if (!forwardingMessage) return;
+    if (await runMessageAction({ action: 'forward', messageId: forwardingMessage.id, targetThreadId })) setForwardingMessage(null);
+  }
+
+  async function setUserBlock(block: boolean) {
+    const response = await fetch(api + '/safety', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action: block ? 'block' : 'unblock' }),
+    });
+    if (response.ok) { setBlockedByMe(block); setMenuOpen(false); await load(true); }
+    else setError(sw ? 'Imeshindikana kusasisha usalama.' : 'Could not update safety settings.');
+  }
+
+  async function reportCounterpart() {
+    const details = window.prompt(sw ? 'Eleza tatizo kwa kifupi:' : 'Briefly describe the concern:');
+    if (details === null) return;
+    const response = await fetch(api + '/safety', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action: 'report', reason: 'other', details }),
+    });
+    setError(response.ok
+      ? (sw ? 'Ripoti imetumwa kwa timu ya usalama.' : 'Report sent to the safety team.')
+      : (sw ? 'Ripoti haikutumwa.' : 'The report could not be sent.'));
+    setMenuOpen(false);
+  }
 
   useEffect(() => {
     document.body.classList.add('chat-thread-open');
@@ -295,7 +394,7 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const text = draft.trim();
-    if (!text || busy) return;
+    if (!text || busy || blockedByMe || conversation?.blockedMe) return;
     setDraft('');
     const sent = await send({ kind: 'text', body: text, ...(replyingTo ? { replyToMessageId: replyingTo.id } : {}) });
     if (!sent) setDraft((current) => current ? `${text}\n${current}` : text);
@@ -307,20 +406,33 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
     setError('');
     try {
       const blob = await compressChatImage(file);
-      const form = new FormData();
-      form.set('file', blob, 'chat-photo.webp');
-      form.set('contextConversationId', activeContextId ?? conversation?.id ?? '');
-      const uploadedResponse = await fetch(`${api}/images`, {
-        method: 'POST',
-        body: form,
-      });
-      const uploaded = await uploadedResponse.json().catch(() => ({})) as { objectKey?: string; error?: string };
-      if (!uploadedResponse.ok || !uploaded.objectKey) {
-        throw new Error(uploaded.error || 'photo_upload_failed');
-      }
-      await send({ kind: 'image', objectKey: uploaded.objectKey }, true);
+      if (pendingPhoto?.url) URL.revokeObjectURL(pendingPhoto.url);
+      setPendingPhoto({ blob, url: URL.createObjectURL(blob) });
     } catch {
-      setError(sw ? 'Picha haikupakiwa. Jaribu tena.' : 'Photo upload failed. Please try again.');
+      setError(sw ? 'Picha haikuweza kutayarishwa. Jaribu picha nyingine.' : 'Photo could not be prepared. Try another image.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function sendPendingPhoto() {
+    if (!pendingPhoto || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const form = new FormData();
+      form.set('file', pendingPhoto.blob, 'chat-photo.webp');
+      form.set('contextConversationId', activeContextId ?? conversation?.id ?? '');
+      const uploadedResponse = await fetch(api + '/images', { method: 'POST', body: form });
+      const uploaded = await uploadedResponse.json().catch(() => ({})) as { objectKey?: string; error?: string };
+      if (!uploadedResponse.ok || !uploaded.objectKey) throw new Error(uploaded.error || 'photo_upload_failed');
+      const sent = await send({ kind: 'image', objectKey: uploaded.objectKey }, true);
+      if (!sent) throw new Error('photo_send_failed');
+      URL.revokeObjectURL(pendingPhoto.url);
+      setPendingPhoto(null);
+    } catch {
+      setError(sw ? 'Picha haikutumwa. Jaribu tena.' : 'Photo was not sent. Please try again.');
+    } finally {
       setBusy(false);
     }
   }
@@ -685,7 +797,8 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
             {sw ? 'Rudi kwenye chats' : 'Back to chats'}
           </Link>
           <div className="flex items-center gap-2">
-            <AppearanceControl compact />
+            <button aria-label={sw ? "Tafuta kwenye mazungumzo" : "Search conversation"} className="flex size-9 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100" onClick={() => setSearchOpen((open) => !open)} type="button"><Search className="size-4" /></button>
+        <AppearanceControl compact />
             <Link aria-label={sw ? 'Toka kwenye ujumbe' : 'Exit messages'} className="flex size-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600" href="/"><House className="size-4" /></Link>
           </div>
         </header>
@@ -707,6 +820,10 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
         ? (sw ? 'INAPATIKANA' : 'AVAILABLE')
         : (sw ? 'IMEFICHWA' : 'UNAVAILABLE');
 
+  const visibleMessages = searchTerm.trim()
+    ? messages.filter((message) => [message.body ?? '', message.sharedListingTitle ?? ''].join(' ').toLowerCase().includes(searchTerm.trim().toLowerCase()))
+    : messages;
+
   return (
     <main ref={chatShellRef} className={embedded ? "chat-thread-shell flex h-full min-h-0 w-full flex-col overflow-hidden border-0 bg-white shadow-none" : "chat-thread-shell fixed inset-0 z-[70] mx-auto flex h-[100dvh] min-h-0 w-full max-w-none flex-col overflow-hidden border-0 bg-white shadow-none"}>
       <header className="relative flex min-h-14 shrink-0 items-center gap-3 border-b border-slate-100 px-3 py-2 sm:px-5">
@@ -716,7 +833,7 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
             ? <Image alt="" className="size-full object-cover" height={40} src={(conversation.buyerId === currentUserId ? conversation.sellerProfileImageUrl : conversation.buyerProfileImageUrl)!} unoptimized width={40} />
             : conversation.counterpartUsername.charAt(0)}
         </Link>
-        <span className="min-w-0 flex-1"><span className="block truncate text-sm font-extrabold text-slate-900">@{conversation.counterpartUsername}</span><span className="mt-0.5 flex items-center gap-1 text-[10px] text-slate-500"><ShieldCheck className="size-3 text-emerald-600" />{sw ? 'Mazungumzo ya faragha' : 'Private conversation'}</span></span>
+        <span className="min-w-0 flex-1"><span className="block truncate text-sm font-extrabold text-slate-900">@{conversation.counterpartUsername}</span><span className="mt-0.5 flex items-center gap-1 text-[10px] text-slate-500"><span className={"size-1.5 rounded-full " + (conversation.counterpartOnline ? "bg-emerald-500" : "bg-slate-300")} />{conversation.counterpartTyping ? (sw ? "Anaandika…" : "Typing…") : conversation.counterpartOnline ? (sw ? "Yupo mtandaoni" : "Online") : conversation.counterpartLastSeenAt ? (sw ? "Mara ya mwisho " : "Last seen ") + new Date(conversation.counterpartLastSeenAt).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" }) : (sw ? "Mazungumzo ya faragha" : "Private conversation")}</span></span>
         <AppearanceControl compact />
         <Link aria-label={sw ? 'Rudi ChuoBasket' : 'Exit to ChuoBasket'} className="flex size-9 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100" href="/"><House className="size-4" /></Link>
         <button aria-label={sw ? 'Chaguo zaidi' : 'More options'} aria-expanded={menuOpen} className="flex size-9 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100" onClick={() => setMenuOpen((open) => !open)} type="button"><MoreHorizontal className="size-5" /></button>
@@ -729,6 +846,8 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
             <Link className="block rounded-xl px-3 py-3 text-xs font-extrabold text-slate-800 transition hover:bg-blue-50 hover:text-blue-700" href="/help" onClick={() => setMenuOpen(false)}>
               {sw ? 'Kituo cha msaada' : 'Help centre'}
             </Link>
+            <button className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-left text-xs font-extrabold text-rose-700 transition hover:bg-rose-50" onClick={() => void setUserBlock(!blockedByMe)} type="button"><Ban className="size-4" />{blockedByMe ? (sw ? "Ondoa zuio" : "Unblock user") : (sw ? "Zuia mtumiaji" : "Block user")}</button>
+            <button className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-left text-xs font-extrabold text-rose-700 transition hover:bg-rose-50" onClick={() => void reportCounterpart()} type="button"><Flag className="size-4" />{sw ? "Ripoti mtumiaji" : "Report user"}</button>
             <Link className="block rounded-xl px-3 py-3 text-xs font-extrabold text-slate-800 transition hover:bg-slate-50" href="/terms" onClick={() => setMenuOpen(false)}>
               {sw ? 'Masharti ya huduma' : 'Terms of service'}
             </Link>
@@ -827,6 +946,19 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
         </div>
       </details>
 
+      {searchOpen && (
+        <div className="flex shrink-0 items-center gap-2 border-b border-slate-100 bg-white px-3 py-2 sm:px-5">
+          <Search className="size-4 shrink-0 text-slate-400" />
+          <input autoFocus aria-label={sw ? "Tafuta ujumbe" : "Search messages"} className="min-h-10 min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm text-slate-900 outline-none focus:border-emerald-500" onChange={(event) => setSearchTerm(event.target.value)} placeholder={sw ? "Tafuta ujumbe ndani ya chat…" : "Search messages in this chat…"} value={searchTerm} />
+          <span className="text-[10px] text-slate-400">{searchTerm ? visibleMessages.length : messages.length}</span>
+          <button aria-label={sw ? "Funga utafutaji" : "Close search"} className="flex size-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100" onClick={() => { setSearchOpen(false); setSearchTerm(''); }} type="button"><X className="size-4" /></button>
+        </div>
+      )}
+      {(blockedByMe || conversation.blockedMe) && (
+        <div className="shrink-0 border-b border-rose-200 bg-rose-50 px-4 py-2 text-center text-xs font-semibold text-rose-800">
+          {sw ? "Ujumbe umezuiwa kwa sababu moja ya akaunti imezuia nyingine." : "Messaging is paused because one participant has blocked the other."}
+        </div>
+      )}
       <section
         aria-live="polite"
         className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain bg-[#efeae2] px-3 py-3 sm:px-6 sm:py-5"
@@ -837,7 +969,9 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
         ref={messagesPanelRef}
       >
         <div className="mx-auto mb-4 max-w-sm rounded-xl border border-blue-100 bg-blue-50/80 px-3 py-2 text-center text-[10px] leading-4 text-blue-800">{sw ? 'Kabla ya kulipa, kagua bidhaa na kutana sehemu salama ya wazi.' : 'Inspect the item before paying and meet in a safe public place.'}</div>
-        {messages.map((message, index) => {
+        {conversation.counterpartTyping && <div className="mx-auto w-fit rounded-full bg-white/90 px-3 py-1 text-[10px] font-semibold text-slate-500 shadow-sm">{sw ? "Anaandika…" : "Typing…"}</div>}
+        {visibleMessages.length === 0 && searchTerm.trim() && <p className="py-6 text-center text-xs text-slate-500">{sw ? "Hakuna ujumbe unaolingana na utafutaji." : "No messages match your search."}</p>}
+        {visibleMessages.map((message, index) => {
           const previous = messages[index - 1];
           const showDay = !previous || messageDayKey(previous.createdAt) !== messageDayKey(message.createdAt);
           const own = isOwn(message);
@@ -874,7 +1008,7 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
                   {message.kind === 'product' ? (
                     <Link className={`block min-w-[180px] rounded-xl p-2.5 ${own ? 'bg-white/10' : 'bg-slate-50'}`} href={message.sharedListingId ? `/listing/${message.sharedListingId}` : '/'}><span className="flex items-center gap-2 text-[10px] font-bold"><Package className="size-3.5" />{sw ? 'Bidhaa iliyoshirikishwa' : 'Shared product'}</span><span className="mt-1 block text-xs font-extrabold">{message.sharedListingTitle || (sw ? 'Bidhaa haipatikani' : 'Product unavailable')}</span>{message.sharedListingPriceTsh !== null && <span className="mt-1 block text-xs font-black">TSh {message.sharedListingPriceTsh.toLocaleString('en-TZ')}</span>}</Link>
                   ) : null}
-                  {message.kind === 'text' && <p className="whitespace-pre-wrap break-words text-[13px] leading-[1.6]">{message.body}</p>}
+                  {message.kind === 'text' && <p className={'whitespace-pre-wrap break-words text-[13px] leading-[1.6] ' + (message.deleted ? 'italic text-slate-400' : '')}>{message.deleted ? (sw ? 'Ujumbe umefutwa' : 'This message was deleted') : message.body}</p>}
                   <div className={`mt-2 flex items-center justify-end gap-1.5 text-[9px] ${own ? 'text-[#667781]' : 'text-slate-400'}`}>
                     <span>{new Date(message.createdAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}</span>
                     {own && (
@@ -888,7 +1022,13 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
                       onClick={() => { setReplyingTo(message); textareaRef.current?.focus(); }}
                       type="button"
                     ><Reply className="size-3.5" /></button>
+                    <button aria-label={sw ? "Ongeza reaction" : "Add reaction"} className="flex size-6 items-center justify-center rounded-full text-slate-400 transition hover:bg-black/5 hover:text-amber-600" onClick={() => setReactionTarget(reactionTarget === message.id ? null : message.id)} type="button"><Smile className="size-3.5" /></button>
+                    <button aria-label={sw ? "Forward ujumbe" : "Forward message"} className="flex size-6 items-center justify-center rounded-full text-slate-400 transition hover:bg-black/5 hover:text-blue-600" onClick={() => void openForward(message)} type="button"><Forward className="size-3.5" /></button>
+                    <button aria-label={sw ? "Futa kwangu" : "Delete for me"} className="flex size-6 items-center justify-center rounded-full text-slate-400 transition hover:bg-black/5 hover:text-rose-600" onClick={() => { if (window.confirm(sw ? "Ufute ujumbe huu kwako?" : "Delete this message for you?")) void runMessageAction({ action: "delete_me", messageId: message.id }); }} type="button"><Trash2 className="size-3.5" /></button>
+                    {own && <button aria-label={sw ? "Futa kwa wote" : "Delete for everyone"} className="flex size-6 items-center justify-center rounded-full text-slate-400 transition hover:bg-black/5 hover:text-rose-700" onClick={() => { if (window.confirm(sw ? "Ujumbe huu ufutwe kwa washiriki wote?" : "Delete this message for everyone?")) void runMessageAction({ action: "delete_everyone", messageId: message.id }); }} type="button"><X className="size-3.5" /></button>}
                   </div>
+                  {Boolean(message.reactions?.length) && <div className="mt-1 flex flex-wrap gap-1">{Object.entries((message.reactions ?? []).reduce<Record<string, number>>((map, reaction) => { map[reaction.emoji] = (map[reaction.emoji] ?? 0) + 1; return map; }, {})).map(([emoji, count]) => <button key={emoji} className="rounded-full border border-slate-200 bg-white/90 px-2 py-1 text-[10px] shadow-sm" onClick={() => void runMessageAction({ action: "react", messageId: message.id, emoji })} type="button">{emoji} {count}</button>)}</div>}
+                  {reactionTarget === message.id && <div className="mt-1 flex flex-wrap gap-1 rounded-xl border border-slate-200 bg-white p-1.5 shadow-sm">{["👍", "❤️", "😂", "😮", "🙏", "🔥", "👏", "😢"].map((emoji) => <button key={emoji} aria-label={emoji} className="flex size-8 items-center justify-center rounded-lg hover:bg-slate-100" onClick={() => { void runMessageAction({ action: "react", messageId: message.id, emoji }); setReactionTarget(null); }} type="button">{emoji}</button>)}</div>}
                 </article>
               </div>
             </div>
@@ -972,10 +1112,29 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
         </div>
         <div className="flex items-end gap-2">
           <textarea ref={textareaRef} aria-label={sw ? 'Andika ujumbe' : 'Write a message'} className="max-h-[120px] min-h-12 flex-1 resize-none rounded-[22px] border border-slate-200 bg-slate-50 px-4 py-3 text-[14px] leading-5 outline-none transition placeholder:text-slate-400 focus:border-[#00a884] focus:bg-white focus:ring-4 focus:ring-emerald-500/10" maxLength={2000} disabled={voiceRecording || voiceUploading} onChange={(event) => setDraft(event.target.value)} onFocus={() => { wasAtBottom.current = true; window.requestAnimationFrame(() => { const panel = messagesPanelRef.current; if (panel) panel.scrollTo({ top: panel.scrollHeight, behavior: 'smooth' }); }); }} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} placeholder={sw ? 'Andika ujumbe…' : 'Write a message…'} rows={1} value={draft} />
-          <button aria-label={sw ? 'Tuma ujumbe' : 'Send message'} className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-[#00a884] text-white shadow-lg shadow-emerald-700/20 transition hover:bg-[#008f72] disabled:opacity-50" disabled={busy || voiceRecording || voiceUploading || !draft.trim()} type="submit">{busy ? <LoaderCircle className="size-4 animate-spin" /> : <Send className="size-4" />}</button>
+          <button aria-label={sw ? 'Tuma ujumbe' : 'Send message'} className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-[#00a884] text-white shadow-lg shadow-emerald-700/20 transition hover:bg-[#008f72] disabled:opacity-50" disabled={busy || voiceRecording || voiceUploading || blockedByMe || conversation.blockedMe || !draft.trim()} type="submit">{busy ? <LoaderCircle className="size-4 animate-spin" /> : <Send className="size-4" />}</button>
         </div>
         <p className={keyboardOpen ? 'hidden' : 'mt-2 pl-1 text-[9px] text-slate-400'}>{sw ? 'Enter kutuma · Shift + Enter kwa mstari mpya' : 'Enter to send · Shift + Enter for a new line'}</p>
       </form>
+
+      {pendingPhoto && (
+        <div className="fixed inset-0 z-[110] flex items-end justify-center bg-slate-950/65 p-3 sm:items-center">
+          <section aria-modal="true" className="w-full max-w-lg rounded-[24px] bg-white p-4 shadow-2xl" role="dialog" aria-labelledby="photo-preview-title">
+            <div className="flex items-center justify-between"><h2 id="photo-preview-title" className="text-sm font-black text-slate-900">{sw ? "Hakiki picha kabla ya kutuma" : "Preview photo before sending"}</h2><button aria-label="Close" className="flex size-9 items-center justify-center rounded-xl bg-slate-100 text-slate-600" onClick={() => { URL.revokeObjectURL(pendingPhoto.url); setPendingPhoto(null); }} type="button"><X className="size-4" /></button></div>
+            <Image alt={sw ? "Picha unayotaka kutuma" : "Photo ready to send"} className="mx-auto mt-3 max-h-[55vh] w-full rounded-2xl object-contain" height={640} src={pendingPhoto.url} unoptimized width={800} />
+            <div className="mt-4 flex justify-end gap-2"><button className="min-h-11 rounded-xl border border-slate-200 px-4 text-xs font-bold text-slate-700" onClick={() => { URL.revokeObjectURL(pendingPhoto.url); setPendingPhoto(null); }} type="button">{sw ? "Ghairi" : "Cancel"}</button><button className="min-h-11 rounded-xl bg-[#008069] px-5 text-xs font-black text-white disabled:opacity-50" disabled={busy} onClick={() => void sendPendingPhoto()} type="button">{busy ? (sw ? "Inatuma…" : "Sending…") : (sw ? "Tuma picha" : "Send photo")}</button></div>
+          </section>
+        </div>
+      )}
+
+      {forwardingMessage && (
+        <div className="fixed inset-0 z-[105] flex items-end justify-center bg-slate-950/50 p-3 sm:items-center">
+          <section aria-modal="true" className="w-full max-w-md rounded-[24px] bg-white p-4 shadow-2xl" role="dialog" aria-labelledby="forward-title">
+            <div className="flex items-center justify-between"><h2 id="forward-title" className="text-sm font-black text-slate-900">{sw ? "Forward kwenda chat" : "Forward to chat"}</h2><button aria-label="Close" className="flex size-9 items-center justify-center rounded-xl bg-slate-100" onClick={() => setForwardingMessage(null)} type="button"><X className="size-4" /></button></div>
+            <div className="mt-3 max-h-[55vh] space-y-1 overflow-y-auto">{forwardThreads.length ? forwardThreads.map((thread) => <button key={thread.id} className="flex min-h-12 w-full items-center rounded-xl px-3 text-left text-sm font-bold text-slate-800 hover:bg-slate-50" onClick={() => void sendForward(thread.id)} type="button">@{thread.counterpartUsername}</button>) : <p className="p-5 text-center text-xs text-slate-500">{sw ? "Hakuna chat nyingine ya kutuma." : "No other chats available."}</p>}</div>
+          </section>
+        </div>
+      )}
 
       {productPickerOpen && <div className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-950/40 p-3 sm:items-center"><section aria-modal="true" className="w-full max-w-md rounded-[24px] bg-white p-4 shadow-2xl" role="dialog"><div className="flex items-center justify-between"><div><h2 className="text-base font-black text-slate-900">{sw ? 'Shiriki bidhaa' : 'Share a product'}</h2><p className="mt-1 text-[10px] text-slate-500">{sw ? 'Chagua bidhaa iliyochapishwa na wewe.' : 'Choose one of your published listings.'}</p></div><button aria-label="Close" className="flex size-9 items-center justify-center rounded-xl bg-slate-100" onClick={() => setProductPickerOpen(false)} type="button"><X className="size-4" /></button></div><div className="mt-3 max-h-[55vh] space-y-2 overflow-y-auto">{products.length ? products.map((product) => <button className="flex w-full items-center gap-3 rounded-xl border border-slate-200 p-2 text-left transition hover:border-blue-300 hover:bg-[#e7f8f3]/40" key={product.id} onClick={() => void send({ kind: 'product', sharedListingId: product.id })} type="button">{product.imageUrl ? <Image alt="" className="size-12 rounded-lg object-cover" height={48} src={product.imageUrl} unoptimized width={48} /> : <span className="flex size-12 items-center justify-center rounded-lg bg-slate-100"><Package className="size-5 text-slate-500" /></span>}<span className="min-w-0 flex-1"><span className="block truncate text-xs font-extrabold text-slate-900">{product.title}</span><span className="mt-1 block text-xs font-black text-[#008069]">TSh {product.priceTsh.toLocaleString('en-TZ')}</span></span><Send className="size-4 text-blue-600" /></button>) : <p className="rounded-xl bg-slate-50 p-5 text-center text-xs text-slate-500">{sw ? 'Huna bidhaa zilizochapishwa kwa sasa.' : 'You have no published listings to share.'}</p>}</div></section></div>}
     </main>

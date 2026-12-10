@@ -1,4 +1,5 @@
 import { and, desc, eq, sql } from 'drizzle-orm';
+import type { Metadata } from 'next';
 import Image from 'next/image';
 import { alias } from 'drizzle-orm/pg-core';
 import { notFound } from 'next/navigation';
@@ -11,7 +12,29 @@ import { ListingCard } from '@/components/browse/listing-card';
 import { SellerReviewForm } from '@/components/sellers/seller-review-form';
 import { Link } from '@/i18n/navigation';
 
-type Props = { params: Promise<{ username: string }> };
+type Props = { params: Promise<{ username: string; locale: string }> };
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { username, locale } = await params;
+  const seller = await db.query.users.findFirst({
+    where: eq(users.username, username.toLowerCase()),
+    columns: { id: true, username: true, profileImageUrl: true, banned: true },
+    with: { university: { columns: { name: true, acronym: true } } },
+  });
+  if (!seller || seller.banned) return { title: 'Seller not found | ChuoBasket' };
+  const title = '@' + seller.username + ' | ChuoBasket Seller';
+  const description = 'Discover products and seller information for @' + seller.username
+    + (seller.university?.name ? ' at ' + seller.university.name : '')
+    + ' on ChuoBasket, Tanzania’s student marketplace.';
+  const url = 'https://chuobasket.vercel.app/' + (locale || 'en') + '/seller/' + encodeURIComponent(seller.username);
+  return {
+    title,
+    description,
+    alternates: { canonical: url },
+    openGraph: { type: 'profile', siteName: 'ChuoBasket', title, description, url, ...(seller.profileImageUrl ? { images: [seller.profileImageUrl] } : {}) },
+    twitter: { card: 'summary', title, description, ...(seller.profileImageUrl ? { images: [seller.profileImageUrl] } : {}) },
+  };
+}
 
 export default async function SellerProfilePage({ params }: Props) {
   const { username } = await params;
@@ -96,6 +119,18 @@ export default async function SellerProfilePage({ params }: Props) {
 
   return (
     <main className="min-h-screen bg-canvas px-4 pb-28 pt-6 text-ink sm:px-6 sm:pt-8">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({
+        '@context': 'https://schema.org',
+        '@type': 'ProfilePage',
+        dateCreated: seller.createdAt.toISOString(),
+        mainEntity: {
+          '@type': 'Person',
+          name: seller.username,
+          identifier: seller.username,
+          image: seller.profileImageUrl || undefined,
+          affiliation: seller.university ? { '@type': 'CollegeOrUniversity', name: seller.university.name } : undefined,
+        },
+      }).replace(/</g, '\\u003c') }} />
       <div className="mx-auto max-w-6xl space-y-6 sm:space-y-7">
         <Link className="inline-flex items-center gap-2 rounded-full border border-divider bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 shadow-sm transition hover:border-violet hover:text-violet" href="/">
           <span aria-hidden="true">←</span>{t('backToBrowse')}

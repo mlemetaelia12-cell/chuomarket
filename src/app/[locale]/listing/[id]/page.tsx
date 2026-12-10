@@ -1,5 +1,6 @@
 
 import Image from 'next/image';
+import type { Metadata } from 'next';
 import { and, eq, gte, sql } from 'drizzle-orm';
 import { notFound } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
@@ -30,8 +31,32 @@ function isMissingUserListingEventsTable(error: unknown): boolean {
 }
 
 type Props = {
-  params: Promise<{ id: string }>;
+  params: Promise<{ id: string; locale: string }>;
 };
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { id, locale } = await params;
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
+    return { title: 'Product not found | ChuoBasket' };
+  }
+  const listing = await db.query.listings.findFirst({
+    where: and(eq(listings.id, id), eq(listings.status, 'published')),
+    columns: { id: true, title: true, description: true, priceTsh: true },
+    with: { images: { columns: { fileUrl: true } }, owner: { columns: { username: true, banned: true } } },
+  });
+  if (!listing || !listing.owner || listing.owner.banned) return { title: 'Product not found | ChuoBasket' };
+  const base = 'https://chuobasket.vercel.app';
+  const url = base + '/' + (locale || 'en') + '/listing/' + listing.id;
+  const description = listing.description.slice(0, 155) || ("View " + listing.title + " on ChuoBasket, Tanzania's student marketplace.");
+  const image = listing.images[0]?.fileUrl;
+  return {
+    title: listing.title + ' | ChuoBasket',
+    description,
+    alternates: { canonical: url },
+    openGraph: { type: 'website', siteName: 'ChuoBasket', title: listing.title, description, url, ...(image ? { images: [{ url: image, alt: listing.title }] } : {}) },
+    twitter: { card: 'summary_large_image', title: listing.title, description, ...(image ? { images: [image] } : {}) },
+  };
+}
 
 export default async function ListingDetailPage({ params }: Props) {
   const { id } = await params;
@@ -157,6 +182,22 @@ export default async function ListingDetailPage({ params }: Props) {
 
   return (
     <main className="min-h-screen bg-canvas px-4 pb-32 pt-6 text-ink sm:px-6 sm:pt-8">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({
+        '@context': 'https://schema.org',
+        '@type': 'Product',
+        name: listing.title,
+        description: listing.description,
+        sku: listing.id,
+        image: images.map((image) => image.fileUrl),
+        brand: { '@type': 'Brand', name: 'ChuoBasket' },
+        offers: {
+          '@type': 'Offer',
+          priceCurrency: 'TZS',
+          price: listing.priceTsh,
+          availability: 'https://schema.org/InStock',
+          url: 'https://chuobasket.vercel.app/' + locale + '/listing/' + listing.id,
+        },
+      }).replace(/</g, '\\u003c') }} />
       <div className="mx-auto max-w-6xl space-y-6">
         {/* Back navigation */}
         <div>

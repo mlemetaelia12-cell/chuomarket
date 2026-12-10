@@ -1,10 +1,13 @@
-import { and, asc, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNull, ne, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { NextResponse } from 'next/server';
 
 import { db } from '@/db';
 import {
   chatMessages,
+  chatMessageReactions,
+  chatMessageUserStates,
+  messageTypingStates,
   listingImages,
   listings,
   messageConversations,
@@ -12,6 +15,7 @@ import {
   sellerReviews,
   universities,
   users,
+  userBlocks,
   wantedProductOffers,
   wantedProducts,
 } from '@/db/schema';
@@ -145,6 +149,7 @@ export async function GET(request: Request, context: Context) {
       deliveredAt: chatMessages.deliveredAt,
       createdAt: chatMessages.createdAt,
       readAt: chatMessages.readAt,
+      deletedAt: chatMessages.deletedAt,
     })
     .from(chatMessages)
     .innerJoin(users, eq(chatMessages.senderId, users.id))
@@ -154,7 +159,21 @@ export async function GET(request: Request, context: Context) {
     .orderBy(desc(chatMessages.createdAt))
     .limit(150);
 
-  const messages = [...rawRows].reverse().map((row) => {
+  const hiddenRows = await db.select({ messageId: chatMessageUserStates.messageId })
+    .from(chatMessageUserStates).where(eq(chatMessageUserStates.userId, user.id));
+  const hiddenIds = new Set(hiddenRows.map((row) => row.messageId));
+  const visibleRows = rawRows.filter((row) => !hiddenIds.has(row.id));
+  const reactionRows = visibleRows.length
+    ? await db.select({ messageId: chatMessageReactions.messageId, userId: chatMessageReactions.userId, emoji: chatMessageReactions.emoji })
+      .from(chatMessageReactions).where(inArray(chatMessageReactions.messageId, visibleRows.map((row) => row.id)))
+    : [];
+  const reactionMap = new Map<string, { userId: string; emoji: string }[]>();
+  for (const reaction of reactionRows) {
+    const current = reactionMap.get(reaction.messageId) ?? [];
+    current.push({ userId: reaction.userId, emoji: reaction.emoji });
+    reactionMap.set(reaction.messageId, current);
+  }
+  const messages = [...visibleRows].reverse().map((row) => ({ ...row, deleted: Boolean(row.deletedAt), reactions: reactionMap.get(row.id) ?? [] })).map((row) => {
     if (row.kind === 'audio') {
       return {
         ...row,
@@ -179,6 +198,23 @@ export async function GET(request: Request, context: Context) {
   const counterpartId = thread.participantLowId === user.id
     ? thread.participantHighId
     : thread.participantLowId;
+  const [counterpartPresence] = await db.select({ lastSeenAt: users.lastSeenAt })
+    .from(users).where(eq(users.id, counterpartId)).limit(1);
+  const [typingState] = await db.select({ typingUntil: messageTypingStates.typingUntil })
+    .from(messageTypingStates).where(and(
+      eq(messageTypingStates.threadId, thread.id),
+      eq(messageTypingStates.userId, counterpartId),
+      gt(messageTypingStates.typingUntil, new Date()),
+    )).limit(1);
+  const counterpartLastSeenAt = counterpartPresence?.lastSeenAt ?? null;
+  const counterpartOnline = Boolean(counterpartLastSeenAt && Date.now() - counterpartLastSeenAt.getTime() < 90_000);
+  const counterpartTyping = Boolean(typingState?.typingUntil && typingState.typingUntil > new Date());
+  const [blockedByMeRow] = await db.select({ id: userBlocks.id }).from(userBlocks).where(and(
+    eq(userBlocks.blockerId, user.id), eq(userBlocks.blockedUserId, counterpartId),
+  )).limit(1);
+  const [blockedMeRow] = await db.select({ id: userBlocks.id }).from(userBlocks).where(and(
+    eq(userBlocks.blockerId, counterpartId), eq(userBlocks.blockedUserId, user.id),
+  )).limit(1);
   const counterpartUsername = conversation.buyerId === user.id
     ? conversation.sellerUsername
     : conversation.buyerUsername;
@@ -192,6 +228,11 @@ export async function GET(request: Request, context: Context) {
       isBuyer: conversation.buyerId === user.id,
       counterpartId,
       counterpartUsername,
+      counterpartLastSeenAt,
+      counterpartOnline,
+      counterpartTyping,
+      blockedByMe: Boolean(blockedByMeRow),
+      blockedMe: Boolean(blockedMeRow),
     },
     messages,
     currentUserId: user.id,
