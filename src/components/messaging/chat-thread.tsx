@@ -8,7 +8,7 @@ import { ChatPriceNegotiation } from '@/components/messaging/chat-price-negotiat
 import { TransactionPanel } from '@/components/transactions/transaction-panel';
 import { SellerReviewForm } from '@/components/sellers/seller-review-form';
 import { VoiceNotePlayer } from '@/components/messaging/voice-note-player';
-import { Archive, ArrowLeft, AudioLines, ImagePlus, LoaderCircle, Mic, MoreHorizontal, Package, Paperclip, Reply, Send, ShieldCheck, X } from 'lucide-react';
+import { ArrowLeft, AudioLines, ImagePlus, LoaderCircle, Mic, MoreHorizontal, Package, Paperclip, Reply, Send, ShieldCheck, X } from 'lucide-react';
 
 type ChatMessage = {
   id: string;
@@ -470,6 +470,7 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
   function handleHoldPointerDown(event: PointerEvent<HTMLButtonElement>) {
     if (voiceRecording || voiceUploading || busy) return;
     event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
     holdPointerRef.current = event.pointerId;
     holdOriginRef.current = { x: event.clientX, y: event.clientY };
     void startVoiceRecording('hold');
