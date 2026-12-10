@@ -2,12 +2,15 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale } from 'next-intl';
+import Image from 'next/image';
 import { Link } from '@/i18n/navigation';
-import { Archive, BellOff, MoreVertical, MessageCircle, Pin, Search, ShieldCheck } from 'lucide-react';
+import { Archive, ArrowLeft, BellOff, MoreVertical, MessageCircle, Pin, Search, ShieldCheck } from 'lucide-react';
+import { AppearanceControl } from '@/components/appearance/appearance-control';
 
 type Conversation = {
   id: string;
   counterpartUsername: string;
+  counterpartProfileImageUrl?: string | null;
   counterpartUniversity?: string | null;
   productTitles?: string;
   lastMessage: string | null;
@@ -129,8 +132,13 @@ export function MessagesInbox({ viewerId }: { viewerId: string }) {
             <h1 className="mt-1 text-2xl font-black tracking-tight text-[#102d5b]">{sw ? 'Chats' : 'Chats'}</h1>
             <p className="mt-1 text-xs text-slate-500">{sw ? 'Mazungumzo yako yote sehemu moja' : 'All your conversations in one place'}</p>
           </div>
-          <div className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-[#f3f6fb] text-[#102d5b]">
-            <MessageCircle className="size-5" />
+          <div className="flex shrink-0 items-center gap-2">
+            <AppearanceControl compact />
+            <Link aria-label={sw ? 'Rudi ChuoBasket' : 'Back to ChuoBasket'} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 text-[10px] font-extrabold text-slate-600 shadow-sm transition hover:bg-slate-50 sm:px-3" href="/">
+              <ArrowLeft className="size-4" />
+              <span className="hidden sm:inline">{sw ? 'Rudi sokoni' : 'Back to ChuoBasket'}</span>
+              <span className="sm:hidden">{sw ? 'Rudi' : 'Back'}</span>
+            </Link>
           </div>
         </div>
         <div className="relative mt-4">
@@ -163,12 +171,6 @@ export function MessagesInbox({ viewerId }: { viewerId: string }) {
               onClick={() => setFilter('archived')}
               type="button"
             >{sw ? 'Zilizohifadhiwa' : 'Archived'}</button>
-            <button
-              aria-pressed={filter === 'archived'}
-              className={'rounded-lg px-3 py-2 text-[11px] font-bold transition ' + (filter === 'archived' ? 'bg-white text-[#102d5b] shadow-sm' : 'text-slate-500')}
-              onClick={() => setFilter('archived')}
-              type="button"
-            >{sw ? 'Archive' : 'Archived'}</button>
           </div>
           <span className="text-[10px] font-semibold text-slate-400">{unreadTotal} {sw ? 'mpya' : 'unread'}</span>
         </div>
@@ -194,21 +196,18 @@ export function MessagesInbox({ viewerId }: { viewerId: string }) {
           <div className="divide-y divide-slate-100">
             {visible.map((row) => (
               <div className="relative flex min-h-[76px] items-center border-b border-slate-50 pr-2 transition hover:bg-[#f7f9fc]" key={row.id}>
-                <Link
-                  className="group flex min-w-0 flex-1 items-center gap-3 px-4 py-3 focus-visible:outline-none md:px-5"
-                  href={'/messages/' + row.id}
-                >
-                  <span className="relative flex size-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#102d5b] to-[#31588a] text-base font-black uppercase text-white">
-                    {row.counterpartUsername.charAt(0)}
-                    {row.unreadCount > 0 && <span className="absolute -right-0.5 -top-0.5 size-3 rounded-full border-2 border-white bg-[#d94b86]" />}
-                  </span>
+                <Link aria-label={sw ? 'Angalia wasifu wa muuzaji' : 'View seller profile'} className="relative ml-4 flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#102d5b] to-[#31588a] text-base font-black uppercase text-white focus-visible:outline-none md:ml-5" href={'/seller/' + encodeURIComponent(row.counterpartUsername)} title={sw ? 'Fungua wasifu wa muuzaji' : 'Open seller profile'}>
+                  {row.counterpartProfileImageUrl
+                    ? <Image alt="" className="size-full object-cover" height={48} src={row.counterpartProfileImageUrl} unoptimized width={48} />
+                    : row.counterpartUsername.charAt(0)}
+                  {row.unreadCount > 0 && <span className="absolute -right-0.5 -top-0.5 size-3 rounded-full border-2 border-white bg-[#d94b86]" />}
+                </Link>
+                <Link className="group flex min-w-0 flex-1 items-center gap-3 px-3 py-3 focus-visible:outline-none md:px-4" href={'/messages/' + row.id}>
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center justify-between gap-2">
                       <span className="flex min-w-0 items-center gap-1.5">
-                        <span className="flex min-w-0 items-center gap-1.5">
                         <span className="truncate text-[13px] font-extrabold text-slate-900">@{row.counterpartUsername}</span>
                         {row.counterpartUniversity && <span className="shrink-0 text-[9px] font-semibold text-slate-400">{row.counterpartUniversity}</span>}
-                      </span>
                         {row.isPinned && <Pin className="size-3 shrink-0 text-[#c28a12]" />}
                         {row.isMuted && <BellOff className="size-3 shrink-0 text-slate-400" />}
                       </span>
