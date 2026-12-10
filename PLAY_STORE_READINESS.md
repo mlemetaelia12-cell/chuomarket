@@ -29,6 +29,7 @@ Brell Company is currently a publisher/brand name, not a registered organization
 - [x] Marketplace profile and related user content are removed when the auth identity is deleted.
 - [x] Order records are retained for accounting/legal purposes after moving them to an anonymised, non-login archive profile.
 - [ ] Play Console Personal developer account registered and identity verified.
+- [ ] Verify access to an Android device using the Play Console mobile app.
 - [ ] Confirm `com.brellcompany.chuobasket` is available and create the app in Play Console.
 - [ ] Android native project generated and built locally.
 - [ ] Signed `.aab` created and tested on an Android device.
@@ -60,6 +61,8 @@ Proof of address examples:
 - Credit-card or bank statement.
 
 The proof-of-address document must show the same full name and complete address as the Payments profile and must have been issued within the previous 90 days. Use genuine, unedited documents and enter details exactly as shown. Do not send identity documents, payment details or passwords in this repository or in chat.
+
+After account registration, personal account owners must also verify access to an Android device using the Play Console mobile app before publishing. Follow the instructions shown inside Play Console.
 
 No D-U-N-S number is required for this Personal-account route. The account holder must complete registration and identity verification directly in Play Console.
 
@@ -100,7 +103,7 @@ Payment/order records are not all deleted with an account. Orders are retained o
 
 ## Official references
 
-- Play Console signup: https://play.google.com/console/signup
+- Play Console signup and requirements: https://support.google.com/googleplay/android-developer/answer/6112435
 - Required personal and organization account information: https://support.google.com/googleplay/android-developer/answer/13628312
 - Tanzania developer identity documents: https://support.google.com/googleplay/android-developer/answer/15633622?co=GENIE.CountryCode%3DTZ
 - Personal account testing: https://support.google.com/googleplay/android-developer/answer/14151465
