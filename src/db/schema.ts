@@ -209,6 +209,8 @@ export const users = pgTable(
 
     profileImageUrl: text('profile_image_url'),
 
+    lastSeenAt: timestamp('last_seen_at', { withTimezone: true }),
+
     universityId: uuid('university_id').references(() => universities.id, { onDelete: 'set null' }),
 
     username: varchar('username', { length: 32 })
@@ -1689,6 +1691,7 @@ export const chatMessages = pgTable(
     audioWaveform: jsonb('audio_waveform').$type<number[]>(),
     deliveredAt: timestamp('delivered_at', { withTimezone: true }),
     readAt: timestamp('read_at', { withTimezone: true }),
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -1697,6 +1700,66 @@ export const chatMessages = pgTable(
     index('chat_messages_reply_to_idx').on(t.replyToMessageId),
     check('chat_messages_kind_check', sql`${t.kind} IN ('text', 'image', 'product', 'audio')`),
     check('chat_messages_audio_metadata_check', sql`(${t.kind} <> 'audio') OR (${t.audioObjectKey} IS NOT NULL AND ${t.audioMimeType} IS NOT NULL AND ${t.audioDurationMs} BETWEEN 1 AND 120000 AND ${t.audioSizeBytes} BETWEEN 1 AND 5242880)`),
+  ],
+);
+
+
+export const chatMessageUserStates = pgTable(
+  'chat_message_user_states',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    messageId: uuid('message_id').notNull().references(() => chatMessages.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    deletedForMeAt: timestamp('deleted_for_me_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('chat_message_user_states_message_user_unique').on(t.messageId, t.userId),
+    index('chat_message_user_states_user_idx').on(t.userId, t.deletedForMeAt),
+  ],
+);
+
+export const chatMessageReactions = pgTable(
+  'chat_message_reactions',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    messageId: uuid('message_id').notNull().references(() => chatMessages.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    emoji: varchar('emoji', { length: 16 }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('chat_message_reactions_message_user_emoji_unique').on(t.messageId, t.userId, t.emoji),
+    index('chat_message_reactions_message_idx').on(t.messageId, t.createdAt),
+  ],
+);
+
+export const messageTypingStates = pgTable(
+  'message_typing_states',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    threadId: uuid('thread_id').notNull().references(() => messageThreads.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    typingUntil: timestamp('typing_until', { withTimezone: true }).notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('message_typing_states_thread_user_unique').on(t.threadId, t.userId),
+    index('message_typing_states_thread_until_idx').on(t.threadId, t.typingUntil),
+  ],
+);
+
+export const userBlocks = pgTable(
+  'user_blocks',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    blockerId: uuid('blocker_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    blockedUserId: uuid('blocked_user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('user_blocks_pair_unique').on(t.blockerId, t.blockedUserId),
+    index('user_blocks_blocked_user_idx').on(t.blockedUserId, t.createdAt),
+    check('user_blocks_no_self_check', sql`${t.blockerId} <> ${t.blockedUserId}`),
   ],
 );
 

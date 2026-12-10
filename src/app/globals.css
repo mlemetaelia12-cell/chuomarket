@@ -1340,3 +1340,33 @@ html[data-theme="dark"] :is(
 ) {
   border-color: #34465d !important;
 }
+
+
+/* Accessible keyboard focus, motion preferences, and print-ready admin reports. */
+:where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 3px solid #d94b86 !important;
+  outline-offset: 2px !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+@media print {
+  .no-print, nav, aside, footer, button {
+    display: none !important;
+  }
+  html, body {
+    background: #fff !important;
+    color: #111827 !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  main, section, article {
+    break-inside: avoid;
+    box-shadow: none !important;
+  }
+}

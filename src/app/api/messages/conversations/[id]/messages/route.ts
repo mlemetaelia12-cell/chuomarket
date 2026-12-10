@@ -1,5 +1,5 @@
 import { HeadObjectCommand } from '@aws-sdk/client-s3';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, or } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 
@@ -10,6 +10,7 @@ import {
   listings,
   messageThreadUserState,
   messageThreads,
+  userBlocks,
 } from '@/db/schema';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
@@ -72,6 +73,12 @@ export async function POST(request: Request, context: Context) {
   const recipientId = thread.participantLowId === user.id
     ? thread.participantHighId
     : thread.participantLowId;
+  const [activeBlock] = await db.select({ id: userBlocks.id }).from(userBlocks).where(or(
+    and(eq(userBlocks.blockerId, user.id), eq(userBlocks.blockedUserId, recipientId)),
+    and(eq(userBlocks.blockerId, recipientId), eq(userBlocks.blockedUserId, user.id)),
+  )).limit(1);
+  if (activeBlock) return NextResponse.json({ error: 'user_blocked' }, { status: 403 });
+
   const values: typeof chatMessages.$inferInsert = {
     conversationId: selectedContextId,
     senderId: user.id,

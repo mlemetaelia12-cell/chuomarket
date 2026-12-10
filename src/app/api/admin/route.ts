@@ -89,7 +89,20 @@ export async function GET() {
     count: sql<number>`count(*)::int`,
   }).from(listings).where(eq(listings.status, 'published'))
     .groupBy(listings.category).orderBy(desc(sql`count(*)`)).limit(5);
+  const [paymentSummary] = await db.select({
+    revenueTsh: sql<number>`coalesce(sum(case when ${orders.status} = 'completed' then ${orders.amountTsh} else 0 end), 0)::int`,
+    completedCount: sql<number>`count(*) filter (where ${orders.status} = 'completed')::int`,
+    pendingCount: sql<number>`count(*) filter (where ${orders.status} = 'pending')::int`,
+    failedCount: sql<number>`count(*) filter (where ${orders.status} = 'failed')::int`,
+  }).from(orders);
+  const paymentMethods = await db.select({
+    method: sql<string>`coalesce(${orders.paymentMethod}, 'Not specified')`,
+    count: sql<number>`count(*)::int`,
+    revenueTsh: sql<number>`coalesce(sum(case when ${orders.status} = 'completed' then ${orders.amountTsh} else 0 end), 0)::int`,
+  }).from(orders).groupBy(orders.paymentMethod).orderBy(desc(sql`count(*)`));
+
   const analytics = {
+    payments: { ...(paymentSummary ?? { revenueTsh: 0, completedCount: 0, pendingCount: 0, failedCount: 0 }), methods: paymentMethods },
     totalUsers: totalUsers?.count ?? 0,
     activeSellers: activeSellers?.count ?? 0,
     publishedListings: publishedListings?.count ?? 0,
@@ -129,7 +142,7 @@ export async function GET() {
     return NextResponse.json(
       {
         reports: reportRows,
-        stats: { users: userCount?.count ?? 0, newUsers30Days: newUsers?.count ?? 0, revenueTsh: 0 },
+        stats: { users: userCount?.count ?? 0, newUsers30Days: newUsers?.count ?? 0, revenueTsh: paymentSummary?.revenueTsh ?? 0 },
         analytics,
         users: userRows,
       },
@@ -192,7 +205,7 @@ export async function GET() {
       stats: {
         users: userCount?.count ?? 0,
         newUsers30Days: newUsers?.count ?? 0,
-        revenueTsh: revenue?.total ?? 0,
+        revenueTsh: paymentSummary?.revenueTsh ?? revenue?.total ?? 0,
       },
       analytics,
       orders: orderRows,

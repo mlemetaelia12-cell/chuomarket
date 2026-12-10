@@ -33,6 +33,7 @@ type AdminData = {
     weeklyPriceAlerts: number;
     popularCategories: { category: string; count: number }[];
     weeklyActivity: { users: number; listings: number; reports: number; messages: number };
+    payments: { revenueTsh: number; completedCount: number; pendingCount: number; failedCount: number; methods: { method: string; count: number; revenueTsh: number }[] };
   };
   stats?: { users: number; newUsers30Days: number; revenueTsh: number };
   orders?: {
@@ -194,6 +195,7 @@ export function AdminConsole({ superadmin }: { superadmin: boolean }) {
   const [passwords, setPasswords] = useState<Record<string, string>>({});
   const [suspensionDays, setSuspensionDays] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const [health, setHealth] = useState<{ status: string; checkedAt: string; checks: { name: string; status: string; detail: string }[] } | null>(null);
 
   const load = useCallback(async () => {
     const response = await fetch('/api/admin', { cache: 'no-store' });
@@ -204,6 +206,21 @@ export function AdminConsole({ superadmin }: { superadmin: boolean }) {
   useEffect(() => {
     void load().catch(() => setError(copy.loadError));
   }, [copy.loadError, load]);
+
+  useEffect(() => {
+    let active = true;
+    const refresh = async () => {
+      try {
+        const response = await fetch('/api/admin/health', { cache: 'no-store' });
+        if (!response.ok) return;
+        const result = await response.json();
+        if (active) setHealth(result);
+      } catch { /* health monitoring must not break the admin workspace */ }
+    };
+    void refresh();
+    const timer = window.setInterval(() => void refresh(), 60000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, []);
 
   async function run(payload: ActionPayload) {
     if (busy) return;
@@ -219,6 +236,24 @@ export function AdminConsole({ superadmin }: { superadmin: boolean }) {
     } finally {
       setBusy(false);
     }
+  }
+
+  function exportCsv() {
+    const payments = data?.analytics?.payments;
+    const columns = data?.orders?.length
+      ? [['Order ID', 'Buyer', 'Type', 'Amount TSh', 'Status', 'Payment method', 'Date'], ...data.orders.map((row) => [row.id, row.username, row.type, row.amountTsh, row.status, row.paymentMethod ?? '', row.createdAt])]
+      : [['Payment method', 'Transactions', 'Completed revenue TSh'], ...(payments?.methods ?? []).map((row) => [row.method, row.count, row.revenueTsh])];
+    const csv = columns.map((row) => row.map((value) => '"' + String(value ?? '').replaceAll('"', '""') + '"').join(',')).join('\\r\\n');
+    const url = URL.createObjectURL(new Blob(['\\uFEFF', csv], { type: 'text/csv;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'chuobasket-payment-report.csv';
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function exportPdf() {
+    window.print();
   }
 
   const statusLabels: Record<string, string> = {
@@ -247,6 +282,19 @@ export function AdminConsole({ superadmin }: { superadmin: boolean }) {
           <span className="flex size-11 items-center justify-center rounded-xl border border-white/10 bg-white/10 text-cyan-100"><Activity className="size-5" /></span>
         </div>
       </div>
+      <div className="no-print flex flex-wrap justify-end gap-2">
+        <button className={baseButton} onClick={exportCsv} type="button">{sw ? "Pakua CSV" : "Export CSV"}</button>
+        <button className={baseButton} onClick={exportPdf} type="button">{sw ? "Chapisha / PDF" : "Print / Save PDF"}</button>
+      </div>
+      {health && (
+        <section aria-label={sw ? "Afya ya mfumo" : "Platform health"} className="rounded-2xl border border-divider bg-white p-4 shadow-card">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div><h2 className="text-sm font-black text-ink">{sw ? "Afya ya jukwaa" : "Platform health"}</h2><p className="mt-1 text-[10px] text-slate-500">{sw ? "Ukaguzi wa huduma muhimu" : "Core service checks"} · {new Date(health.checkedAt).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}</p></div>
+            <span className={"rounded-full px-3 py-1 text-[10px] font-black " + (health.status === "healthy" ? "bg-emerald-50 text-emerald-700" : health.status === "unhealthy" ? "bg-rose-50 text-rose-700" : "bg-amber-50 text-amber-800")}>{health.status.toUpperCase()}</span>
+          </div>
+          <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">{health.checks.map((check) => <article key={check.name} className="rounded-xl border border-slate-100 bg-slate-50 p-3"><div className="flex items-center justify-between gap-2"><strong className="text-xs text-slate-800">{check.name}</strong><span className="text-[9px] font-black uppercase text-slate-500">{check.status}</span></div><p className="mt-1 text-[10px] leading-4 text-slate-500">{check.detail}</p></article>)}</div>
+        </section>
+      )}
       {data.analytics && (
         <section className="space-y-3">
           <div className="flex flex-wrap items-end justify-between gap-2">
@@ -293,6 +341,21 @@ export function AdminConsole({ superadmin }: { superadmin: boolean }) {
               </div>
             </article>
           </div>
+          <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-xs font-extrabold text-slate-900">{sw ? "Mapato na malipo" : "Revenue & payment analytics"}</h3>
+              <span className="text-[10px] font-semibold text-slate-400">{sw ? "Takwimu za oda zote" : "All order records"}</span>
+            </div>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {[
+                [sw ? "Mapato yaliyokamilika" : "Completed revenue", formatTsh(data.analytics.payments.revenueTsh)],
+                [sw ? "Yaliyolipwa" : "Completed payments", data.analytics.payments.completedCount],
+                [sw ? "Yanayosubiri" : "Pending payments", data.analytics.payments.pendingCount],
+                [sw ? "Yaliyoshindikana" : "Failed payments", data.analytics.payments.failedCount],
+              ].map(([label, value]) => <div key={String(label)} className="rounded-xl bg-slate-50 p-3"><p className="text-[9px] font-semibold text-slate-500">{label}</p><p className="mt-1 text-lg font-black tabular-nums text-slate-900">{value}</p></div>)}
+            </div>
+            {data.analytics.payments.methods.length > 0 && <div className="flex flex-wrap gap-2">{data.analytics.payments.methods.map((method) => <span key={method.method} className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[10px] font-semibold text-slate-700">{method.method}: {method.count} · {formatTsh(method.revenueTsh)}</span>)}</div>}
+          </section>
         </section>
       )}
       {error && (
