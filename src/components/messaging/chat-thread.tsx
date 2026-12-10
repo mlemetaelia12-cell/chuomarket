@@ -669,10 +669,16 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
   if (!conversation) {
     return (
       <main ref={chatShellRef} className={embedded ? "chat-thread-shell flex h-full min-h-0 w-full flex-col overflow-hidden bg-white px-4" : "chat-thread-shell fixed inset-0 z-[70] flex h-[100dvh] min-h-0 w-full max-w-none flex-col overflow-hidden bg-white px-4 pt-[max(1rem,env(safe-area-inset-top))]"}>
-        <Link className="inline-flex min-h-12 items-center gap-2 text-xs font-bold text-[#008069]" href="/messages">
-          <ArrowLeft className="size-4" />
-          {sw ? 'Rudi kwenye ujumbe' : 'Back to messages'}
-        </Link>
+        <header className="flex min-h-12 items-center justify-between gap-2">
+          <Link className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-[#008069]" href="/messages">
+            <ArrowLeft className="size-4" />
+            {sw ? 'Rudi kwenye chats' : 'Back to chats'}
+          </Link>
+          <div className="flex items-center gap-2">
+            <AppearanceControl compact />
+            <Link aria-label={sw ? 'Toka kwenye ujumbe' : 'Exit messages'} className="flex size-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600" href="/"><House className="size-4" /></Link>
+          </div>
+        </header>
         <div className="mt-2 rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
           {error || (sw ? 'Inafungua mazungumzo…' : 'Opening conversation…')}
         </div>
