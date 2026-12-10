@@ -128,6 +128,7 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
   const [voicePreviewBlob, setVoicePreviewBlob] = useState<Blob | null>(null);
   const [voiceRecording, setVoiceRecording] = useState(false);
   const [microphoneGranted, setMicrophoneGranted] = useState(false);
+  const [microphoneRequesting, setMicrophoneRequesting] = useState(false);
   const [voiceLocked, setVoiceLocked] = useState(false);
   const [voiceUploading, setVoiceUploading] = useState(false);
   const [voiceDurationMs, setVoiceDurationMs] = useState(0);
@@ -442,6 +443,7 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
     if (uploadedVoice) void discardUploadedVoice();
     clearVoicePreview();
     setError('');
+    setMicrophoneRequesting(true);
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
       setMicrophoneGranted(true);
@@ -472,12 +474,18 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
       recorder.ondataavailable = (event) => {
         if (event.data.size > 0) recordedChunksRef.current.push(event.data);
       };
-      recorder.onerror = () => {
+      recorder.onerror = (event) => {
+        const mediaError = (event as Event & { error?: { name?: string } }).error;
+        const errorName = mediaError?.name ?? '';
         voiceStopActionRef.current = 'cancel';
         releaseMicrophone();
         setVoiceRecording(false);
         setVoiceLocked(false);
-        setError(sw ? 'Kurekodi sauti kumeshindikana.' : 'Voice recording failed.');
+        setError(errorName === 'NotAllowedError'
+          ? (sw ? 'Ruhusa ya microphone imekataliwa na kivinjari. Fungua Site settings na uweke Microphone kuwa Allow.' : 'The browser denied microphone access. Open Site settings and set Microphone to Allow.')
+          : errorName === 'NotReadableError'
+            ? (sw ? 'Microphone imeshikiliwa na programu nyingine. Funga programu zinazotumia sauti kisha ujaribu tena.' : 'The microphone is busy in another app. Close apps using audio and try again.')
+            : (sw ? 'Rekodi imesimama bila kutarajia. Hakikisha microphone inafanya kazi, kisha jaribu tena.' : 'Recording stopped unexpectedly. Check that the microphone is working, then try again.'));
       };
       recorder.onstop = () => {
         const elapsed = Math.min(120000, Math.max(1, Date.now() - voiceStartedAtRef.current));
@@ -540,6 +548,8 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
             : deviceBusy
               ? (sw ? 'Microphone inatumiwa na programu nyingine au haipatikani. Funga programu nyingine zinazotumia sauti kisha jaribu tena.' : 'The microphone is busy or unavailable. Close other apps using audio and try again.')
               : (sw ? 'Microphone imeruhusiwa lakini kurekodi kumeanza kwa hitilafu. Jaribu kusasisha kivinjari.' : 'Microphone permission was granted, but recording could not start. Try updating your browser.'));
+    } finally {
+      setMicrophoneRequesting(false);
     }
   }
 
@@ -927,16 +937,26 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
           </label>
           <button className="flex h-9 items-center gap-1.5 rounded-xl px-2.5 text-[10px] font-bold text-slate-500 transition hover:bg-[#e7f8f3] hover:text-[#008069]" disabled={busy || voiceRecording || voiceUploading} onClick={() => void openProducts()} type="button"><Paperclip className="size-4" />{sw ? 'Bidhaa' : 'Product'}</button>
           <button
-            aria-label={voiceRecording && voiceModeRef.current === 'preview' ? (sw ? 'Simamisha kurekodi' : 'Stop recording') : microphoneGranted ? (sw ? 'Rekodi voice note' : 'Record voice note') : (sw ? 'Ruhusu microphone na rekodi voice note' : 'Allow microphone and record a voice note')}
-            title={microphoneGranted ? (sw ? 'Rekodi voice note' : 'Record voice note') : (sw ? 'Gusa kuruhusu microphone kwenye kivinjari' : 'Tap to allow microphone in your browser')}
+            aria-label={microphoneRequesting
+              ? (sw ? 'Inaomba ruhusa ya microphone' : 'Requesting microphone permission')
+              : voiceRecording && voiceModeRef.current === 'preview'
+                ? (sw ? 'Simamisha kurekodi' : 'Stop recording')
+                : microphoneGranted
+                  ? (sw ? 'Rekodi voice note' : 'Record voice note')
+                  : (sw ? 'Ruhusu microphone na rekodi voice note' : 'Allow microphone and record a voice note')}
+            title={microphoneRequesting
+              ? (sw ? 'Subiri kidirisha cha ruhusa ya microphone' : 'Respond to the browser microphone permission prompt')
+              : microphoneGranted
+                ? (sw ? 'Rekodi voice note' : 'Record voice note')
+                : (sw ? 'Gusa kuruhusu microphone kwenye kivinjari' : 'Tap to allow microphone in your browser')}
             className={'flex size-9 items-center justify-center rounded-xl transition ' + (voiceRecording && voiceModeRef.current === 'preview' ? 'bg-rose-50 text-rose-700' : 'text-slate-500 hover:bg-[#e7f8f3] hover:text-[#008069]')}
-            disabled={busy || voiceUploading || (voiceRecording && voiceModeRef.current === 'hold')}
+            disabled={busy || voiceUploading || microphoneRequesting || (voiceRecording && voiceModeRef.current === 'hold')}
             onClick={() => {
               if (voiceRecording && voiceModeRef.current === 'preview') stopVoiceRecording('preview');
               else if (!voiceRecording) void startVoiceRecording('preview');
             }}
             type="button"
-          ><Mic className="size-5" /></button>
+          >{microphoneRequesting ? <LoaderCircle className="size-5 animate-spin" /> : <Mic className="size-5" />}</button>
           <button
             aria-label={sw ? 'Shikilia kurekodi na kutuma' : 'Press and hold to record and send'}
             className="flex h-9 items-center justify-center gap-1.5 rounded-xl px-2.5 text-[10px] font-bold text-slate-500 transition hover:bg-[#e7f8f3] hover:text-[#008069] disabled:opacity-45"
