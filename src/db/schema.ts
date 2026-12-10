@@ -1604,6 +1604,23 @@ export const chatPriceOffers = pgTable(
   ],
 );
 
+export const messageConversationUserState = pgTable(
+  'message_conversation_user_state',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    conversationId: uuid('conversation_id').notNull().references(() => messageConversations.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    isPinned: boolean('is_pinned').notNull().default(false),
+    isArchived: boolean('is_archived').notNull().default(false),
+    isMuted: boolean('is_muted').notNull().default(false),
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex('message_conversation_user_state_user_conversation_unique').on(t.userId, t.conversationId),
+    index('message_conversation_user_state_user_flags_idx').on(t.userId, t.isArchived, t.isPinned),
+  ],
+);
+
 export const chatMessages = pgTable(
   'chat_messages',
   {
@@ -1614,13 +1631,22 @@ export const chatMessages = pgTable(
     body: text('body'),
     imageUrl: text('image_url'),
     sharedListingId: uuid('shared_listing_id').references(() => listings.id, { onDelete: 'set null' }),
+    replyToMessageId: uuid('reply_to_message_id').references((): AnyPgColumn => chatMessages.id, { onDelete: 'set null' }),
+    audioObjectKey: text('audio_object_key'),
+    audioMimeType: varchar('audio_mime_type', { length: 100 }),
+    audioDurationMs: integer('audio_duration_ms'),
+    audioSizeBytes: integer('audio_size_bytes'),
+    audioWaveform: jsonb('audio_waveform').$type<number[]>(),
+    deliveredAt: timestamp('delivered_at', { withTimezone: true }),
     readAt: timestamp('read_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     index('chat_messages_conversation_created_idx').on(t.conversationId, t.createdAt),
     index('chat_messages_sender_read_idx').on(t.senderId, t.readAt),
-    check('chat_messages_kind_check', sql`${t.kind} IN ('text', 'image', 'product')`),
+    index('chat_messages_reply_to_idx').on(t.replyToMessageId),
+    check('chat_messages_kind_check', sql`${t.kind} IN ('text', 'image', 'product', 'audio')`),
+    check('chat_messages_audio_metadata_check', sql`(${t.kind} <> 'audio') OR (${t.audioObjectKey} IS NOT NULL AND ${t.audioMimeType} IS NOT NULL AND ${t.audioDurationMs} BETWEEN 1 AND 120000 AND ${t.audioSizeBytes} BETWEEN 1 AND 5242880)`),
   ],
 );
 
