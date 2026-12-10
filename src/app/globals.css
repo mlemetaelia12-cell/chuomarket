@@ -1180,3 +1180,61 @@ html[data-theme="dark"] .text-\\[\\#d94b86\\] {
 html[data-theme="dark"] .bg-\\[\\#f5f7fa\\] {
   background-color: #17263a !important;
 }
+
+
+/* Darken every pale semantic badge/card shade actually used in the UI. */
+html[data-theme="dark"] :is(
+  .bg-slate-200, .bg-slate-300,
+  .bg-gray-200, .bg-zinc-200, .bg-neutral-200, .bg-stone-200
+) { background-color: #25364b !important; }
+
+html[data-theme="dark"] :is(
+  .bg-blue-100, .bg-blue-200, .bg-sky-100, .bg-sky-200,
+  .bg-cyan-100, .bg-cyan-200, .bg-cyan-300, .bg-cyan-400,
+  .bg-indigo-100, .bg-indigo-200
+) { background-color: #1a3552 !important; }
+
+html[data-theme="dark"] :is(
+  .bg-emerald-100, .bg-emerald-200, .bg-emerald-300, .bg-emerald-400,
+  .bg-green-100, .bg-green-200,
+  .bg-teal-100, .bg-teal-200,
+  .bg-lime-100, .bg-lime-200
+) { background-color: #174337 !important; }
+
+html[data-theme="dark"] :is(
+  .bg-amber-100, .bg-amber-200, .bg-amber-300,
+  .bg-yellow-100, .bg-yellow-200,
+  .bg-orange-100, .bg-orange-200
+) { background-color: #49371c !important; }
+
+html[data-theme="dark"] :is(
+  .bg-rose-100, .bg-red-100, .bg-pink-100, .bg-pink-200,
+  .bg-pink-300, .bg-pink-400
+) { background-color: #482735 !important; }
+
+html[data-theme="dark"] :is(
+  .bg-violet-100, .bg-violet-200,
+  .bg-purple-100, .bg-purple-200,
+  .bg-fuchsia-100, .bg-fuchsia-200
+) { background-color: #392b4c !important; }
+
+/* Mid-tone status text shades should remain legible on their darkened surfaces. */
+html[data-theme="dark"] :is(
+  .text-blue-500, .text-sky-500, .text-cyan-500, .text-indigo-500
+) { color: #a9d2ff !important; }
+
+html[data-theme="dark"] :is(
+  .text-emerald-500, .text-green-500, .text-teal-500, .text-lime-500
+) { color: #9fe6c5 !important; }
+
+html[data-theme="dark"] :is(
+  .text-amber-500, .text-yellow-500, .text-orange-500
+) { color: #f6d18a !important; }
+
+html[data-theme="dark"] :is(
+  .text-rose-500, .text-red-500, .text-pink-500
+) { color: #ffb3c3 !important; }
+
+html[data-theme="dark"] :is(
+  .text-violet-500, .text-purple-500, .text-fuchsia-500
+) { color: #d9c1ff !important; }
