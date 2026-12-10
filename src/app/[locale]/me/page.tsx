@@ -1,4 +1,5 @@
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
+import Image from 'next/image';
 import { redirect } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { ArrowRight, Bell, CreditCard, GraduationCap, MessageCircle, ShieldCheck, Trash2, UserRound } from 'lucide-react';
@@ -6,6 +7,7 @@ import { universities } from '@/data/universities';
 
 import { getSession } from '@/lib/session';
 import { ProfileActions } from '@/components/auth/profile-actions';
+import { ProfilePictureForm } from '@/components/auth/profile-picture-form';
 import { WhatsAppProfileForm } from '@/components/auth/whatsapp-profile-form';
 import { GrowthPanel } from '@/components/growth/growth-panel';
 import { PushNotificationSettings } from '@/components/notifications/push-notification-settings';
@@ -87,8 +89,10 @@ export default async function ProfilePage() {
           <div className="pointer-events-none absolute -bottom-20 left-1/3 -z-10 size-56 rounded-full bg-lime/10 blur-3xl" />
 
           <div className="relative flex flex-wrap items-center gap-5">
-            <div className="flex size-14 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-white/10 text-2xl font-black text-lime shadow-lg sm:size-16">
-              {username.charAt(0).toUpperCase()}
+            <div className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/15 bg-white/10 text-2xl font-black text-lime shadow-lg sm:size-16">
+              {user.profileImageUrl
+                ? <Image alt={locale === 'sw' ? 'Picha yako ya profaili' : 'Your profile picture'} className="size-full object-cover" height={64} src={user.profileImageUrl} unoptimized width={64} />
+                : username.charAt(0).toUpperCase()}
             </div>
 
             <div className="min-w-0 flex-1">
@@ -109,6 +113,8 @@ export default async function ProfilePage() {
             </span>
           </div>
         </header>
+
+        <ProfilePictureForm initialImageUrl={user.profileImageUrl ?? null} username={username} />
 
         {/* Account information */}
         <section className="overflow-hidden rounded-[24px] border border-divider bg-white shadow-sm">
@@ -228,7 +234,7 @@ export default async function ProfilePage() {
                 <p className="mt-1 text-xs text-amber-800">
                   {locale === 'sw'
                     ? 'Taarifa zinazohitaji umakini wako'
-                    : 'Updates that may need your attention'}
+                    : 'Notifications that may need your attention'}
                 </p>
               </div>
             </div>

@@ -34,6 +34,7 @@ export async function GET() {
     .select({
       id: messageThreads.id,
       counterpartUsername: counterpart.username,
+      counterpartProfileImageUrl: counterpart.profileImageUrl,
       counterpartUniversity: sql<string | null>`(
         SELECT un.acronym
         FROM ${users} other_user

@@ -348,7 +348,7 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
         </div>
       </section>
 
-      {launchOfferStats?.active && (
+      {launchOfferStats?.active && launchOfferStats.remaining > 0 && (
         <section
           aria-label={isSwahili ? 'Ofa ya uzinduzi wa ChuoBasket' : 'ChuoBasket launch offer'}
           className="relative overflow-hidden rounded-[24px] border border-amber-200 bg-gradient-to-r from-amber-50 via-white to-pink-50 p-4 shadow-sm sm:p-5"

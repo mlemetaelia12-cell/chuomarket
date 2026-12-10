@@ -765,3 +765,227 @@ body.messages-inbox-open #main-content {
   padding: 0;
   overflow: hidden;
 }
+
+/* =========================================================
+   APP-WIDE DARK APPEARANCE
+   ========================================================= */
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --cm-canvas: #081321;
+  --cm-white: #101d30;
+  --cm-ink: #e7eef7;
+  --cm-muted: #a0aec0;
+  --cm-border: #29384c;
+  background: var(--cm-canvas);
+  color: var(--cm-ink);
+}
+html[data-theme="dark"] body {
+  background: var(--cm-canvas) !important;
+  color: var(--cm-ink) !important;
+}
+html[data-theme="dark"] .bg-canvas { background-color: #081321 !important; }
+html[data-theme="dark"] .bg-white,
+html[data-theme="dark"] .bg-white\/90,
+html[data-theme="dark"] .bg-white\/95 {
+  background-color: #101d30 !important;
+}
+html[data-theme="dark"] .bg-slate-50,
+html[data-theme="dark"] .bg-slate-50\/70,
+html[data-theme="dark"] .bg-slate-50\/80,
+html[data-theme="dark"] .bg-slate-100 {
+  background-color: #17263a !important;
+}
+html[data-theme="dark"] .bg-\[\#f4f6f9\],
+html[data-theme="dark"] .bg-\[\#f7f9fc\],
+html[data-theme="dark"] .bg-\[\#f6f8fb\],
+html[data-theme="dark"] .bg-\[\#f7f8fa\],
+html[data-theme="dark"] .bg-\[\#f3f6fb\],
+html[data-theme="dark"] .bg-\[\#f2f5fa\] {
+  background-color: #17263a !important;
+}
+html[data-theme="dark"] .border-divider,
+html[data-theme="dark"] .border-slate-100,
+html[data-theme="dark"] .border-slate-200,
+html[data-theme="dark"] .border-slate-300,
+html[data-theme="dark"] .divide-slate-100 > :not([hidden]) ~ :not([hidden]) {
+  border-color: #29384c !important;
+}
+html[data-theme="dark"] .text-ink,
+html[data-theme="dark"] .text-slate-950,
+html[data-theme="dark"] .text-slate-900,
+html[data-theme="dark"] .text-slate-800,
+html[data-theme="dark"] .text-slate-700,
+html[data-theme="dark"] .text-\[\#102d5b\],
+html[data-theme="dark"] .text-\[\#14264B\],
+html[data-theme="dark"] .text-brand-950 {
+  color: #e7eef7 !important;
+}
+html[data-theme="dark"] .text-ink-muted,
+html[data-theme="dark"] .text-slate-600,
+html[data-theme="dark"] .text-slate-500,
+html[data-theme="dark"] .text-slate-400 {
+  color: #a0aec0 !important;
+}
+html[data-theme="dark"] input,
+html[data-theme="dark"] select,
+html[data-theme="dark"] textarea {
+  color-scheme: dark;
+  color: #e7eef7;
+  background-color: #101d30;
+  border-color: #34465d;
+}
+html[data-theme="dark"] input::placeholder,
+html[data-theme="dark"] textarea::placeholder { color: #93a4ba; }
+html[data-theme="dark"] select option { color: #e7eef7; background: #101d30; }
+html[data-theme="dark"] .app-shell-header {
+  background-color: rgba(8, 19, 33, .92) !important;
+  border-color: #29384c !important;
+}
+html[data-theme="dark"] .app-bottom-navigation {
+  background-color: rgba(16, 29, 48, .96) !important;
+  border-color: #29384c !important;
+}
+html[data-theme="dark"] .hover\:bg-slate-50:hover,
+html[data-theme="dark"] .hover\:bg-slate-100:hover,
+html[data-theme="dark"] .hover\:bg-canvas:hover {
+  background-color: #20334b !important;
+}
+html[data-theme="dark"] .bg-emerald-50,
+html[data-theme="dark"] .bg-emerald-50\/70,
+html[data-theme="dark"] .bg-emerald-50\/80 { background-color: #12382f !important; }
+html[data-theme="dark"] .bg-blue-50,
+html[data-theme="dark"] .bg-blue-50\/80 { background-color: #162f4a !important; }
+html[data-theme="dark"] .bg-amber-50,
+html[data-theme="dark"] .bg-amber-50\/70 { background-color: #3a2d18 !important; }
+html[data-theme="dark"] .bg-rose-50,
+html[data-theme="dark"] .bg-rose-50\/70 { background-color: #3b202b !important; }
+html[data-theme="dark"] .bg-pink-50,
+html[data-theme="dark"] .bg-violet-50 { background-color: #33213a !important; }
+html[data-theme="dark"] .text-emerald-950,
+html[data-theme="dark"] .text-blue-950,
+html[data-theme="dark"] .text-amber-950,
+html[data-theme="dark"] .text-rose-950 { color: #f0f5fb !important; }
+html[data-theme="dark"] .text-emerald-900,
+html[data-theme="dark"] .text-emerald-800,
+html[data-theme="dark"] .text-blue-900,
+html[data-theme="dark"] .text-blue-800,
+html[data-theme="dark"] .text-amber-900,
+html[data-theme="dark"] .text-amber-800,
+html[data-theme="dark"] .text-rose-900,
+html[data-theme="dark"] .text-rose-800 { color: #d4deeb !important; }
+
+/* Higher-specificity surfaces used by the full-screen chat workspace. */
+html[data-theme="dark"] .messages-workspace {
+  background: #081321 !important;
+}
+html[data-theme="dark"] .chat-thread-shell,
+html[data-theme="dark"] .chat-thread-shell > header,
+html[data-theme="dark"] .chat-composer {
+  background-color: #101d30 !important;
+  color: #e7eef7 !important;
+  border-color: #29384c !important;
+}
+html[data-theme="dark"] .chat-thread-shell .bg-\[\#efeae2\] {
+  background-color: #132337 !important;
+}
+html[data-theme="dark"] .chat-thread-shell .bg-\[\#d9fdd3\] {
+  background-color: #1d4838 !important;
+  color: #e9fff5 !important;
+}
+html[data-theme="dark"] .chat-thread-shell .bg-\[\#f7f9fc\],
+html[data-theme="dark"] .chat-thread-shell .bg-\[\#f7f8fa\],
+html[data-theme="dark"] .chat-thread-shell .bg-\[\#f3f6fb\] {
+  background-color: #17263a !important;
+}
+html[data-theme="dark"] .chat-thread-shell .text-\[\#111b21\],
+html[data-theme="dark"] .chat-thread-shell .text-\[\#102d5b\] {
+  color: #e7eef7 !important;
+}
+html[data-theme="dark"] .chat-thread-shell .border-slate-100,
+html[data-theme="dark"] .chat-thread-shell .border-slate-200 {
+  border-color: #29384c !important;
+}
+html[data-theme="dark"] .chat-thread-shell .bg-blue-50,
+html[data-theme="dark"] .chat-thread-shell .bg-blue-50\/80 {
+  background-color: #172e49 !important;
+}
+html[data-theme="dark"] .chat-thread-shell .text-blue-800,
+html[data-theme="dark"] .chat-thread-shell .text-blue-900 {
+  color: #d4e8ff !important;
+}
+html[data-theme="dark"] .chat-thread-shell .bg-emerald-50 {
+  background-color: #12382f !important;
+}
+html[data-theme="dark"] .chat-thread-shell .text-slate-500,
+html[data-theme="dark"] .chat-thread-shell .text-slate-600,
+html[data-theme="dark"] .chat-thread-shell .text-slate-700,
+html[data-theme="dark"] .chat-thread-shell .text-slate-800,
+html[data-theme="dark"] .chat-thread-shell .text-slate-900 {
+  color: #d0dae7 !important;
+}
+html[data-theme="dark"] .chat-thread-shell textarea {
+  background-color: #17263a !important;
+  color: #f0f5fb !important;
+  border-color: #3b4c62 !important;
+}
+html[data-theme="dark"] .chat-thread-shell textarea::placeholder {
+  color: #9aabc0 !important;
+}
+html[data-theme="dark"] .chat-thread-shell .text-\[\#008069\] {
+  color: #56d6b3 !important;
+}
+html[data-theme="dark"] .bg-white\/85,
+html[data-theme="dark"] .bg-white\/90,
+html[data-theme="dark"] .bg-white\/95 {
+  --tw-bg-opacity: .94;
+}
+
+/* Brand and semantic tokens tuned for dark-surface contrast. */
+html[data-theme="dark"] .bg-brand-100,
+html[data-theme="dark"] .bg-brand-200,
+html[data-theme="dark"] .bg-royal-soft,
+html[data-theme="dark"] .bg-royal-subtle,
+html[data-theme="dark"] .bg-violet-soft,
+html[data-theme="dark"] .bg-violet-subtle,
+html[data-theme="dark"] .bg-lime-light,
+html[data-theme="dark"] .bg-lime-soft,
+html[data-theme="dark"] .bg-orange-soft,
+html[data-theme="dark"] .bg-surface-muted,
+html[data-theme="dark"] .bg-canvas-subtle {
+  background-color: #17263a !important;
+}
+html[data-theme="dark"] .text-brand-700,
+html[data-theme="dark"] .text-brand-800,
+html[data-theme="dark"] .text-brand-900,
+html[data-theme="dark"] .text-brand-950 {
+  color: #b8dfff !important;
+}
+html[data-theme="dark"] .text-violet,
+html[data-theme="dark"] .text-violet-dark,
+html[data-theme="dark"] .text-royal,
+html[data-theme="dark"] .text-royal-dark {
+  color: #d1c0ff !important;
+}
+html[data-theme="dark"] .text-lime,
+html[data-theme="dark"] .text-lime-dark {
+  color: #c0f3a4 !important;
+}
+html[data-theme="dark"] .text-orange-dark {
+  color: #ffd09a !important;
+}
+html[data-theme="dark"] .text-ink-secondary,
+html[data-theme="dark"] .text-ink-subtle {
+  color: #b8c6d8 !important;
+}
+html[data-theme="dark"] .border-brand-100,
+html[data-theme="dark"] .border-brand-200,
+html[data-theme="dark"] .border-violet\/20,
+html[data-theme="dark"] .border-blue-100,
+html[data-theme="dark"] .border-emerald-100,
+html[data-theme="dark"] .border-rose-100 {
+  border-color: #34475f !important;
+}
+html[data-theme="dark"] .bg-cinematic-gradient,
+html[data-theme="dark"] .bg-brand-gradient {
+  color: #f1f5fb;
+}

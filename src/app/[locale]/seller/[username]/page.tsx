@@ -1,4 +1,5 @@
 import { and, desc, eq, sql } from 'drizzle-orm';
+import Image from 'next/image';
 import { alias } from 'drizzle-orm/pg-core';
 import { notFound } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
@@ -105,7 +106,11 @@ export default async function SellerProfilePage({ params }: Props) {
           <div className="pointer-events-none absolute -bottom-32 left-1/3 -z-10 size-72 rounded-full bg-lime/10 blur-3xl" />
           <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex min-w-0 items-center gap-4 sm:gap-5">
-              <div className="flex size-16 shrink-0 items-center justify-center rounded-[22px] border border-white/20 bg-gradient-to-br from-violet to-brand-950 text-2xl font-black text-white shadow-violet-glow sm:size-20 sm:text-3xl">{initial}</div>
+              <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-[22px] border border-white/20 bg-gradient-to-br from-violet to-brand-950 text-2xl font-black text-white shadow-violet-glow sm:size-20 sm:text-3xl">
+                {seller.profileImageUrl
+                  ? <Image alt={`@${seller.username}`} className="size-full object-cover" height={80} src={seller.profileImageUrl} unoptimized width={80} />
+                  : initial}
+              </div>
               <div className="min-w-0">
                 <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-lime">{t('sellerProfile')}</p>
                 <h1 className="mt-1 flex flex-wrap items-center gap-2 text-2xl font-black tracking-tight sm:text-3xl">@{seller.username}{verification && <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300/30 bg-emerald-300/10 px-2 py-1 text-[9px] font-extrabold text-emerald-200"><span aria-hidden="true">✓</span> VERIFIED</span>}</h1>
