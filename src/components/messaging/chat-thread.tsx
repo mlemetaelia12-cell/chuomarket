@@ -126,7 +126,7 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
   const [voiceLocked, setVoiceLocked] = useState(false);
   const [voiceUploading, setVoiceUploading] = useState(false);
   const [voiceDurationMs, setVoiceDurationMs] = useState(0);
-  const [uploadedVoice, setUploadedVoice] = useState<{ objectKey: string; mimeType: string; sizeBytes: number; durationMs: number } | null>(null);
+  const [uploadedVoice, setUploadedVoice] = useState<{ objectKey: string; mimeType: string; sizeBytes: number; durationMs: number; contextConversationId: string } | null>(null);
   const [dataSaver, setDataSaver] = useState(false);
   const [loadedImageIds, setLoadedImageIds] = useState<Set<string>>(() => new Set());
   const voicePreviewUrlRef = useRef<string | null>(null);
@@ -328,6 +328,29 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
     mediaStreamRef.current = null;
   }
 
+  async function discardUploadedVoice() {
+    const uploaded = uploadedVoice;
+    if (!uploaded) return;
+    setUploadedVoice(null);
+    try {
+      await fetch(`${api}/audio`, {
+        method: 'DELETE',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          objectKey: uploaded.objectKey,
+          contextConversationId: uploaded.contextConversationId,
+        }),
+      });
+    } catch {
+      // A storage cleanup task can collect the object if deletion is temporarily unavailable.
+    }
+  }
+
+  function deleteVoicePreview() {
+    void discardUploadedVoice();
+    clearVoicePreview();
+  }
+
   function clearVoicePreview() {
     if (voicePreviewUrlRef.current) URL.revokeObjectURL(voicePreviewUrlRef.current);
     voicePreviewUrlRef.current = null;
@@ -369,12 +392,15 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
         if (!response.ok || !result.objectKey || !result.mimeType || !result.sizeBytes || !result.durationMs) {
           throw new Error(result.error || 'audio_upload_failed');
         }
-        if (result.contextConversationId) setContextConversationId(result.contextConversationId);
+        const resolvedContextId = result.contextConversationId ?? activeContextId ?? conversation?.id;
+        if (!resolvedContextId) throw new Error('invalid_context');
+        setContextConversationId(resolvedContextId);
         uploadedVoiceFile = {
           objectKey: result.objectKey,
           mimeType: result.mimeType,
           sizeBytes: result.sizeBytes,
           durationMs: result.durationMs,
+          contextConversationId: resolvedContextId,
         };
         setUploadedVoice(uploadedVoiceFile);
       }
@@ -404,6 +430,7 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
       return;
     }
 
+    if (uploadedVoice) void discardUploadedVoice();
     clearVoicePreview();
     setError('');
     try {
@@ -825,7 +852,7 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
         <div className="shrink-0 border-t border-slate-100 bg-[#f7f9fc] px-3 py-2.5 sm:px-5">
           <div className="flex items-center gap-3">
             <div className="min-w-0 flex-1"><VoiceNotePlayer durationMs={voiceDurationMs} locale={locale} src={voicePreviewUrl} /></div>
-            <button aria-label={sw ? 'Futa voice note' : 'Delete voice note'} className="flex size-9 shrink-0 items-center justify-center rounded-full bg-rose-50 text-rose-600" onClick={clearVoicePreview} type="button"><X className="size-4" /></button>
+            <button aria-label={sw ? 'Futa voice note' : 'Delete voice note'} className="flex size-9 shrink-0 items-center justify-center rounded-full bg-rose-50 text-rose-600" onClick={deleteVoicePreview} type="button"><X className="size-4" /></button>
             <button aria-label={sw ? 'Tuma voice note' : 'Send voice note'} className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#102d5b] text-white disabled:opacity-50" disabled={voiceUploading || busy} onClick={() => void uploadVoiceNote(voicePreviewBlob, voiceDurationMs)} type="button">{voiceUploading ? <LoaderCircle className="size-4 animate-spin" /> : <Send className="size-4" />}</button>
           </div>
         </div>
