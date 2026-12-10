@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale } from 'next-intl';
 import { Link } from '@/i18n/navigation';
-import { MessageCircle, Search, ShieldCheck } from 'lucide-react';
+import { Archive, BellOff, MoreVertical, MessageCircle, Pin, Search, ShieldCheck } from 'lucide-react';
 
 type Conversation = {
   id: string;
@@ -33,7 +33,7 @@ export function MessagesInbox({ viewerId }: { viewerId: string }) {
   const sw = locale === 'sw';
   const [rows, setRows] = useState<Conversation[]>(() => conversationCache.get(viewerId) ?? []);
   const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<'all' | 'unread'>('all');
+  const [filter, setFilter] = useState<'all' | 'unread' | 'archived'>('all');\n  const [menuId, setMenuId] = useState<string | null>(null);
   const [loading, setLoading] = useState(() => !conversationCache.has(viewerId));
   const [error, setError] = useState('');
   const requestInFlight = useRef(false);
@@ -47,6 +47,7 @@ export function MessagesInbox({ viewerId }: { viewerId: string }) {
       if (!response.ok) throw new Error('load_failed');
       const data = await response.json() as { conversations: Conversation[] };
       const ordered = [...data.conversations].sort((a, b) => {
+        if (a.isPinned !== b.isPinned) return a.isPinned ? -1 : 1;
         const aTime = new Date(a.lastMessageAt ?? a.updatedAt).getTime();
         const bTime = new Date(b.lastMessageAt ?? b.updatedAt).getTime();
         return bTime - aTime;
@@ -88,8 +89,27 @@ export function MessagesInbox({ viewerId }: { viewerId: string }) {
 
   const visible = useMemo(() => rows.filter((row) => {
     const matches = row.counterpartUsername.toLowerCase().includes(query.trim().toLowerCase());
-    return matches && (filter === 'all' || row.unreadCount > 0);
+    const inView = filter === 'archived' ? row.isArchived : !row.isArchived && (filter === 'all' || row.unreadCount > 0);
+    return matches && inView;
   }), [rows, query, filter]);
+
+  const updateChatState = useCallback(async (id: string, action: 'pin' | 'unpin' | 'archive' | 'unarchive' | 'mute' | 'unmute') => {
+    try {
+      const response = await fetch(`/api/messages/conversations/${id}/state`, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action }),
+      });
+      const result = await response.json().catch(() => ({})) as { state?: { isPinned: boolean; isArchived: boolean; isMuted: boolean }; error?: string };
+      if (!response.ok || !result.state) throw new Error(result.error || 'state_update_failed');
+      setRows((current) => current.map((row) => row.id === id ? { ...row, ...result.state } : row)
+        .sort((a, b) => Number(b.isPinned) - Number(a.isPinned)));
+      setError('');
+      setMenuId(null);
+    } catch {
+      setError(sw ? 'Imeshindikana kuhifadhi mipangilio ya chat.' : 'Could not save chat settings.');
+    }
+  }, [sw]);
 
   const unreadTotal = rows.reduce((sum, row) => sum + row.unreadCount, 0);
 
@@ -130,6 +150,18 @@ export function MessagesInbox({ viewerId }: { viewerId: string }) {
               onClick={() => setFilter('unread')}
               type="button"
             >{sw ? 'Hazijasomwa' : 'Unread'}</button>
+            <button
+              aria-pressed={filter === 'archived'}
+              className={'rounded-lg px-3 py-2 text-[11px] font-bold transition ' + (filter === 'archived' ? 'bg-white text-[#102d5b] shadow-sm' : 'text-slate-500')}
+              onClick={() => setFilter('archived')}
+              type="button"
+            >{sw ? 'Zilizohifadhiwa' : 'Archived'}</button>
+            <button
+              aria-pressed={filter === 'archived'}
+              className={'rounded-lg px-3 py-2 text-[11px] font-bold transition ' + (filter === 'archived' ? 'bg-white text-[#102d5b] shadow-sm' : 'text-slate-500')}
+              onClick={() => setFilter('archived')}
+              type="button"
+            >{sw ? 'Archive' : 'Archived'}</button>
           </div>
           <span className="text-[10px] font-semibold text-slate-400">{unreadTotal} {sw ? 'mpya' : 'unread'}</span>
         </div>
@@ -154,30 +186,51 @@ export function MessagesInbox({ viewerId }: { viewerId: string }) {
         ) : visible.length ? (
           <div className="divide-y divide-slate-100">
             {visible.map((row) => (
-              <Link
-                className="group flex min-h-[76px] items-center gap-3 px-4 py-3 transition hover:bg-[#f7f9fc] focus-visible:bg-[#f7f9fc] focus-visible:outline-none md:px-5"
-                href={'/messages/' + row.id}
-                key={row.id}
-              >
-                <span className="relative flex size-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#102d5b] to-[#31588a] text-base font-black uppercase text-white">
-                  {row.counterpartUsername.charAt(0)}
-                  {row.unreadCount > 0 && <span className="absolute -right-0.5 -top-0.5 size-3 rounded-full border-2 border-white bg-[#d94b86]" />}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-center justify-between gap-2">
-                    <span className="truncate text-[13px] font-extrabold text-slate-900">@{row.counterpartUsername}</span>
-                    <span className={'shrink-0 text-[10px] ' + (row.unreadCount > 0 ? 'font-bold text-[#c28a12]' : 'text-slate-400')}>{formatChatTime(row.lastMessageAt ?? row.updatedAt, locale)}</span>
+              <div className="relative flex min-h-[76px] items-center border-b border-slate-50 pr-2 transition hover:bg-[#f7f9fc]" key={row.id}>
+                <Link
+                  className="group flex min-w-0 flex-1 items-center gap-3 px-4 py-3 focus-visible:outline-none md:px-5"
+                  href={'/messages/' + row.id}
+                >
+                  <span className="relative flex size-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#102d5b] to-[#31588a] text-base font-black uppercase text-white">
+                    {row.counterpartUsername.charAt(0)}
+                    {row.unreadCount > 0 && <span className="absolute -right-0.5 -top-0.5 size-3 rounded-full border-2 border-white bg-[#d94b86]" />}
                   </span>
-                  <span className="mt-1 flex items-center justify-between gap-2">
-                    <span className={'min-w-0 truncate text-xs ' + (row.unreadCount > 0 ? 'font-semibold text-slate-700' : 'text-slate-500')}>
-                      {row.lastMessage || (sw ? 'Mazungumzo yameanza' : 'Conversation started')}
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="flex min-w-0 items-center gap-1.5">
+                        <span className="truncate text-[13px] font-extrabold text-slate-900">@{row.counterpartUsername}</span>
+                        {row.isPinned && <Pin className="size-3 shrink-0 text-[#c28a12]" />}
+                        {row.isMuted && <BellOff className="size-3 shrink-0 text-slate-400" />}
+                      </span>
+                      <span className={'shrink-0 text-[10px] ' + (row.unreadCount > 0 ? 'font-bold text-[#c28a12]' : 'text-slate-400')}>{formatChatTime(row.lastMessageAt ?? row.updatedAt, locale)}</span>
                     </span>
-                    {row.unreadCount > 0 && (
-                      <span className="flex min-w-5 shrink-0 items-center justify-center rounded-full bg-[#d94b86] px-1.5 py-1 text-[9px] font-black text-white">{row.unreadCount}</span>
-                    )}
+                    <span className="mt-1 flex items-center justify-between gap-2">
+                      <span className={'min-w-0 truncate text-xs ' + (row.unreadCount > 0 ? 'font-semibold text-slate-700' : 'text-slate-500')}>
+                        {row.lastMessage || (sw ? 'Mazungumzo yameanza' : 'Conversation started')}
+                      </span>
+                      {row.unreadCount > 0 && <span className="flex min-w-5 shrink-0 items-center justify-center rounded-full bg-[#d94b86] px-1.5 py-1 text-[9px] font-black text-white">{row.unreadCount}</span>}
+                    </span>
                   </span>
-                </span>
-              </Link>
+                </Link>
+                <div className="relative shrink-0">
+                  <button aria-label={sw ? 'Chaguo za chat' : 'Chat options'} aria-expanded={menuId === row.id} className="flex size-9 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700" onClick={() => setMenuId((current) => current === row.id ? null : row.id)} type="button">
+                    <MoreVertical className="size-4" />
+                  </button>
+                  {menuId === row.id && (
+                    <div className="absolute right-0 top-10 z-30 w-48 overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl">
+                      <button className="flex min-h-10 w-full items-center gap-2 rounded-xl px-3 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50" onClick={() => void updateChatState(row.id, row.isPinned ? 'unpin' : 'pin')} type="button">
+                        <Pin className="size-3.5" />{row.isPinned ? (sw ? 'Ondoa pin' : 'Unpin chat') : (sw ? 'Pin juu' : 'Pin chat')}
+                      </button>
+                      <button className="flex min-h-10 w-full items-center gap-2 rounded-xl px-3 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50" onClick={() => void updateChatState(row.id, row.isArchived ? 'unarchive' : 'archive')} type="button">
+                        <Archive className="size-3.5" />{row.isArchived ? (sw ? 'Rudisha kwenye Chats' : 'Unarchive chat') : (sw ? 'Archive chat' : 'Archive chat')}
+                      </button>
+                      <button className="flex min-h-10 w-full items-center gap-2 rounded-xl px-3 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50" onClick={() => void updateChatState(row.id, row.isMuted ? 'unmute' : 'mute')} type="button">
+                        <BellOff className="size-3.5" />{row.isMuted ? (sw ? 'Washa taarifa' : 'Unmute chat') : (sw ? 'Nyamazisha chat' : 'Mute chat')}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
             ))}
           </div>
         ) : (
