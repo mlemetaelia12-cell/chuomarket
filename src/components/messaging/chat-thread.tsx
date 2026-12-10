@@ -487,14 +487,15 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
           setError(sw ? 'Hakuna sauti iliyorekodiwa. Jaribu tena.' : 'No audio was recorded. Please try again.');
           return;
         }
-        if (stopAction === 'send') {
-          void uploadVoiceNote(blob, elapsed);
-          return;
-        }
         const previewUrl = URL.createObjectURL(blob);
         voicePreviewUrlRef.current = previewUrl;
         setVoicePreviewUrl(previewUrl);
         setVoicePreviewBlob(blob);
+        if (stopAction === 'send') {
+          // Keep a retryable preview visible if upload or message creation fails.
+          void uploadVoiceNote(blob, elapsed);
+          return;
+        }
       };
 
       recorder.start(250);
