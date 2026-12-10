@@ -58,6 +58,10 @@ export function ProfilePictureForm({ initialImageUrl, username }: { initialImage
       const result = await response.json().catch(() => ({})) as { profileImageUrl?: string; error?: string };
       if (!response.ok || !result.profileImageUrl) throw new Error(result.error || 'upload_failed');
       setImageUrl(result.profileImageUrl);
+      setPreviewUrl((current) => {
+        if (current) URL.revokeObjectURL(current);
+        return null;
+      });
       setMessage(sw ? 'Picha ya profaili imehifadhiwa.' : 'Profile picture saved.');
       router.refresh();
     } catch (error) {
@@ -84,6 +88,7 @@ export function ProfilePictureForm({ initialImageUrl, username }: { initialImage
       </span>
       <div className="min-w-0 flex-1">
         <p className="text-xs font-extrabold text-ink">{sw ? 'Picha ya profaili' : 'Profile picture'}</p>
+        <p className="mt-0.5 text-[10px] font-bold text-ink-muted">@{username}</p>
         <p className="mt-1 text-[10px] leading-4 text-ink-muted">{sw ? 'Inaonekana kwenye chats na wasifu wako wa muuzaji. Picha hubadilishwa kuwa WebP na kubanwa chini ya 180 KB.' : 'Shown in chats and your public seller profile. Images are converted to WebP and compressed below 180 KB.'}</p>
         {message && <p aria-live="polite" className={'mt-1 text-[10px] ' + (failed ? 'text-rose-600' : 'text-emerald-700')}>{message}</p>}
       </div>
