@@ -63,14 +63,16 @@ export async function GET(_request: Request, context: Context) {
 
   if (!conversation) return NextResponse.json({ error: 'not_found' }, { status: 404 });
 
+  const visibleAt = new Date();
   await db.update(chatMessages)
-    .set({ readAt: new Date() })
+    .set({ deliveredAt: visibleAt, readAt: visibleAt })
     .where(and(
       eq(chatMessages.conversationId, id),
       ne(chatMessages.senderId, user.id),
       isNull(chatMessages.readAt),
     ));
 
+  const reply = alias(chatMessages, 'reply_target');
   const rows = await db
     .select({
       id: chatMessages.id,
@@ -82,17 +84,26 @@ export async function GET(_request: Request, context: Context) {
       sharedListingId: chatMessages.sharedListingId,
       sharedListingTitle: listings.title,
       sharedListingPriceTsh: listings.priceTsh,
+      replyToMessageId: chatMessages.replyToMessageId,
+      replyToBody: reply.body,
+      audioMimeType: chatMessages.audioMimeType,
+      audioDurationMs: chatMessages.audioDurationMs,
+      deliveredAt: chatMessages.deliveredAt,
       createdAt: chatMessages.createdAt,
       readAt: chatMessages.readAt,
     })
     .from(chatMessages)
     .innerJoin(users, eq(chatMessages.senderId, users.id))
     .leftJoin(listings, eq(chatMessages.sharedListingId, listings.id))
+    .leftJoin(reply, eq(chatMessages.replyToMessageId, reply.id))
     .where(eq(chatMessages.conversationId, id))
     .orderBy(asc(chatMessages.createdAt))
     .limit(150);
 
   const messages = rows.map((row) => {
+    if (row.kind === 'audio') {
+      return { ...row, audioUrl: `/api/messages/conversations/${id}/audio/${row.id}` };
+    }
     if (row.kind !== 'image' || !row.imageUrl) return row;
 
     const isPrivateKey = privateKeyPattern.test(row.imageUrl)
