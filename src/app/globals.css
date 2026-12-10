@@ -1167,3 +1167,16 @@ html[data-theme="dark"] .from-slate-50 {
 html[data-theme="dark"] .to-slate-100 {
   --tw-gradient-to: #101d30 var(--tw-gradient-to-position);
 }
+
+
+/* Additional audited literal colors used outside the chat route. */
+html[data-theme="dark"] .text-\\[\\#102c50\\],
+html[data-theme="dark"] .text-\\[\\#31588a\\] {
+  color: #d4e8ff !important;
+}
+html[data-theme="dark"] .text-\\[\\#d94b86\\] {
+  color: #ff91b8 !important;
+}
+html[data-theme="dark"] .bg-\\[\\#f5f7fa\\] {
+  background-color: #17263a !important;
+}
