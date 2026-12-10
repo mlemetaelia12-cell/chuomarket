@@ -1,6 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { DeleteObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
+import { and, eq } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
+
+import { db } from '@/db';
+import { chatMessages } from '@/db/schema';
 
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
@@ -122,6 +126,15 @@ export async function DELETE(request: Request, context: Context) {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.(webm|ogg|m4a|aac|mp3)$/i.test(filename)) {
     return NextResponse.json({ error: 'not_found' }, { status: 404 });
   }
+
+  const [linkedMessage] = await db.select({ id: chatMessages.id })
+    .from(chatMessages)
+    .where(and(
+      eq(chatMessages.audioObjectKey, body.objectKey),
+      eq(chatMessages.conversationId, validContext),
+    ))
+    .limit(1);
+  if (linkedMessage) return NextResponse.json({ error: 'audio_already_sent' }, { status: 409 });
 
   const bucket = getPrivateR2Bucket();
   if (!bucket) return NextResponse.json({ error: 'private_storage_not_configured' }, { status: 503 });
