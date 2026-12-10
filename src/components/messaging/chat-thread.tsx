@@ -7,7 +7,7 @@ import { Link } from '@/i18n/navigation';
 import { ChatPriceNegotiation } from '@/components/messaging/chat-price-negotiation';
 import { TransactionPanel } from '@/components/transactions/transaction-panel';
 import { SellerReviewForm } from '@/components/sellers/seller-review-form';
-import { ArrowLeft, ImagePlus, LoaderCircle, MoreHorizontal, Package, Paperclip, Send, ShieldCheck, X } from 'lucide-react';
+import { Archive, ArrowLeft, AudioLines, ImagePlus, LoaderCircle, Mic, MoreHorizontal, Package, Paperclip, Reply, Send, ShieldCheck, X } from 'lucide-react';
 
 type ChatMessage = {
   id: string;
@@ -19,6 +19,12 @@ type ChatMessage = {
   sharedListingId: string | null;
   sharedListingTitle: string | null;
   sharedListingPriceTsh: number | null;
+  replyToMessageId?: string | null;
+  replyToBody?: string | null;
+  audioUrl?: string | null;
+  audioMimeType?: string | null;
+  audioDurationMs?: number | null;
+  deliveredAt?: string | null;
   createdAt: string;
   readAt: string | null;
 };
@@ -98,6 +104,23 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
   const [products, setProducts] = useState<Product[]>([]);
   const [productPickerOpen, setProductPickerOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [replyingTo, setReplyingTo] = useState<ChatMessage | null>(null);
+  const [voicePreviewUrl, setVoicePreviewUrl] = useState<string | null>(null);
+  const [voicePreviewBlob, setVoicePreviewBlob] = useState<Blob | null>(null);
+  const [voiceRecording, setVoiceRecording] = useState(false);
+  const [voiceLocked, setVoiceLocked] = useState(false);
+  const [voiceUploading, setVoiceUploading] = useState(false);
+  const [voiceDurationMs, setVoiceDurationMs] = useState(0);
+  const [dataSaver, setDataSaver] = useState(false);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const recordedChunksRef = useRef<Blob[]>([]);
+  const voiceStartedAtRef = useRef(0);
+  const voiceTimerRef = useRef<number | null>(null);
+  const voiceStopActionRef = useRef<'preview' | 'send' | 'cancel'>('preview');
+  const voiceModeRef = useRef<'preview' | 'hold'>('preview');
+  const holdPointerRef = useRef<number | null>(null);
+  const holdOriginRef = useRef<{ x: number; y: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [reservationBusy, setReservationBusy] = useState(false);
@@ -134,7 +157,9 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
 
   useEffect(() => {
     void load();
-    const timer = window.setInterval(() => void load(true), 3000);
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void load(true);
+    }, 5000);
     const refreshWhenActive = () => {
       if (document.visibilityState === 'visible') void load(true);
     };
