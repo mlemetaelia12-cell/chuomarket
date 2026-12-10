@@ -49,6 +49,19 @@ type Conversation = {
   isBuyer: boolean;
   hasReviewed: boolean;
   counterpartUsername: string;
+  threadId: string;
+  contextConversationId: string;
+  contexts: Array<{
+    conversationId: string;
+    listingId: string | null;
+    wantedProductId: string | null;
+    isWanted: boolean;
+    title: string;
+    priceTsh: number;
+    status: string;
+    isReserved: boolean;
+    imageUrl: string | null;
+  }>;
 };
 type Product = { id: string; title: string; priceTsh: number; imageUrl: string | null };
 
@@ -99,6 +112,7 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
   const locale = useLocale();
   const sw = locale === 'sw';
   const [conversation, setConversation] = useState<Conversation | null>(null);
+  const [contextConversationId, setContextConversationId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [currentUserId, setCurrentUserId] = useState('');
   const [draft, setDraft] = useState('');
@@ -137,16 +151,19 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
   const initialLoaded = useRef(false);
   const requestInFlight = useRef(false);
   const api = `/api/messages/conversations/${conversationId}`;
+  const activeContextId = contextConversationId ?? conversation?.contextConversationId ?? conversation?.id ?? null;
 
   const load = useCallback(async (quiet = false) => {
     if (requestInFlight.current) return;
     requestInFlight.current = true;
     if (!quiet && !initialLoaded.current) setBusy(true);
     try {
-      const response = await fetch(api, { cache: 'no-store' });
+      const url = contextConversationId ? `${api}?contextId=${encodeURIComponent(contextConversationId)}` : api;
+      const response = await fetch(url, { cache: 'no-store' });
       if (!response.ok) throw new Error('load_failed');
       const data = await response.json() as { conversation: Conversation; messages: ChatMessage[]; currentUserId: string };
       setConversation(data.conversation);
+      setContextConversationId((current) => current ?? data.conversation.contextConversationId ?? data.conversation.id);
       setMessages(data.messages);
       setCurrentUserId(data.currentUserId);
       setError('');
@@ -157,7 +174,7 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
       requestInFlight.current = false;
       if (!quiet) setBusy(false);
     }
-  }, [api, sw]);
+  }, [api, contextConversationId, sw]);
 
   useEffect(() => {
     void load();
@@ -248,7 +265,10 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
       const response = await fetch(`${api}/messages`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({
+          ...payload,
+          contextConversationId: activeContextId ?? conversation?.id,
+        }),
       });
       const result = await response.json().catch(() => ({})) as { error?: string };
       if (!response.ok) throw new Error(result.error || 'send_failed');
@@ -280,6 +300,7 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
       const blob = await compressChatImage(file);
       const form = new FormData();
       form.set('file', blob, 'chat-photo.webp');
+      form.set('contextConversationId', activeContextId ?? conversation?.id ?? '');
       const uploadedResponse = await fetch(`${api}/images`, {
         method: 'POST',
         body: form,
@@ -331,6 +352,7 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
                 : 'webm';
         const form = new FormData();
         form.set('file', new File([blob], `voice-note.${extension}`, { type: mimeType }));
+        form.set('contextConversationId', activeContextId ?? conversation?.id ?? '');
         form.set('durationMs', String(Math.min(120000, Math.max(1, Math.round(durationMs)))));
         const response = await fetch(`${api}/audio`, { method: 'POST', body: form });
         const result = await response.json().catch(() => ({})) as {
@@ -338,11 +360,13 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
           mimeType?: string;
           durationMs?: number;
           sizeBytes?: number;
+          contextConversationId?: string;
           error?: string;
         };
         if (!response.ok || !result.objectKey || !result.mimeType || !result.sizeBytes || !result.durationMs) {
           throw new Error(result.error || 'audio_upload_failed');
         }
+        if (result.contextConversationId) setContextConversationId(result.contextConversationId);
         uploadedVoiceFile = {
           objectKey: result.objectKey,
           mimeType: result.mimeType,
@@ -584,7 +608,7 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
   return (
     <main ref={chatShellRef} className={embedded ? "chat-thread-shell flex h-full min-h-0 w-full flex-col overflow-hidden border-0 bg-white shadow-none" : "chat-thread-shell fixed inset-0 z-[70] mx-auto flex h-[100dvh] min-h-0 w-full max-w-none flex-col overflow-hidden border-0 bg-white shadow-none"}>
       <header className="relative flex min-h-14 shrink-0 items-center gap-3 border-b border-slate-100 px-3 py-2 sm:px-5">
-        <Link aria-label={sw ? 'Rudi kwenye ujumbe' : 'Back to messages'} className="flex size-9 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100" href="/messages"><ArrowLeft className="size-5" /></Link>
+        <Link aria-label={sw ? 'Rudi kwenye ujumbe' : 'Back to messages'} className={'flex size-9 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100 ' + (embedded ? 'md:hidden' : '')} href="/messages"><ArrowLeft className="size-5" /></Link>
         <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#008069] to-[#00a884] text-sm font-black uppercase text-white">{conversation.counterpartUsername.charAt(0)}</span>
         <span className="min-w-0 flex-1"><span className="block truncate text-sm font-extrabold text-slate-900">@{conversation.counterpartUsername}</span><span className="mt-0.5 flex items-center gap-1 text-[10px] text-slate-500"><ShieldCheck className="size-3 text-emerald-600" />{sw ? 'Mazungumzo ya faragha' : 'Private conversation'}</span></span>
         <button aria-label={sw ? 'Chaguo zaidi' : 'More options'} aria-expanded={menuOpen} className="flex size-9 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100" onClick={() => setMenuOpen((open) => !open)} type="button"><MoreHorizontal className="size-5" /></button>
@@ -657,9 +681,9 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
         </summary>
         <div className="max-h-[42dvh] overflow-y-auto border-t border-slate-100 pb-2">
           {!conversation.isWanted && conversation.listingId && (
-            <TransactionPanel conversationId={conversationId} listingId={conversation.listingId} currentUserId={currentUserId} />
+            <TransactionPanel conversationId={activeContextId ?? conversation.id} listingId={conversation.listingId} currentUserId={currentUserId} />
           )}
-          <ChatPriceNegotiation conversationId={conversationId} currentUserId={currentUserId} />
+          <ChatPriceNegotiation conversationId={activeContextId ?? conversation.id} currentUserId={currentUserId} />
         </div>
       </details>
 
