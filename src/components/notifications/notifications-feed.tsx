@@ -80,9 +80,9 @@ export function NotificationsFeed({ viewerId }: { viewerId: string }) {
         <div aria-hidden="true" className="pointer-events-none absolute -bottom-28 left-1/4 -z-10 size-60 rounded-full bg-pink-400/25 blur-3xl" />
         <div className="flex items-center gap-3">
           <span className="flex size-11 items-center justify-center rounded-2xl border border-white/15 bg-white/10 text-cyan-100"><BellRing className="size-5" /></span>
-          <div><p className="text-[9px] font-black uppercase tracking-[0.2em] text-cyan-200">CHUOBASKET · UPDATES</p><h1 className="mt-1 text-2xl font-black">{sw ? 'Taarifa zako' : 'Your updates'}</h1></div>
+          <div><p className="text-[9px] font-black uppercase tracking-[0.2em] text-cyan-200">CHUOBASKET · NOTIFICATIONS</p><h1 className="mt-1 text-2xl font-black">{sw ? 'Taarifa zako' : 'Your notifications'}</h1></div>
         </div>
-        <p className="mt-3 text-xs leading-5 text-white/65">{sw ? 'Ujumbe, bidhaa mpya, punguzo la bei na taarifa za matangazo yako.' : 'Messages, new products, price drops and updates about your listings.'}</p>
+        <p className="mt-3 text-xs leading-5 text-white/65">{sw ? 'Ujumbe, bidhaa mpya, punguzo la bei na taarifa za matangazo yako.' : 'Messages, new products, price drops and notifications about your listings.'}</p>
       </header>
 
       <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[22px] border border-slate-200 bg-white shadow-sm">
@@ -92,7 +92,7 @@ export function NotificationsFeed({ viewerId }: { viewerId: string }) {
         {loading ? <div className="space-y-3 p-5">{[0,1,2].map((i) => <div className="h-16 animate-pulse rounded-xl bg-slate-100" key={i} />)}</div> : rows.length ? <div className="divide-y divide-slate-100">{rows.map((row) => {
           const content = <div className={`flex items-start gap-3 p-4 transition hover:bg-slate-50 ${row.readAt ? '' : 'bg-gradient-to-r from-violet-50/65 via-pink-50/60 to-white'}`}><span className={`mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-xl ${row.readAt ? 'bg-slate-100 text-slate-500' : 'bg-gradient-to-br from-[#4b4fe5] via-[#a23bd1] to-[#e64999] text-white shadow-md shadow-pink-900/15'}`}><NoticeIcon kind={row.kind} /></span><span className="min-w-0 flex-1"><span className="block text-xs font-extrabold text-slate-900">{row.title.replace(/\\n/g, ' ').replace(/\s+/g, ' ').trim()}</span><span className="mt-1 block text-xs leading-5 text-slate-600">{row.message.replace(/\\n/g, ' ').replace(/\s+/g, ' ').trim()}</span><span className="mt-2 block text-[9px] text-slate-400">{new Date(row.createdAt).toLocaleString(locale)}</span></span>{!row.readAt && <span className="mt-1 size-2 shrink-0 rounded-full bg-gradient-to-br from-violet-600 to-pink-500 shadow-sm" />}</div>;
           return row.href ? <Link href={row.href} key={row.id} onClick={() => { if (!row.readAt) void markRead(row.id); }}>{content}</Link> : <button className="w-full text-left" key={row.id} onClick={() => { if (!row.readAt) void markRead(row.id); }} type="button">{content}</button>;
-        })}</div> : <div className="px-6 py-14 text-center"><span className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-blue-50 text-blue-700"><BellRing className="size-6" /></span><h2 className="mt-4 text-base font-extrabold text-slate-900">{sw ? 'Hakuna taarifa mpya' : 'You’re all caught up'}</h2><p className="mt-2 text-xs text-slate-500">{sw ? 'Taarifa mpya zitaonekana hapa.' : 'New updates will appear here.'}</p></div>}
+        })}</div> : <div className="px-6 py-14 text-center"><span className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-blue-50 text-blue-700"><BellRing className="size-6" /></span><h2 className="mt-4 text-base font-extrabold text-slate-900">{sw ? 'Hakuna taarifa mpya' : 'You’re all caught up'}</h2><p className="mt-2 text-xs text-slate-500">{sw ? 'Taarifa mpya zitaonekana hapa.' : 'New notifications will appear here.'}</p></div>}
         </div>
       </section>
     </main>
