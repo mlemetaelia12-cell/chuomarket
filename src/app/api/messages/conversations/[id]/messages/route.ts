@@ -9,6 +9,7 @@ import {
   chatMessages,
   listings,
   messageThreadUserState,
+  messageThreads,
 } from '@/db/schema';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
@@ -174,9 +175,9 @@ export async function POST(request: Request, context: Context) {
     createdAt: chatMessages.createdAt,
   });
 
-  await Promise.all([
-    db.update(messageThreadUserState).set({ updatedAt: new Date() }).where(eq(messageThreadUserState.threadId, thread.id)),
-  ]);
+  await db.update(messageThreads)
+    .set({ updatedAt: new Date() })
+    .where(eq(messageThreads.id, thread.id));
 
   const [recipientState] = await db
     .select({ isMuted: messageThreadUserState.isMuted })
