@@ -19,6 +19,9 @@ export function AppearanceControl({ compact = false }: { compact?: boolean }) {
     { mode: 'auto', label: sw ? 'Ratiba ya muda' : 'Auto schedule', Icon: Clock3 },
   ];
 
+  const selectedChoice = choices.find(({ mode }) => mode === preferences.mode) ?? choices[0];
+  const SelectedIcon = selectedChoice.Icon;
+
   return (
     <div className="relative">
       <button
@@ -43,7 +46,26 @@ export function AppearanceControl({ compact = false }: { compact?: boolean }) {
               <p className="text-xs font-black text-ink">{sw ? 'Mwonekano wa app' : 'App appearance'}</p>
               <p className="mt-1 text-[10px] leading-4 text-ink-muted">{sw ? 'Chagua mwonekano unaotumika kwenye kifaa hiki.' : 'Choose how ChuoBasket looks on this device.'}</p>
             </div>
-            <div className="grid grid-cols-2 gap-1.5">
+
+            <div className="md:hidden">
+              <label className="sr-only" htmlFor="appearance-theme-select">{sw ? 'Chagua theme' : 'Choose theme'}</label>
+              <div className="flex min-h-11 items-center gap-2 rounded-xl border border-brand-500 bg-brand-50 px-3 text-brand-900">
+                <SelectedIcon className="size-4 shrink-0" />
+                <select
+                  className="min-w-0 flex-1 appearance-none bg-transparent py-2 text-xs font-bold text-brand-900 outline-none"
+                  id="appearance-theme-select"
+                  onChange={(event) => setMode(event.target.value as AppearanceMode)}
+                  value={preferences.mode}
+                >
+                  {choices.map(({ mode, label }) => (
+                    <option key={mode} value={mode}>{label}</option>
+                  ))}
+                </select>
+                <span aria-hidden="true" className="text-xs">▾</span>
+              </div>
+            </div>
+
+            <div className="hidden grid-cols-2 gap-1.5 md:grid">
               {choices.map(({ mode, label, Icon }) => (
                 <button aria-pressed={preferences.mode === mode} className={'flex min-h-10 items-center gap-2 rounded-xl border px-2.5 text-left text-[11px] font-bold transition ' + (preferences.mode === mode ? 'border-brand-500 bg-brand-50 text-brand-900' : 'border-divider bg-canvas text-ink-muted hover:bg-slate-100')} key={mode} onClick={() => setMode(mode)} type="button">
                   <Icon className="size-4 shrink-0" />
