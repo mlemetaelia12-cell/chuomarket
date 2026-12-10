@@ -3,33 +3,43 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale } from 'next-intl';
 import { Link } from '@/i18n/navigation';
-import { SocialTabs } from '@/components/navigation/social-tabs';
-import { ArrowLeft, MessageCircle, Package, Search, ShieldCheck } from 'lucide-react';
+import { Archive, BellOff, MoreVertical, MessageCircle, Pin, Search, ShieldCheck } from 'lucide-react';
 
 type Conversation = {
   id: string;
-  listingId: string | null;
-  wantedProductId: string | null;
-  isWanted: boolean;
-  listingTitle: string;
-  listingPriceTsh: number;
-  listingStatus: string;
-  listingReserved: boolean;
   counterpartUsername: string;
+  counterpartUniversity?: string | null;
+  productTitles?: string;
   lastMessage: string | null;
   lastMessageAt: string | Date | null;
   updatedAt: string | Date;
   unreadCount: number;
+  isPinned: boolean;
+  isArchived: boolean;
+  isMuted: boolean;
 };
 
 const conversationCache = new Map<string, Conversation[]>();
+
+function formatChatTime(value: string | Date | null, locale: string) {
+  if (!value) return '';
+  const date = new Date(value);
+  const now = new Date();
+  const sameDay = date.toDateString() === now.toDateString();
+  if (sameDay) return date.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  if (date.toDateString() === yesterday.toDateString()) return locale === 'sw' ? 'Jana' : 'Yesterday';
+  return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' }).format(date);
+}
 
 export function MessagesInbox({ viewerId }: { viewerId: string }) {
   const locale = useLocale();
   const sw = locale === 'sw';
   const [rows, setRows] = useState<Conversation[]>(() => conversationCache.get(viewerId) ?? []);
   const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<'all' | 'unread'>('all');
+  const [filter, setFilter] = useState<'all' | 'unread' | 'archived'>('all');
+  const [menuId, setMenuId] = useState<string | null>(null);
   const [loading, setLoading] = useState(() => !conversationCache.has(viewerId));
   const [error, setError] = useState('');
   const requestInFlight = useRef(false);
@@ -42,11 +52,17 @@ export function MessagesInbox({ viewerId }: { viewerId: string }) {
       const response = await fetch('/api/messages/conversations', { cache: 'no-store' });
       if (!response.ok) throw new Error('load_failed');
       const data = await response.json() as { conversations: Conversation[] };
-      conversationCache.set(viewerId, data.conversations);
-      setRows(data.conversations);
+      const ordered = [...data.conversations].sort((a, b) => {
+        if (a.isPinned !== b.isPinned) return a.isPinned ? -1 : 1;
+        const aTime = new Date(a.lastMessageAt ?? a.updatedAt).getTime();
+        const bTime = new Date(b.lastMessageAt ?? b.updatedAt).getTime();
+        return bTime - aTime;
+      });
+      conversationCache.set(viewerId, ordered);
+      setRows(ordered);
       setError('');
     } catch {
-      setError(sw ? 'Imeshindikana kupakia mazungumzo.' : 'Could not load conversations.');
+      setError(sw ? 'Imeshindikana kupakia mazungumzo.' : 'Could not load chats.');
     } finally {
       requestInFlight.current = false;
       setLoading(false);
@@ -60,7 +76,9 @@ export function MessagesInbox({ viewerId }: { viewerId: string }) {
 
   useEffect(() => {
     void load(conversationCache.has(viewerId));
-    const timer = window.setInterval(() => void load(true), 15000);
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void load(true);
+    }, 20000);
     const refreshWhenActive = () => {
       if (document.visibilityState === 'visible') void load(true);
     };
@@ -76,98 +94,167 @@ export function MessagesInbox({ viewerId }: { viewerId: string }) {
   }, [load, viewerId]);
 
   const visible = useMemo(() => rows.filter((row) => {
-    const matches = (row.counterpartUsername + ' ' + row.listingTitle).toLowerCase().includes(query.toLowerCase());
-    return matches && (filter === 'all' || row.unreadCount > 0);
+    const searchable = [row.counterpartUsername, row.counterpartUniversity ?? '', row.productTitles ?? ''].join(' ').toLowerCase();
+    const matches = searchable.includes(query.trim().toLowerCase());
+    const inView = filter === 'archived' ? row.isArchived : !row.isArchived && (filter === 'all' || row.unreadCount > 0);
+    return matches && inView;
   }), [rows, query, filter]);
+
+  const updateChatState = useCallback(async (id: string, action: 'pin' | 'unpin' | 'archive' | 'unarchive' | 'mute' | 'unmute') => {
+    try {
+      const response = await fetch(`/api/messages/conversations/${id}/state`, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action }),
+      });
+      const result = await response.json().catch(() => ({})) as { state?: { isPinned: boolean; isArchived: boolean; isMuted: boolean }; error?: string };
+      if (!response.ok || !result.state) throw new Error(result.error || 'state_update_failed');
+      setRows((current) => current.map((row) => row.id === id ? { ...row, ...result.state } : row)
+        .sort((a, b) => Number(b.isPinned) - Number(a.isPinned)));
+      setError('');
+      setMenuId(null);
+    } catch {
+      setError(sw ? 'Imeshindikana kuhifadhi mipangilio ya chat.' : 'Could not save chat settings.');
+    }
+  }, [sw]);
 
   const unreadTotal = rows.reduce((sum, row) => sum + row.unreadCount, 0);
 
   return (
-    <main className="messages-inbox-shell fixed inset-0 z-[65] mx-auto flex h-[100dvh] min-h-0 w-full max-w-none flex-col overflow-hidden bg-[#f5f7f8] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
-      <header className="flex shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-3 py-2.5 sm:px-6">
-        <Link aria-label={sw ? 'Rudi nyumbani' : 'Back home'} className="flex size-10 shrink-0 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100" href="/">
-          <ArrowLeft className="size-5" />
-        </Link>
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#e7f8f3] text-[#008069]">
-          <MessageCircle className="size-5" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="text-[9px] font-black uppercase tracking-[0.18em] text-[#008069]">CHUOBASKET · CAMPUS CHAT</p>
-          <h1 className="truncate text-lg font-black tracking-tight text-slate-900">{sw ? 'Ujumbe wako' : 'Your messages'}</h1>
-        </div>
-        <span className="rounded-full bg-emerald-50 px-3 py-1.5 text-[10px] font-extrabold text-emerald-800">
-          {unreadTotal} {sw ? 'mpya' : 'unread'}
-        </span>
-      </header>
-
-      <div className="flex shrink-0 items-center gap-2 px-3 pt-2.5 sm:px-6">
-        <span className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[10px] font-bold text-slate-600">{rows.length} {sw ? 'mazungumzo' : 'chats'}</span>
-        <span className="rounded-full border border-emerald-100 bg-emerald-50 px-3 py-1.5 text-[10px] font-bold text-emerald-800">{unreadTotal} {sw ? 'ujumbe haujasomwa' : 'unread messages'}</span>
-      </div>
-
-      <div className="shrink-0 px-3 pt-2 sm:px-6">
-        <SocialTabs active="messages" />
-      </div>
-
-      <section className="mx-auto mt-2 flex min-h-0 w-full max-w-5xl flex-1 flex-col overflow-hidden border-y border-slate-200 bg-white shadow-sm sm:mb-3 sm:rounded-[22px] sm:border sm:shadow-md">
-        <div className="shrink-0 border-b border-slate-100 bg-white p-2.5 sm:p-3">
-          <div className="flex items-center gap-2">
-            <div className="relative min-w-0 flex-1">
-              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-              <input
-                aria-label={sw ? 'Tafuta mazungumzo' : 'Search conversations'}
-                className="h-10 w-full rounded-xl border border-slate-200 bg-[#f0f2f5] pl-10 pr-3 text-sm outline-none transition focus:border-[#00a884] focus:bg-white focus:ring-4 focus:ring-emerald-500/10"
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder={sw ? 'Tafuta mtu au bidhaa…' : 'Search people or products…'}
-                value={query}
-              />
-            </div>
-            <div className="flex shrink-0 rounded-xl bg-slate-100 p-1 text-[10px] font-bold">
-              <button className={'rounded-lg px-3 py-2 transition ' + (filter === 'all' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500')} onClick={() => setFilter('all')} type="button">{sw ? 'Zote' : 'All'}</button>
-              <button className={'rounded-lg px-3 py-2 transition ' + (filter === 'unread' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500')} onClick={() => setFilter('unread')} type="button">{sw ? 'Mpya' : 'Unread'}</button>
-            </div>
+    <div className="flex h-full min-h-0 w-full flex-col bg-white">
+      <header className="shrink-0 border-b border-slate-100 px-4 pb-3 pt-[max(0.9rem,env(safe-area-inset-top))] md:px-5 md:pt-5">
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[#c28a12]">CHUOBASKET</p>
+            <h1 className="mt-1 text-2xl font-black tracking-tight text-[#102d5b]">{sw ? 'Chats' : 'Chats'}</h1>
+            <p className="mt-1 text-xs text-slate-500">{sw ? 'Mazungumzo yako yote sehemu moja' : 'All your conversations in one place'}</p>
+          </div>
+          <div className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-[#f3f6fb] text-[#102d5b]">
+            <MessageCircle className="size-5" />
           </div>
         </div>
+        <div className="relative mt-4">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+          <input
+            aria-label={sw ? 'Tafuta chats' : 'Search chats'}
+            className="h-11 w-full rounded-2xl border border-transparent bg-[#f4f6f9] pl-10 pr-3 text-sm outline-none transition focus:border-[#d7e1f0] focus:bg-white focus:ring-4 focus:ring-[#102d5b]/5"
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder={sw ? 'Tafuta mtu…' : 'Search people…'}
+            value={query}
+          />
+        </div>
+        <div className="mt-3 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-1 rounded-xl bg-[#f4f6f9] p-1">
+            <button
+              aria-pressed={filter === 'all'}
+              className={'rounded-lg px-3 py-2 text-[11px] font-bold transition ' + (filter === 'all' ? 'bg-white text-[#102d5b] shadow-sm' : 'text-slate-500')}
+              onClick={() => setFilter('all')}
+              type="button"
+            >{sw ? 'Zote' : 'All'}</button>
+            <button
+              aria-pressed={filter === 'unread'}
+              className={'rounded-lg px-3 py-2 text-[11px] font-bold transition ' + (filter === 'unread' ? 'bg-white text-[#102d5b] shadow-sm' : 'text-slate-500')}
+              onClick={() => setFilter('unread')}
+              type="button"
+            >{sw ? 'Hazijasomwa' : 'Unread'}</button>
+            <button
+              aria-pressed={filter === 'archived'}
+              className={'rounded-lg px-3 py-2 text-[11px] font-bold transition ' + (filter === 'archived' ? 'bg-white text-[#102d5b] shadow-sm' : 'text-slate-500')}
+              onClick={() => setFilter('archived')}
+              type="button"
+            >{sw ? 'Zilizohifadhiwa' : 'Archived'}</button>
+            <button
+              aria-pressed={filter === 'archived'}
+              className={'rounded-lg px-3 py-2 text-[11px] font-bold transition ' + (filter === 'archived' ? 'bg-white text-[#102d5b] shadow-sm' : 'text-slate-500')}
+              onClick={() => setFilter('archived')}
+              type="button"
+            >{sw ? 'Archive' : 'Archived'}</button>
+          </div>
+          <span className="text-[10px] font-semibold text-slate-400">{unreadTotal} {sw ? 'mpya' : 'unread'}</span>
+        </div>
+      </header>
 
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-          {error && <p className="m-3 rounded-xl bg-rose-50 p-3 text-xs text-rose-700" role="alert">{error}</p>}
-          {loading ? (
-            <div className="space-y-3 p-4" aria-label={sw ? 'Inapakia ujumbe' : 'Loading messages'} aria-busy="true">
-              {[0, 1, 2, 3, 4, 5].map((item) => <div className="flex animate-pulse items-center gap-3" key={item}><div className="size-10 rounded-full bg-slate-100" /><div className="flex-1 space-y-2"><div className="h-3 w-1/3 rounded bg-slate-100" /><div className="h-3 w-2/3 rounded bg-slate-100" /></div></div>)}
-            </div>
-          ) : visible.length > 0 ? (
-            <div className="divide-y divide-slate-100">
-              {visible.map((row) => (
-                <Link className="group flex min-h-[68px] min-w-0 items-center gap-3 px-3 py-2 transition hover:bg-emerald-50/50 focus-visible:bg-emerald-50/60 focus-visible:outline-none sm:px-5" href={'/messages/' + row.id} key={row.id}>
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#0b7668] to-[#147fba] text-base font-black uppercase text-white shadow-sm">{row.counterpartUsername.charAt(0)}</span>
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-2">
-                      <span className="truncate text-xs font-extrabold text-slate-900">@{row.counterpartUsername}</span>
-                      {row.unreadCount > 0 && <span className="size-2 shrink-0 rounded-full bg-[#00a884]" />}
-                    </span>
-                    <span className="mt-0.5 flex min-w-0 items-center gap-1 text-[10px] font-semibold text-[#008069]"><Package className="size-3 shrink-0" /><span className="truncate">{row.listingTitle}</span></span>
-                    <span className="mt-0.5 block truncate text-[11px] text-slate-500">{row.lastMessage || (sw ? 'Mazungumzo yameanzishwa' : 'Conversation started')}</span>
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        {error && (
+          <div className="m-3 rounded-2xl border border-rose-100 bg-rose-50 p-3 text-xs text-rose-700" role="alert">
+            <p>{error}</p>
+            <button className="mt-2 font-bold underline" onClick={() => void load()} type="button">{sw ? 'Jaribu tena' : 'Try again'}</button>
+          </div>
+        )}
+        {loading ? (
+          <div className="space-y-4 p-4" aria-busy="true" aria-label={sw ? 'Inapakia chats' : 'Loading chats'}>
+            {[0, 1, 2, 3, 4, 5].map((item) => (
+              <div className="flex animate-pulse items-center gap-3" key={item}>
+                <div className="size-12 rounded-full bg-slate-100" />
+                <div className="min-w-0 flex-1 space-y-2"><div className="h-3 w-1/3 rounded bg-slate-100" /><div className="h-3 w-2/3 rounded bg-slate-100" /></div>
+              </div>
+            ))}
+          </div>
+        ) : visible.length ? (
+          <div className="divide-y divide-slate-100">
+            {visible.map((row) => (
+              <div className="relative flex min-h-[76px] items-center border-b border-slate-50 pr-2 transition hover:bg-[#f7f9fc]" key={row.id}>
+                <Link
+                  className="group flex min-w-0 flex-1 items-center gap-3 px-4 py-3 focus-visible:outline-none md:px-5"
+                  href={'/messages/' + row.id}
+                >
+                  <span className="relative flex size-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#102d5b] to-[#31588a] text-base font-black uppercase text-white">
+                    {row.counterpartUsername.charAt(0)}
+                    {row.unreadCount > 0 && <span className="absolute -right-0.5 -top-0.5 size-3 rounded-full border-2 border-white bg-[#d94b86]" />}
                   </span>
-                  <span className="flex shrink-0 flex-col items-end gap-1.5">
-                    <span className="text-[9px] text-slate-400">{row.lastMessageAt ? new Date(row.lastMessageAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }) : ''}</span>
-                    {row.unreadCount > 0 && <span className="flex min-w-5 items-center justify-center rounded-full bg-blue-600 px-1.5 py-1 text-[9px] font-black text-white">{row.unreadCount}</span>}
-                    <span className={'rounded-full px-2 py-0.5 text-[7px] font-extrabold uppercase ' + (row.isWanted ? 'bg-blue-50 text-blue-700' : row.listingStatus === 'sold' ? 'bg-slate-100 text-slate-500' : row.listingReserved ? 'bg-amber-50 text-amber-700' : row.listingStatus === 'published' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500')}>{row.isWanted ? (sw ? 'Ombi' : 'Wanted') : row.listingStatus === 'sold' ? (sw ? 'Imeuzwa' : 'Sold') : row.listingReserved ? (sw ? 'Imehifadhiwa' : 'Reserved') : row.listingStatus === 'published' ? (sw ? 'Inapatikana' : 'Available') : (sw ? 'Haipatikani' : 'Unavailable')}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="flex min-w-0 items-center gap-1.5">
+                        <span className="flex min-w-0 items-center gap-1.5">
+                        <span className="truncate text-[13px] font-extrabold text-slate-900">@{row.counterpartUsername}</span>
+                        {row.counterpartUniversity && <span className="shrink-0 text-[9px] font-semibold text-slate-400">{row.counterpartUniversity}</span>}
+                      </span>
+                        {row.isPinned && <Pin className="size-3 shrink-0 text-[#c28a12]" />}
+                        {row.isMuted && <BellOff className="size-3 shrink-0 text-slate-400" />}
+                      </span>
+                      <span className={'shrink-0 text-[10px] ' + (row.unreadCount > 0 ? 'font-bold text-[#c28a12]' : 'text-slate-400')}>{formatChatTime(row.lastMessageAt ?? row.updatedAt, locale)}</span>
+                    </span>
+                    <span className="mt-1 flex items-center justify-between gap-2">
+                      <span className={'min-w-0 truncate text-xs ' + (row.unreadCount > 0 ? 'font-semibold text-slate-700' : 'text-slate-500')}>
+                        {row.lastMessage || (sw ? 'Mazungumzo yameanza' : 'Conversation started')}
+                      </span>
+                      {row.unreadCount > 0 && <span className="flex min-w-5 shrink-0 items-center justify-center rounded-full bg-[#d94b86] px-1.5 py-1 text-[9px] font-black text-white">{row.unreadCount}</span>}
+                    </span>
                   </span>
                 </Link>
-              ))}
-            </div>
-          ) : (
-            <div className="px-6 py-12 text-center">
-              <span className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-[#e7f8f3] text-[#008069]"><MessageCircle className="size-6" /></span>
-              <h2 className="mt-4 text-base font-extrabold text-slate-900">{sw ? 'Bado huna mazungumzo' : 'No conversations yet'}</h2>
-              <p className="mx-auto mt-2 max-w-sm text-xs leading-5 text-slate-500">{sw ? 'Fungua bidhaa sokoni na ubonyeze “Chat with Seller” kuanza mazungumzo.' : 'Open a marketplace listing and select “Chat with Seller” to start a conversation.'}</p>
-              <Link className="mt-5 inline-flex min-h-10 items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-extrabold text-white transition hover:bg-blue-700" href="/"><Package className="size-4" />{sw ? 'Vinjari bidhaa' : 'Browse products'}</Link>
-            </div>
-          )}
-        </div>
-      </section>
-
-      <p className="flex shrink-0 items-center justify-center gap-2 px-3 py-1.5 text-[9px] text-slate-400"><ShieldCheck className="size-3.5" />{sw ? 'Mazungumzo yako ni ya faragha kati ya washiriki.' : 'Your conversations are private to their participants.'}</p>
-    </main>
+                <div className="relative shrink-0">
+                  <button aria-label={sw ? 'Chaguo za chat' : 'Chat options'} aria-expanded={menuId === row.id} className="flex size-9 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700" onClick={() => setMenuId((current) => current === row.id ? null : row.id)} type="button">
+                    <MoreVertical className="size-4" />
+                  </button>
+                  {menuId === row.id && (
+                    <div className="absolute right-0 top-10 z-30 w-48 overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl">
+                      <button className="flex min-h-10 w-full items-center gap-2 rounded-xl px-3 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50" onClick={() => void updateChatState(row.id, row.isPinned ? 'unpin' : 'pin')} type="button">
+                        <Pin className="size-3.5" />{row.isPinned ? (sw ? 'Ondoa pin' : 'Unpin chat') : (sw ? 'Pin juu' : 'Pin chat')}
+                      </button>
+                      <button className="flex min-h-10 w-full items-center gap-2 rounded-xl px-3 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50" onClick={() => void updateChatState(row.id, row.isArchived ? 'unarchive' : 'archive')} type="button">
+                        <Archive className="size-3.5" />{row.isArchived ? (sw ? 'Rudisha kwenye Chats' : 'Unarchive chat') : (sw ? 'Archive chat' : 'Archive chat')}
+                      </button>
+                      <button className="flex min-h-10 w-full items-center gap-2 rounded-xl px-3 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50" onClick={() => void updateChatState(row.id, row.isMuted ? 'unmute' : 'mute')} type="button">
+                        <BellOff className="size-3.5" />{row.isMuted ? (sw ? 'Washa taarifa' : 'Unmute chat') : (sw ? 'Nyamazisha chat' : 'Mute chat')}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="px-6 py-16 text-center">
+            <span className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-[#f3f6fb] text-[#102d5b]"><MessageCircle className="size-6" /></span>
+            <h2 className="mt-4 text-base font-extrabold text-slate-900">{sw ? 'Bado huna chats' : 'No chats yet'}</h2>
+            <p className="mx-auto mt-2 max-w-xs text-xs leading-5 text-slate-500">{sw ? 'Fungua bidhaa sokoni na uwasiliane na muuzaji ili kuanza mazungumzo.' : 'Open a marketplace listing and contact the seller to start a conversation.'}</p>
+            <Link className="mt-5 inline-flex min-h-10 items-center rounded-xl bg-[#102d5b] px-4 py-2.5 text-xs font-extrabold text-white transition hover:bg-[#183d73]" href="/">{sw ? 'Vinjari bidhaa' : 'Browse products'}</Link>
+          </div>
+        )}
+      </div>
+      <div className="flex shrink-0 items-center justify-center gap-2 border-t border-slate-100 px-3 py-2 text-[9px] text-slate-400">
+        <ShieldCheck className="size-3.5 text-emerald-600" />{sw ? 'Mazungumzo ni ya faragha kwa washiriki.' : 'Conversations are private to their participants.'}
+      </div>
+    </div>
   );
 }

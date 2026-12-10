@@ -6,6 +6,7 @@ import { appNotifications, listings, marketplaceTransactions, messageConversatio
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
 import { hasAcceptedCurrentLegalTerms } from '@/lib/legal';
 import { sendPushToUser } from '@/lib/web-push';
+import { isMessageThreadMutedForUser } from '@/lib/messaging-threads';
 
 export const dynamic = 'force-dynamic';
 type Context = { params: Promise<{ id: string }> };
@@ -80,19 +81,21 @@ export async function POST(_request: Request, context: Context) {
   if (!created) return NextResponse.json({ transaction }, { status: 200 });
 
   const recipientId = user.id === conversation.buyerId ? conversation.sellerId : conversation.buyerId;
-  await db.insert(appNotifications).values({
-    userId: recipientId,
-    kind: 'transaction',
-    title: 'Transaction tracking started',
-    message: 'A buyer and seller started tracking this product handover.',
-    href: `/messages/${id}`,
-  });
-  await sendPushToUser(recipientId, {
-    title: 'ChuoBasket · transaction started',
-    body: 'A transaction is ready for meeting details and confirmation.',
-    url: `/messages/${id}`,
-    tag: `transaction-${id}`,
-  });
+  if (!(await isMessageThreadMutedForUser(id, recipientId))) {
+    await db.insert(appNotifications).values({
+      userId: recipientId,
+      kind: 'transaction',
+      title: 'Transaction tracking started',
+      message: 'A buyer and seller started tracking this product handover.',
+      href: `/messages/${id}`,
+    });
+    await sendPushToUser(recipientId, {
+      title: 'ChuoBasket · transaction started',
+      body: 'A transaction is ready for meeting details and confirmation.',
+      url: `/messages/${id}`,
+      tag: `transaction-${id}`,
+    });
+  }
   return NextResponse.json({ transaction }, { status: 201 });
 }
 
@@ -123,19 +126,21 @@ export async function PATCH(request: Request, context: Context) {
       updatedAt: now,
     }).where(eq(marketplaceTransactions.id, current.id)).returning();
     const recipientId = user.id === current.buyerId ? current.sellerId : current.buyerId;
-    await db.insert(appNotifications).values({
-      userId: recipientId,
-      kind: 'transaction',
-      title: 'Meeting details updated',
-      message: `Meeting place: ${parsed.data.meetingPlace}`,
-      href: `/messages/${id}`,
-    });
-    await sendPushToUser(recipientId, {
-      title: 'ChuoBasket · meeting details',
-      body: `Meeting place: ${parsed.data.meetingPlace}`,
-      url: `/messages/${id}`,
-      tag: `transaction-${id}`,
-    });
+    if (!(await isMessageThreadMutedForUser(id, recipientId))) {
+      await db.insert(appNotifications).values({
+        userId: recipientId,
+        kind: 'transaction',
+        title: 'Meeting details updated',
+        message: `Meeting place: ${parsed.data.meetingPlace}`,
+        href: `/messages/${id}`,
+      });
+      await sendPushToUser(recipientId, {
+        title: 'ChuoBasket · meeting details',
+        body: `Meeting place: ${parsed.data.meetingPlace}`,
+        url: `/messages/${id}`,
+        tag: `transaction-${id}`,
+      });
+    }
     return NextResponse.json({ transaction: updated });
   }
 
@@ -166,19 +171,25 @@ export async function PATCH(request: Request, context: Context) {
   ));
 
   const recipients = [current.buyerId, current.sellerId];
-  await db.insert(appNotifications).values(recipients.map((userId) => ({
-    userId,
-    kind: 'transaction',
-    title: 'Transaction completed',
-    message: 'Both buyer and seller confirmed the product handover.',
-    href: `/messages/${id}`,
-  })));
-  await Promise.all(recipients.map((userId) => sendPushToUser(userId, {
-    title: 'ChuoBasket · transaction completed',
-    body: 'Both sides confirmed the handover. Thank you for using ChuoBasket.',
-    url: `/messages/${id}`,
-    tag: `transaction-${id}`,
-  })));
+  const notificationRecipients = [];
+  for (const recipientId of recipients) {
+    if (!(await isMessageThreadMutedForUser(id, recipientId))) notificationRecipients.push(recipientId);
+  }
+  if (notificationRecipients.length) {
+    await db.insert(appNotifications).values(notificationRecipients.map((userId) => ({
+      userId,
+      kind: 'transaction',
+      title: 'Transaction completed',
+      message: 'Both buyer and seller confirmed the product handover.',
+      href: `/messages/${id}`,
+    })));
+    await Promise.all(notificationRecipients.map((userId) => sendPushToUser(userId, {
+      title: 'ChuoBasket · transaction completed',
+      body: 'Both sides confirmed the handover. Thank you for using ChuoBasket.',
+      url: `/messages/${id}`,
+      tag: `transaction-${id}`,
+    })));
+  }
 
   return NextResponse.json({ transaction: completed, completed: true });
 }

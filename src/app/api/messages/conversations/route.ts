@@ -1,13 +1,21 @@
-import { desc, eq, or, sql } from 'drizzle-orm';
+import { and, desc, eq, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 
 import { db } from '@/db';
-import { listings, messageConversations, users, wantedProductOffers, wantedProducts } from '@/db/schema';
+import {
+  listings,
+  messageConversations,
+  messageThreads,
+  messageThreadUserState,
+  universities,
+  users,
+} from '@/db/schema';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
 import { hasAcceptedCurrentLegalTerms } from '@/lib/legal';
+import { ensurePairThreadForConversation, ensureUserMessageThreads } from '@/lib/messaging-threads';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,66 +28,90 @@ export async function GET() {
     return NextResponse.json({ error: 'terms_required' }, { status: 428 });
   }
 
-  const buyer = alias(users, 'message_buyer');
-  const seller = alias(users, 'message_seller');
+  await ensureUserMessageThreads(user.id);
+  const counterpart = alias(users, 'thread_counterpart');
   const rows = await db
     .select({
-      id: messageConversations.id,
-      listingId: listings.id,
-      wantedProductId: wantedProducts.id,
-      isWanted: sql<boolean>`${messageConversations.wantedProductOfferId} IS NOT NULL`,
-      listingTitle: sql<string>`coalesce(${listings.title}, ${wantedProducts.title})`,
-      listingPriceTsh: sql<number>`coalesce(${listings.priceTsh}, ${wantedProductOffers.offeredPriceTsh})`,
-      listingStatus: sql<string>`coalesce(${listings.status}::text, ${wantedProducts.status}::text)`,
-
-      listingReserved: sql<boolean>`coalesce(${listings.isReserved}, false)`,
-      buyerId: messageConversations.buyerId,
-      sellerId: messageConversations.sellerId,
-      buyerUsername: buyer.username,
-      sellerUsername: seller.username,
-      updatedAt: messageConversations.updatedAt,
+      id: messageThreads.id,
+      counterpartUsername: counterpart.username,
+      counterpartUniversity: sql<string | null>`(
+        SELECT un.acronym
+        FROM ${users} other_user
+        LEFT JOIN ${universities} un ON un.id = other_user.university_id
+        WHERE other_user.id = CASE
+          WHEN ${messageThreads.participantLowId} = ${user.id}::uuid
+          THEN ${messageThreads.participantHighId} ELSE ${messageThreads.participantLowId} END
+        LIMIT 1
+      )`,
+      productTitles: sql<string>`coalesce((
+        SELECT string_agg(DISTINCT coalesce(l.title, wp.title), ' ')
+        FROM message_thread_conversations mtc
+        INNER JOIN message_conversations c ON c.id = mtc.conversation_id
+        LEFT JOIN ${listings} l ON l.id = c.listing_id
+        LEFT JOIN wanted_product_offers wpo ON wpo.id = c.wanted_product_offer_id
+        LEFT JOIN wanted_products wp ON wp.id = wpo.request_id
+        WHERE mtc.thread_id = ${messageThreads.id}
+      ), '')`,
+      updatedAt: messageThreads.updatedAt,
+      isPinned: sql<boolean>`coalesce(${messageThreadUserState.isPinned}, false)`,
+      isArchived: sql<boolean>`coalesce(${messageThreadUserState.isArchived}, false)`,
+      isMuted: sql<boolean>`coalesce(${messageThreadUserState.isMuted}, false)`,
       lastMessage: sql<string | null>`(
         SELECT CASE
           WHEN cm.kind = 'image' THEN 'Photo'
           WHEN cm.kind = 'product' THEN 'Shared a product'
+          WHEN cm.kind = 'audio' THEN 'Voice message'
           ELSE cm.body
         END
         FROM chat_messages cm
-        WHERE cm.conversation_id = ${messageConversations.id}
+        INNER JOIN message_thread_conversations mtc ON mtc.conversation_id = cm.conversation_id
+        WHERE mtc.thread_id = ${messageThreads.id}
         ORDER BY cm.created_at DESC
         LIMIT 1
       )`,
       lastMessageAt: sql<Date | null>`(
         SELECT max(cm.created_at)
         FROM chat_messages cm
-        WHERE cm.conversation_id = ${messageConversations.id}
+        INNER JOIN message_thread_conversations mtc ON mtc.conversation_id = cm.conversation_id
+        WHERE mtc.thread_id = ${messageThreads.id}
       )`,
       unreadCount: sql<number>`(
         SELECT count(*)::int
         FROM chat_messages cm
-        WHERE cm.conversation_id = ${messageConversations.id}
+        INNER JOIN message_thread_conversations mtc ON mtc.conversation_id = cm.conversation_id
+        WHERE mtc.thread_id = ${messageThreads.id}
           AND cm.sender_id <> ${user.id}::uuid
           AND cm.read_at IS NULL
       )`,
     })
-    .from(messageConversations)
-    .leftJoin(listings, eq(messageConversations.listingId, listings.id))
-    .leftJoin(wantedProductOffers, eq(messageConversations.wantedProductOfferId, wantedProductOffers.id))
-    .leftJoin(wantedProducts, eq(wantedProductOffers.requestId, wantedProducts.id))
-    .innerJoin(buyer, eq(messageConversations.buyerId, buyer.id))
-    .innerJoin(seller, eq(messageConversations.sellerId, seller.id))
-    .where(or(eq(messageConversations.buyerId, user.id), eq(messageConversations.sellerId, user.id)))
-    .orderBy(desc(sql`coalesce((
-      SELECT max(cm.created_at)
-      FROM chat_messages cm
-      WHERE cm.conversation_id = ${messageConversations.id}
-    ), ${messageConversations.updatedAt})`))
+    .from(messageThreads)
+    .innerJoin(counterpart, eq(
+      counterpart.id,
+      sql`CASE WHEN ${messageThreads.participantLowId} = ${user.id}::uuid
+        THEN ${messageThreads.participantHighId} ELSE ${messageThreads.participantLowId} END`,
+    ))
+    .leftJoin(messageThreadUserState, and(
+      eq(messageThreadUserState.threadId, messageThreads.id),
+      eq(messageThreadUserState.userId, user.id),
+    ))
+    .where(or(
+      eq(messageThreads.participantLowId, user.id),
+      eq(messageThreads.participantHighId, user.id),
+    ))
+    .orderBy(
+      desc(sql`coalesce(${messageThreadUserState.isPinned}, false)`),
+      desc(sql`coalesce((
+        SELECT max(cm.created_at)
+        FROM chat_messages cm
+        INNER JOIN message_thread_conversations mtc ON mtc.conversation_id = cm.conversation_id
+        WHERE mtc.thread_id = ${messageThreads.id}
+      ), ${messageThreads.updatedAt})`),
+    )
     .limit(100);
 
   return NextResponse.json({
     conversations: rows.map((row) => ({
       ...row,
-      counterpartUsername: row.buyerId === user.id ? row.sellerUsername : row.buyerUsername,
       unreadCount: Number(row.unreadCount ?? 0),
     })),
   }, { headers: { 'Cache-Control': 'private, no-store, max-age=0' } });
@@ -122,5 +154,7 @@ export async function POST(request: Request) {
     .returning({ id: messageConversations.id });
 
   if (!conversation) return NextResponse.json({ error: 'conversation_failed' }, { status: 500 });
-  return NextResponse.json({ id: conversation.id }, { status: 200 });
+  const threadId = await ensurePairThreadForConversation(conversation.id);
+  if (!threadId) return NextResponse.json({ error: 'thread_failed' }, { status: 500 });
+  return NextResponse.json({ id: threadId }, { status: 200 });
 }

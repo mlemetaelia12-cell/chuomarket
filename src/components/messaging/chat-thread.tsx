@@ -1,13 +1,14 @@
 'use client';
 
 import Image from 'next/image';
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent, type PointerEvent } from 'react';
 import { useLocale } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import { ChatPriceNegotiation } from '@/components/messaging/chat-price-negotiation';
 import { TransactionPanel } from '@/components/transactions/transaction-panel';
 import { SellerReviewForm } from '@/components/sellers/seller-review-form';
-import { ArrowLeft, ImagePlus, LoaderCircle, MoreHorizontal, Package, Paperclip, Send, ShieldCheck, X } from 'lucide-react';
+import { VoiceNotePlayer } from '@/components/messaging/voice-note-player';
+import { ArrowLeft, AudioLines, ImagePlus, LoaderCircle, Mic, MoreHorizontal, Package, Paperclip, Reply, Send, ShieldCheck, X } from 'lucide-react';
 
 type ChatMessage = {
   id: string;
@@ -19,6 +20,12 @@ type ChatMessage = {
   sharedListingId: string | null;
   sharedListingTitle: string | null;
   sharedListingPriceTsh: number | null;
+  replyToMessageId?: string | null;
+  replyToBody?: string | null;
+  audioUrl?: string | null;
+  audioMimeType?: string | null;
+  audioDurationMs?: number | null;
+  deliveredAt?: string | null;
   createdAt: string;
   readAt: string | null;
 };
@@ -42,6 +49,19 @@ type Conversation = {
   isBuyer: boolean;
   hasReviewed: boolean;
   counterpartUsername: string;
+  threadId: string;
+  contextConversationId: string;
+  contexts: Array<{
+    conversationId: string;
+    listingId: string | null;
+    wantedProductId: string | null;
+    isWanted: boolean;
+    title: string;
+    priceTsh: number;
+    status: string;
+    isReserved: boolean;
+    imageUrl: string | null;
+  }>;
 };
 type Product = { id: string; title: string; priceTsh: number; imageUrl: string | null };
 
@@ -88,16 +108,37 @@ async function compressChatImage(file: File): Promise<Blob> {
   }
 }
 
-export function ChatThread({ conversationId }: { conversationId: string }) {
+export function ChatThread({ conversationId, embedded = false }: { conversationId: string; embedded?: boolean }) {
   const locale = useLocale();
   const sw = locale === 'sw';
   const [conversation, setConversation] = useState<Conversation | null>(null);
+  const [contextConversationId, setContextConversationId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [currentUserId, setCurrentUserId] = useState('');
   const [draft, setDraft] = useState('');
   const [products, setProducts] = useState<Product[]>([]);
   const [productPickerOpen, setProductPickerOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [replyingTo, setReplyingTo] = useState<ChatMessage | null>(null);
+  const [voicePreviewUrl, setVoicePreviewUrl] = useState<string | null>(null);
+  const [voicePreviewBlob, setVoicePreviewBlob] = useState<Blob | null>(null);
+  const [voiceRecording, setVoiceRecording] = useState(false);
+  const [voiceLocked, setVoiceLocked] = useState(false);
+  const [voiceUploading, setVoiceUploading] = useState(false);
+  const [voiceDurationMs, setVoiceDurationMs] = useState(0);
+  const [uploadedVoice, setUploadedVoice] = useState<{ objectKey: string; mimeType: string; sizeBytes: number; durationMs: number; contextConversationId: string } | null>(null);
+  const [dataSaver, setDataSaver] = useState(false);
+  const [loadedImageIds, setLoadedImageIds] = useState<Set<string>>(() => new Set());
+  const voicePreviewUrlRef = useRef<string | null>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const recordedChunksRef = useRef<Blob[]>([]);
+  const voiceStartedAtRef = useRef(0);
+  const voiceTimerRef = useRef<number | null>(null);
+  const voiceStopActionRef = useRef<'preview' | 'send' | 'cancel'>('preview');
+  const voiceModeRef = useRef<'preview' | 'hold'>('preview');
+  const holdPointerRef = useRef<number | null>(null);
+  const holdOriginRef = useRef<{ x: number; y: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [reservationBusy, setReservationBusy] = useState(false);
@@ -110,18 +151,24 @@ export function ChatThread({ conversationId }: { conversationId: string }) {
   const initialLoaded = useRef(false);
   const requestInFlight = useRef(false);
   const api = `/api/messages/conversations/${conversationId}`;
+  const activeContextId = contextConversationId ?? conversation?.contextConversationId ?? conversation?.id ?? null;
 
   const load = useCallback(async (quiet = false) => {
     if (requestInFlight.current) return;
     requestInFlight.current = true;
     if (!quiet && !initialLoaded.current) setBusy(true);
     try {
-      const response = await fetch(api, { cache: 'no-store' });
+      const url = contextConversationId ? `${api}?contextId=${encodeURIComponent(contextConversationId)}` : api;
+      const response = await fetch(url, { cache: 'no-store' });
       if (!response.ok) throw new Error('load_failed');
       const data = await response.json() as { conversation: Conversation; messages: ChatMessage[]; currentUserId: string };
       setConversation(data.conversation);
+      setContextConversationId((current) => current ?? data.conversation.contextConversationId ?? data.conversation.id);
       setMessages(data.messages);
       setCurrentUserId(data.currentUserId);
+      if (document.visibilityState === 'visible') {
+        void fetch(`${api}/read`, { method: 'POST' }).catch(() => undefined);
+      }
       setError('');
       initialLoaded.current = true;
     } catch {
@@ -130,11 +177,13 @@ export function ChatThread({ conversationId }: { conversationId: string }) {
       requestInFlight.current = false;
       if (!quiet) setBusy(false);
     }
-  }, [api, sw]);
+  }, [api, contextConversationId, sw]);
 
   useEffect(() => {
     void load();
-    const timer = window.setInterval(() => void load(true), 3000);
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void load(true);
+    }, 5000);
     const refreshWhenActive = () => {
       if (document.visibilityState === 'visible') void load(true);
     };
@@ -163,8 +212,10 @@ export function ChatThread({ conversationId }: { conversationId: string }) {
     const syncToKeyboard = () => {
       const height = viewport?.height ?? window.innerHeight;
       const offsetTop = viewport?.offsetTop ?? 0;
-      shell.style.top = `${Math.round(offsetTop)}px`;
-      shell.style.height = `${Math.round(height)}px`;
+      if (!embedded) {
+        shell.style.top = `${Math.round(offsetTop)}px`;
+        shell.style.height = `${Math.round(height)}px`;
+      }
       setKeyboardOpen(initialHeight - height > 120);
       if (wasAtBottom.current) {
         window.requestAnimationFrame(() => {
@@ -183,10 +234,12 @@ export function ChatThread({ conversationId }: { conversationId: string }) {
       viewport?.removeEventListener('resize', syncToKeyboard);
       viewport?.removeEventListener('scroll', syncToKeyboard);
       window.removeEventListener('resize', syncToKeyboard);
-      shell.style.removeProperty('top');
-      shell.style.removeProperty('height');
+      if (!embedded) {
+        shell.style.removeProperty('top');
+        shell.style.removeProperty('height');
+      }
     };
-  }, [conversation?.id]);
+  }, [conversation?.id, embedded]);
 
   useEffect(() => {
     const panel = messagesPanelRef.current;
@@ -207,7 +260,7 @@ export function ChatThread({ conversationId }: { conversationId: string }) {
     textarea.style.height = `${Math.min(textarea.scrollHeight, 120)}px`;
   }, [draft]);
 
-  async function send(payload: Record<string, string>, allowBusy = false): Promise<boolean> {
+  async function send(payload: Record<string, string | number>, allowBusy = false): Promise<boolean> {
     if (busy && !allowBusy) return false;
     setBusy(true);
     setError('');
@@ -215,7 +268,10 @@ export function ChatThread({ conversationId }: { conversationId: string }) {
       const response = await fetch(`${api}/messages`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({
+          ...payload,
+          contextConversationId: activeContextId ?? conversation?.id,
+        }),
       });
       const result = await response.json().catch(() => ({})) as { error?: string };
       if (!response.ok) throw new Error(result.error || 'send_failed');
@@ -235,7 +291,7 @@ export function ChatThread({ conversationId }: { conversationId: string }) {
     const text = draft.trim();
     if (!text || busy) return;
     setDraft('');
-    const sent = await send({ kind: 'text', body: text });
+    const sent = await send({ kind: 'text', body: text, ...(replyingTo ? { replyToMessageId: replyingTo.id } : {}) });
     if (!sent) setDraft((current) => current ? `${text}\n${current}` : text);
   }
 
@@ -247,6 +303,7 @@ export function ChatThread({ conversationId }: { conversationId: string }) {
       const blob = await compressChatImage(file);
       const form = new FormData();
       form.set('file', blob, 'chat-photo.webp');
+      form.set('contextConversationId', activeContextId ?? conversation?.id ?? '');
       const uploadedResponse = await fetch(`${api}/images`, {
         method: 'POST',
         body: form,
@@ -261,6 +318,286 @@ export function ChatThread({ conversationId }: { conversationId: string }) {
       setBusy(false);
     }
   }
+
+  function releaseMicrophone() {
+    if (voiceTimerRef.current !== null) {
+      window.clearInterval(voiceTimerRef.current);
+      voiceTimerRef.current = null;
+    }
+    mediaStreamRef.current?.getTracks().forEach((track) => track.stop());
+    mediaStreamRef.current = null;
+  }
+
+  async function discardUploadedVoice() {
+    const uploaded = uploadedVoice;
+    if (!uploaded) return;
+    setUploadedVoice(null);
+    try {
+      await fetch(`${api}/audio`, {
+        method: 'DELETE',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          objectKey: uploaded.objectKey,
+          contextConversationId: uploaded.contextConversationId,
+        }),
+      });
+    } catch {
+      // A storage cleanup task can collect the object if deletion is temporarily unavailable.
+    }
+  }
+
+  function deleteVoicePreview() {
+    void discardUploadedVoice();
+    clearVoicePreview();
+  }
+
+  function clearVoicePreview() {
+    if (voicePreviewUrlRef.current) URL.revokeObjectURL(voicePreviewUrlRef.current);
+    voicePreviewUrlRef.current = null;
+    setVoicePreviewUrl(null);
+    setVoicePreviewBlob(null);
+    setUploadedVoice(null);
+    setVoiceDurationMs(0);
+  }
+
+  async function uploadVoiceNote(blob: Blob, durationMs: number) {
+    if (blob.size < 1 || blob.size > 5 * 1024 * 1024) {
+      setError(sw ? 'Voice note imezidi ukubwa wa 5 MB.' : 'Voice note must be 5 MB or smaller.');
+      return;
+    }
+    setVoiceUploading(true);
+    setError('');
+    try {
+      let uploadedVoiceFile = uploadedVoice;
+      if (!uploadedVoiceFile) {
+        const mimeType = (blob.type || 'audio/webm').split(';')[0].toLowerCase();
+        const extension = mimeType === 'audio/mp4' ? 'm4a'
+          : mimeType === 'audio/ogg' ? 'ogg'
+            : mimeType === 'audio/aac' ? 'aac'
+              : mimeType === 'audio/mpeg' ? 'mp3'
+                : 'webm';
+        const form = new FormData();
+        form.set('file', new File([blob], `voice-note.${extension}`, { type: mimeType }));
+        form.set('contextConversationId', activeContextId ?? conversation?.id ?? '');
+        form.set('durationMs', String(Math.min(120000, Math.max(1, Math.round(durationMs)))));
+        const response = await fetch(`${api}/audio`, { method: 'POST', body: form });
+        const result = await response.json().catch(() => ({})) as {
+          objectKey?: string;
+          mimeType?: string;
+          durationMs?: number;
+          sizeBytes?: number;
+          contextConversationId?: string;
+          error?: string;
+        };
+        if (!response.ok || !result.objectKey || !result.mimeType || !result.sizeBytes || !result.durationMs) {
+          throw new Error(result.error || 'audio_upload_failed');
+        }
+        const resolvedContextId = result.contextConversationId ?? activeContextId ?? conversation?.id;
+        if (!resolvedContextId) throw new Error('invalid_context');
+        setContextConversationId(resolvedContextId);
+        uploadedVoiceFile = {
+          objectKey: result.objectKey,
+          mimeType: result.mimeType,
+          sizeBytes: result.sizeBytes,
+          durationMs: result.durationMs,
+          contextConversationId: resolvedContextId,
+        };
+        setUploadedVoice(uploadedVoiceFile);
+      }
+
+      const sent = await send({
+        kind: 'audio',
+        objectKey: uploadedVoiceFile.objectKey,
+        mimeType: uploadedVoiceFile.mimeType,
+        durationMs: uploadedVoiceFile.durationMs,
+        sizeBytes: uploadedVoiceFile.sizeBytes,
+        ...(replyingTo ? { replyToMessageId: replyingTo.id } : {}),
+      }, true);
+      if (!sent) throw new Error('audio_send_failed');
+      clearVoicePreview();
+      setReplyingTo(null);
+    } catch (voiceError) {
+      setError(voiceError instanceof Error ? voiceError.message : (sw ? 'Voice note haikutumwa.' : 'Voice note could not be sent.'));
+    } finally {
+      setVoiceUploading(false);
+    }
+  }
+
+  async function startVoiceRecording(mode: 'preview' | 'hold') {
+    if (voiceRecording || voiceUploading || busy) return;
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      setError(sw ? 'Kifaa hiki hakiruhusu kurekodi sauti kwenye kivinjari hiki.' : 'This browser does not support voice recording.');
+      return;
+    }
+
+    if (uploadedVoice) void discardUploadedVoice();
+    clearVoicePreview();
+    setError('');
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (mode === 'hold' && holdPointerRef.current === null) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      mediaStreamRef.current = stream;
+      const candidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
+      const preferred = candidates.find((type) => MediaRecorder.isTypeSupported(type));
+      let recorder: MediaRecorder;
+      try {
+        recorder = preferred
+          ? new MediaRecorder(stream, { mimeType: preferred, audioBitsPerSecond: 48000 })
+          : new MediaRecorder(stream, { audioBitsPerSecond: 48000 });
+      } catch {
+        recorder = new MediaRecorder(stream);
+      }
+
+      recordedChunksRef.current = [];
+      voiceModeRef.current = mode;
+      voiceStopActionRef.current = mode === 'hold' ? 'send' : 'preview';
+      voiceStartedAtRef.current = Date.now();
+      setVoiceDurationMs(0);
+      setVoiceLocked(false);
+      mediaRecorderRef.current = recorder;
+
+      recorder.ondataavailable = (event) => {
+        if (event.data.size > 0) recordedChunksRef.current.push(event.data);
+      };
+      recorder.onerror = () => {
+        voiceStopActionRef.current = 'cancel';
+        releaseMicrophone();
+        setVoiceRecording(false);
+        setVoiceLocked(false);
+        setError(sw ? 'Kurekodi sauti kumeshindikana.' : 'Voice recording failed.');
+      };
+      recorder.onstop = () => {
+        const elapsed = Math.min(120000, Math.max(1, Date.now() - voiceStartedAtRef.current));
+        const sourceType = recorder.mimeType || recordedChunksRef.current[0]?.type || 'audio/webm';
+        const baseType = sourceType.split(';')[0].toLowerCase();
+        const blob = new Blob(recordedChunksRef.current, { type: baseType });
+        const stopAction = voiceStopActionRef.current;
+        recordedChunksRef.current = [];
+        mediaRecorderRef.current = null;
+        releaseMicrophone();
+        setVoiceRecording(false);
+        setVoiceLocked(false);
+        setVoiceDurationMs(elapsed);
+
+        if (stopAction === 'cancel') return;
+        if (!blob.size) {
+          setError(sw ? 'Hakuna sauti iliyorekodiwa. Jaribu tena.' : 'No audio was recorded. Please try again.');
+          return;
+        }
+        const previewUrl = URL.createObjectURL(blob);
+        voicePreviewUrlRef.current = previewUrl;
+        setVoicePreviewUrl(previewUrl);
+        setVoicePreviewBlob(blob);
+        if (stopAction === 'send') {
+          // Keep a retryable preview visible if upload or message creation fails.
+          void uploadVoiceNote(blob, elapsed);
+          return;
+        }
+      };
+
+      recorder.start(250);
+      setVoiceRecording(true);
+      voiceTimerRef.current = window.setInterval(() => {
+        const elapsed = Date.now() - voiceStartedAtRef.current;
+        setVoiceDurationMs(Math.min(120000, elapsed));
+        if (elapsed >= 120000 && mediaRecorderRef.current?.state === 'recording') {
+          voiceStopActionRef.current = 'preview';
+          mediaRecorderRef.current.stop();
+        }
+      }, 250);
+    } catch {
+      releaseMicrophone();
+      setVoiceRecording(false);
+      setError(sw ? 'Ruhusu microphone kwenye kivinjari ili kurekodi voice note.' : 'Allow microphone access in your browser to record a voice note.');
+    }
+  }
+
+  function stopVoiceRecording(action: 'preview' | 'send' | 'cancel') {
+    voiceStopActionRef.current = action;
+    if (mediaRecorderRef.current?.state === 'recording') {
+      mediaRecorderRef.current.stop();
+    } else {
+      releaseMicrophone();
+      setVoiceRecording(false);
+      setVoiceLocked(false);
+    }
+  }
+
+  function handleHoldPointerDown(event: PointerEvent<HTMLButtonElement>) {
+    if (voiceRecording || voiceUploading || busy) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    holdPointerRef.current = event.pointerId;
+    holdOriginRef.current = { x: event.clientX, y: event.clientY };
+    void startVoiceRecording('hold');
+  }
+
+  function handleHoldPointerMove(event: PointerEvent<HTMLButtonElement>) {
+    if (holdPointerRef.current !== event.pointerId || !holdOriginRef.current || !voiceRecording) return;
+    const deltaX = event.clientX - holdOriginRef.current.x;
+    const deltaY = event.clientY - holdOriginRef.current.y;
+    if (deltaX < -75) {
+      holdPointerRef.current = null;
+      stopVoiceRecording('cancel');
+      setError(sw ? 'Voice note imefutwa.' : 'Voice note cancelled.');
+    } else if (deltaY < -70) {
+      setVoiceLocked(true);
+    }
+  }
+
+  function handleHoldPointerUp(event: PointerEvent<HTMLButtonElement>) {
+    if (holdPointerRef.current !== event.pointerId) return;
+    holdPointerRef.current = null;
+    holdOriginRef.current = null;
+    if (voiceStopActionRef.current === 'cancel') return;
+    if (!voiceLocked) stopVoiceRecording('send');
+  }
+
+  useEffect(() => {
+    if (!voiceRecording) return;
+    const stopWhenHidden = () => {
+      if (document.visibilityState !== 'hidden') return;
+      holdPointerRef.current = null;
+      voiceStopActionRef.current = 'cancel';
+      if (mediaRecorderRef.current?.state === 'recording') {
+        mediaRecorderRef.current.stop();
+        return;
+      }
+      if (voiceTimerRef.current !== null) {
+        window.clearInterval(voiceTimerRef.current);
+        voiceTimerRef.current = null;
+      }
+      mediaStreamRef.current?.getTracks().forEach((track) => track.stop());
+      mediaStreamRef.current = null;
+      setVoiceRecording(false);
+      setVoiceLocked(false);
+    };
+    document.addEventListener('visibilitychange', stopWhenHidden);
+    return () => document.removeEventListener('visibilitychange', stopWhenHidden);
+  }, [voiceRecording]);
+
+  useEffect(() => {
+    try {
+      setDataSaver(window.localStorage.getItem('chuobasket:data-saver') === 'true');
+    } catch {
+      setDataSaver(false);
+    }
+    return () => {
+      releaseMicrophone();
+      if (voicePreviewUrlRef.current) URL.revokeObjectURL(voicePreviewUrlRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('chuobasket:data-saver', String(dataSaver));
+    } catch {
+      // The messaging UI remains usable when browser storage is unavailable.
+    }
+  }, [dataSaver]);
 
   async function openProducts() {
     setProductPickerOpen(true);
@@ -303,7 +640,7 @@ export function ChatThread({ conversationId }: { conversationId: string }) {
 
   if (!conversation) {
     return (
-      <main ref={chatShellRef} className="chat-thread-shell fixed inset-0 z-[70] flex h-[100dvh] min-h-0 w-full max-w-none flex-col overflow-hidden bg-white px-4 pt-[max(1rem,env(safe-area-inset-top))]">
+      <main ref={chatShellRef} className={embedded ? "chat-thread-shell flex h-full min-h-0 w-full flex-col overflow-hidden bg-white px-4" : "chat-thread-shell fixed inset-0 z-[70] flex h-[100dvh] min-h-0 w-full max-w-none flex-col overflow-hidden bg-white px-4 pt-[max(1rem,env(safe-area-inset-top))]"}>
         <Link className="inline-flex min-h-12 items-center gap-2 text-xs font-bold text-[#008069]" href="/messages">
           <ArrowLeft className="size-4" />
           {sw ? 'Rudi kwenye ujumbe' : 'Back to messages'}
@@ -327,9 +664,9 @@ export function ChatThread({ conversationId }: { conversationId: string }) {
         : (sw ? 'IMEFICHWA' : 'UNAVAILABLE');
 
   return (
-    <main ref={chatShellRef} className="chat-thread-shell fixed inset-0 z-[70] mx-auto flex h-[100dvh] min-h-0 w-full max-w-none flex-col overflow-hidden border-0 bg-white shadow-none">
+    <main ref={chatShellRef} className={embedded ? "chat-thread-shell flex h-full min-h-0 w-full flex-col overflow-hidden border-0 bg-white shadow-none" : "chat-thread-shell fixed inset-0 z-[70] mx-auto flex h-[100dvh] min-h-0 w-full max-w-none flex-col overflow-hidden border-0 bg-white shadow-none"}>
       <header className="relative flex min-h-14 shrink-0 items-center gap-3 border-b border-slate-100 px-3 py-2 sm:px-5">
-        <Link aria-label={sw ? 'Rudi kwenye ujumbe' : 'Back to messages'} className="flex size-9 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100" href="/messages"><ArrowLeft className="size-5" /></Link>
+        <Link aria-label={sw ? 'Rudi kwenye ujumbe' : 'Back to messages'} className={'flex size-9 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100 ' + (embedded ? 'md:hidden' : '')} href="/messages"><ArrowLeft className="size-5" /></Link>
         <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#008069] to-[#00a884] text-sm font-black uppercase text-white">{conversation.counterpartUsername.charAt(0)}</span>
         <span className="min-w-0 flex-1"><span className="block truncate text-sm font-extrabold text-slate-900">@{conversation.counterpartUsername}</span><span className="mt-0.5 flex items-center gap-1 text-[10px] text-slate-500"><ShieldCheck className="size-3 text-emerald-600" />{sw ? 'Mazungumzo ya faragha' : 'Private conversation'}</span></span>
         <button aria-label={sw ? 'Chaguo zaidi' : 'More options'} aria-expanded={menuOpen} className="flex size-9 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100" onClick={() => setMenuOpen((open) => !open)} type="button"><MoreHorizontal className="size-5" /></button>
@@ -345,9 +682,49 @@ export function ChatThread({ conversationId }: { conversationId: string }) {
             <Link className="block rounded-xl px-3 py-3 text-xs font-extrabold text-slate-800 transition hover:bg-slate-50" href="/terms" onClick={() => setMenuOpen(false)}>
               {sw ? 'Masharti ya huduma' : 'Terms of service'}
             </Link>
+            <button
+              className="flex min-h-11 w-full items-center justify-between rounded-xl px-3 text-left text-xs font-extrabold text-slate-800 transition hover:bg-slate-50"
+              onClick={() => setDataSaver((value) => !value)}
+              type="button"
+            >
+              <span>{sw ? 'Data Saver' : 'Data Saver'}</span>
+              <span className="text-[10px] font-bold text-[#008069]">{dataSaver ? (sw ? 'Imewashwa' : 'On') : (sw ? 'Imezimwa' : 'Off')}</span>
+            </button>
           </div>
         )}
       </header>
+
+      {conversation.contexts.length > 1 && (
+        <div className="shrink-0 border-b border-slate-100 bg-white px-3 py-2 sm:px-5">
+          <div className="mb-1.5 flex items-center justify-between gap-2">
+            <p className="text-[9px] font-extrabold uppercase tracking-[0.12em] text-slate-400">{sw ? 'Bidhaa zinazozungumziwa' : 'Products discussed'}</p>
+            <span className="text-[9px] font-semibold text-slate-400">{conversation.contexts.length}</span>
+          </div>
+          <div className="flex gap-2 overflow-x-auto pb-1">
+            {conversation.contexts.map((item) => {
+              const active = item.conversationId === activeContextId;
+              return (
+                <button
+                  aria-pressed={active}
+                  className={'flex max-w-[210px] shrink-0 items-center gap-2 rounded-xl border px-2 py-1.5 text-left transition ' + (active ? 'border-[#102d5b] bg-[#f2f5fa]' : 'border-slate-200 bg-white hover:border-slate-300')}
+                  key={item.conversationId}
+                  disabled={busy || voiceRecording || voiceUploading}
+                  onClick={() => setContextConversationId(item.conversationId)}
+                  type="button"
+                >
+                  {item.imageUrl
+                    ? <Image alt="" className="size-8 shrink-0 rounded-lg object-cover" height={32} src={item.imageUrl} unoptimized width={32} />
+                    : <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-500"><Package className="size-4" /></span>}
+                  <span className="min-w-0">
+                    <span className="block truncate text-[10px] font-extrabold text-slate-800">{item.title}</span>
+                    <span className="mt-0.5 block truncate text-[9px] text-slate-500">TSh {Number(item.priceTsh || 0).toLocaleString('en-TZ')}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       <section className="shrink-0 border-b border-slate-100 bg-slate-50/70 px-3 py-2 sm:px-5 sm:py-3">
         <Link className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white p-2 transition hover:border-[#b7e4d8]" href={conversation.listingId ? `/listing/${conversation.listingId}` : `/wanted/${conversation.wantedProductId}`}>
@@ -394,9 +771,9 @@ export function ChatThread({ conversationId }: { conversationId: string }) {
         </summary>
         <div className="max-h-[42dvh] overflow-y-auto border-t border-slate-100 pb-2">
           {!conversation.isWanted && conversation.listingId && (
-            <TransactionPanel conversationId={conversationId} listingId={conversation.listingId} currentUserId={currentUserId} />
+            <TransactionPanel conversationId={activeContextId ?? conversation.id} listingId={conversation.listingId} currentUserId={currentUserId} />
           )}
-          <ChatPriceNegotiation conversationId={conversationId} currentUserId={currentUserId} />
+          <ChatPriceNegotiation conversationId={activeContextId ?? conversation.id} currentUserId={currentUserId} />
         </div>
       </details>
 
@@ -430,14 +807,35 @@ export function ChatThread({ conversationId }: { conversationId: string }) {
                   </span>
                 )}
                 <article className={`max-w-[86%] rounded-[20px] px-3.5 py-3 shadow-sm sm:max-w-[74%] ${own ? 'rounded-br-md bg-[#d9fdd3] text-[#111b21]' : 'rounded-bl-md border border-slate-200/90 bg-white text-slate-800'}`}>
-                  {message.kind === 'image' && message.imageUrl ? <a href={message.imageUrl} rel="noreferrer" target="_blank"><Image alt={sw ? 'Picha iliyotumwa kwenye chat' : 'Photo shared in chat'} className="max-h-72 w-full rounded-xl object-cover" height={300} src={message.imageUrl} unoptimized width={380} /></a> : null}
+                  {message.replyToBody && (
+                    <div className="mb-2 rounded-lg border-l-2 border-[#c28a12] bg-black/5 px-2.5 py-1.5 text-[10px] text-slate-600">
+                      <span className="block font-extrabold">{sw ? 'Umejibu ujumbe' : 'Replying to'}</span>
+                      <span className="mt-0.5 block line-clamp-2">{message.replyToBody}</span>
+                    </div>
+                  )}
+                  {message.kind === 'image' && message.imageUrl ? (
+                    dataSaver && !loadedImageIds.has(message.id)
+                      ? <button className="flex min-h-28 w-full min-w-[190px] flex-col items-center justify-center gap-2 rounded-xl bg-slate-100 text-xs font-bold text-slate-600" onClick={() => setLoadedImageIds((current) => new Set(current).add(message.id))} type="button"><ImagePlus className="size-5" />{sw ? 'Gusa kupakia picha' : 'Tap to load photo'}</button>
+                      : <a href={message.imageUrl} rel="noreferrer" target="_blank"><Image alt={sw ? 'Picha iliyotumwa kwenye chat' : 'Photo shared in chat'} className="max-h-72 w-full rounded-xl object-cover" height={300} src={message.imageUrl} unoptimized width={380} /></a>
+                  ) : null}
+                  {message.kind === 'audio' && message.audioUrl ? <VoiceNotePlayer durationMs={message.audioDurationMs ?? null} locale={locale} src={message.audioUrl} /> : null}
                   {message.kind === 'product' ? (
                     <Link className={`block min-w-[180px] rounded-xl p-2.5 ${own ? 'bg-white/10' : 'bg-slate-50'}`} href={message.sharedListingId ? `/listing/${message.sharedListingId}` : '/'}><span className="flex items-center gap-2 text-[10px] font-bold"><Package className="size-3.5" />{sw ? 'Bidhaa iliyoshirikishwa' : 'Shared product'}</span><span className="mt-1 block text-xs font-extrabold">{message.sharedListingTitle || (sw ? 'Bidhaa haipatikani' : 'Product unavailable')}</span>{message.sharedListingPriceTsh !== null && <span className="mt-1 block text-xs font-black">TSh {message.sharedListingPriceTsh.toLocaleString('en-TZ')}</span>}</Link>
                   ) : null}
                   {message.kind === 'text' && <p className="whitespace-pre-wrap break-words text-[13px] leading-[1.6]">{message.body}</p>}
                   <div className={`mt-2 flex items-center justify-end gap-1.5 text-[9px] ${own ? 'text-[#667781]' : 'text-slate-400'}`}>
                     <span>{new Date(message.createdAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}</span>
-                    {own && <span aria-label={message.readAt ? (sw ? 'Imesomwa' : 'Read') : (sw ? 'Imetumwa' : 'Sent')} className={message.readAt ? 'font-black text-[#0b8f78]' : 'font-medium text-slate-400'}>{message.readAt ? '✓✓' : '✓'}</span>}
+                    {own && (
+                      <span aria-label={message.readAt ? (sw ? 'Imesomwa' : 'Read') : message.deliveredAt ? (sw ? 'Imefikishwa' : 'Delivered') : (sw ? 'Imetumwa' : 'Sent')} className={message.readAt ? 'font-black text-[#d94b86]' : message.deliveredAt ? 'font-bold text-slate-500' : 'font-medium text-slate-400'}>
+                        {message.readAt || message.deliveredAt ? '✓✓' : '✓'}
+                      </span>
+                    )}
+                    <button
+                      aria-label={sw ? 'Jibu ujumbe huu' : 'Reply to this message'}
+                      className="ml-1 flex size-6 items-center justify-center rounded-full text-slate-400 transition hover:bg-black/5 hover:text-[#102d5b]"
+                      onClick={() => { setReplyingTo(message); textareaRef.current?.focus(); }}
+                      type="button"
+                    ><Reply className="size-3.5" /></button>
                   </div>
                 </article>
               </div>
@@ -447,19 +845,71 @@ export function ChatThread({ conversationId }: { conversationId: string }) {
         <div className="h-1" />
       </section>
 
+      {voiceRecording && (
+        <div className="shrink-0 border-t border-rose-100 bg-rose-50 px-4 py-2.5">
+          <div className="flex items-center justify-between gap-3">
+            <span className="flex items-center gap-2 text-xs font-extrabold text-rose-700"><span className="size-2 animate-pulse rounded-full bg-rose-600" />{sw ? 'Inarekodi' : 'Recording'} · {Math.floor(voiceDurationMs / 60000)}:{Math.floor((voiceDurationMs % 60000) / 1000).toString().padStart(2, '0')}</span>
+            <span className="text-[10px] text-rose-600">{voiceLocked ? (sw ? 'Imelockiwa' : 'Locked') : voiceModeRef.current === 'hold' ? (sw ? 'Achia kutuma · Telezesha juu kufunga' : 'Release to send · Slide up to lock') : (sw ? 'Bonyeza Simamisha ukimaliza' : 'Tap Stop when finished')}</span>
+          </div>
+          {(voiceLocked || voiceModeRef.current === 'preview') && (
+            <div className="mt-2 flex items-center justify-end gap-2">
+              <button className="min-h-9 rounded-xl bg-white px-3 text-xs font-bold text-slate-600" onClick={() => stopVoiceRecording('cancel')} type="button">{sw ? 'Futa' : 'Cancel'}</button>
+              <button className="min-h-9 rounded-xl bg-rose-600 px-3 text-xs font-extrabold text-white" onClick={() => stopVoiceRecording('preview')} type="button">{sw ? 'Simamisha' : 'Stop'}</button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {voicePreviewUrl && voicePreviewBlob && !voiceRecording && (
+        <div className="shrink-0 border-t border-slate-100 bg-[#f7f9fc] px-3 py-2.5 sm:px-5">
+          <div className="flex items-center gap-3">
+            <div className="min-w-0 flex-1"><VoiceNotePlayer durationMs={voiceDurationMs} locale={locale} src={voicePreviewUrl} /></div>
+            <button aria-label={sw ? 'Futa voice note' : 'Delete voice note'} className="flex size-9 shrink-0 items-center justify-center rounded-full bg-rose-50 text-rose-600" onClick={deleteVoicePreview} type="button"><X className="size-4" /></button>
+            <button aria-label={sw ? 'Tuma voice note' : 'Send voice note'} className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#102d5b] text-white disabled:opacity-50" disabled={voiceUploading || busy} onClick={() => void uploadVoiceNote(voicePreviewBlob, voiceDurationMs)} type="button">{voiceUploading ? <LoaderCircle className="size-4 animate-spin" /> : <Send className="size-4" />}</button>
+          </div>
+        </div>
+      )}
+
       {error && <p className="shrink-0 border-t border-rose-100 bg-rose-50 px-4 py-2 text-[10px] text-rose-700" role="alert">{error}</p>}
       <form className="chat-composer shrink-0 border-t border-slate-100 bg-white px-3 pt-2 pb-[max(0.65rem,env(safe-area-inset-bottom))] sm:px-5 sm:py-3" onSubmit={(event) => void submit(event)}>
+        {replyingTo && (
+          <div className="mb-2 flex items-center gap-2 rounded-xl border-l-2 border-[#c28a12] bg-[#f7f9fc] px-3 py-2">
+            <div className="min-w-0 flex-1"><p className="text-[10px] font-extrabold text-[#102d5b]">{sw ? 'Unajibu ujumbe' : 'Replying to message'}</p><p className="truncate text-[11px] text-slate-500">{replyingTo.body || (replyingTo.kind === 'image' ? (sw ? 'Picha' : 'Photo') : replyingTo.kind === 'audio' ? 'Voice note' : 'Shared product')}</p></div>
+            <button aria-label={sw ? 'Ondoa reply' : 'Cancel reply'} className="flex size-7 items-center justify-center rounded-full text-slate-400 hover:bg-slate-200" onClick={() => setReplyingTo(null)} type="button"><X className="size-3.5" /></button>
+          </div>
+        )}
         <div className={keyboardOpen ? 'hidden' : 'mb-2 flex items-center gap-1.5'}>
           <label className="flex size-9 cursor-pointer items-center justify-center rounded-xl text-slate-500 transition hover:bg-[#e7f8f3] hover:text-[#008069]" title={sw ? 'Tuma picha' : 'Send a photo'}>
             <ImagePlus className="size-5" />
-            <input accept="image/*" className="sr-only" disabled={busy} onChange={(event) => { void uploadPhoto(event.target.files?.[0]); event.currentTarget.value = ''; }} type="file" />
+            <input accept="image/*" className="sr-only" disabled={busy || voiceRecording || voiceUploading} onChange={(event) => { void uploadPhoto(event.target.files?.[0]); event.currentTarget.value = ''; }} type="file" />
           </label>
-          <button className="flex h-9 items-center gap-2 rounded-xl px-3 text-[10px] font-bold text-slate-500 transition hover:bg-[#e7f8f3] hover:text-[#008069]" disabled={busy} onClick={() => void openProducts()} type="button"><Paperclip className="size-4" />{sw ? 'Shiriki bidhaa' : 'Share product'}</button>
-          <span className="ml-auto text-[9px] text-slate-400">{sw ? 'Ujumbe salama' : 'Secure chat'}</span>
+          <button className="flex h-9 items-center gap-1.5 rounded-xl px-2.5 text-[10px] font-bold text-slate-500 transition hover:bg-[#e7f8f3] hover:text-[#008069]" disabled={busy || voiceRecording || voiceUploading} onClick={() => void openProducts()} type="button"><Paperclip className="size-4" />{sw ? 'Bidhaa' : 'Product'}</button>
+          <button
+            aria-label={voiceRecording && voiceModeRef.current === 'preview' ? (sw ? 'Simamisha kurekodi' : 'Stop recording') : (sw ? 'Rekodi voice note' : 'Record voice note')}
+            className={'flex size-9 items-center justify-center rounded-xl transition ' + (voiceRecording && voiceModeRef.current === 'preview' ? 'bg-rose-50 text-rose-700' : 'text-slate-500 hover:bg-[#e7f8f3] hover:text-[#008069]')}
+            disabled={busy || voiceUploading || (voiceRecording && voiceModeRef.current === 'hold')}
+            onClick={() => {
+              if (voiceRecording && voiceModeRef.current === 'preview') stopVoiceRecording('preview');
+              else if (!voiceRecording) void startVoiceRecording('preview');
+            }}
+            type="button"
+          ><Mic className="size-5" /></button>
+          <button
+            aria-label={sw ? 'Shikilia kurekodi na kutuma' : 'Press and hold to record and send'}
+            className="flex h-9 items-center justify-center gap-1.5 rounded-xl px-2.5 text-[10px] font-bold text-slate-500 transition hover:bg-[#e7f8f3] hover:text-[#008069] disabled:opacity-45"
+            disabled={busy || voiceUploading || (voiceRecording && voiceModeRef.current === 'preview')}
+            onPointerDown={handleHoldPointerDown}
+            onPointerMove={handleHoldPointerMove}
+            onPointerUp={handleHoldPointerUp}
+            onPointerCancel={() => { holdPointerRef.current = null; stopVoiceRecording('cancel'); }}
+            style={{ touchAction: 'none' }}
+            type="button"
+          ><AudioLines className="size-4" /><span className="hidden sm:inline">{sw ? 'Shikilia' : 'Hold'}</span></button>
+          <span className="ml-auto text-[9px] text-slate-400">{dataSaver ? (sw ? 'Data Saver' : 'Data Saver') : (sw ? 'Ujumbe salama' : 'Secure chat')}</span>
         </div>
         <div className="flex items-end gap-2">
-          <textarea ref={textareaRef} aria-label={sw ? 'Andika ujumbe' : 'Write a message'} className="max-h-[120px] min-h-12 flex-1 resize-none rounded-[22px] border border-slate-200 bg-slate-50 px-4 py-3 text-[14px] leading-5 outline-none transition placeholder:text-slate-400 focus:border-[#00a884] focus:bg-white focus:ring-4 focus:ring-emerald-500/10" maxLength={2000} onChange={(event) => setDraft(event.target.value)} onFocus={() => { wasAtBottom.current = true; window.requestAnimationFrame(() => { const panel = messagesPanelRef.current; if (panel) panel.scrollTo({ top: panel.scrollHeight, behavior: 'smooth' }); }); }} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} placeholder={sw ? 'Andika ujumbe…' : 'Write a message…'} rows={1} value={draft} />
-          <button aria-label={sw ? 'Tuma ujumbe' : 'Send message'} className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-[#00a884] text-white shadow-lg shadow-emerald-700/20 transition hover:bg-[#008f72] disabled:opacity-50" disabled={busy || !draft.trim()} type="submit">{busy ? <LoaderCircle className="size-4 animate-spin" /> : <Send className="size-4" />}</button>
+          <textarea ref={textareaRef} aria-label={sw ? 'Andika ujumbe' : 'Write a message'} className="max-h-[120px] min-h-12 flex-1 resize-none rounded-[22px] border border-slate-200 bg-slate-50 px-4 py-3 text-[14px] leading-5 outline-none transition placeholder:text-slate-400 focus:border-[#00a884] focus:bg-white focus:ring-4 focus:ring-emerald-500/10" maxLength={2000} disabled={voiceRecording || voiceUploading} onChange={(event) => setDraft(event.target.value)} onFocus={() => { wasAtBottom.current = true; window.requestAnimationFrame(() => { const panel = messagesPanelRef.current; if (panel) panel.scrollTo({ top: panel.scrollHeight, behavior: 'smooth' }); }); }} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} placeholder={sw ? 'Andika ujumbe…' : 'Write a message…'} rows={1} value={draft} />
+          <button aria-label={sw ? 'Tuma ujumbe' : 'Send message'} className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-[#00a884] text-white shadow-lg shadow-emerald-700/20 transition hover:bg-[#008f72] disabled:opacity-50" disabled={busy || voiceRecording || voiceUploading || !draft.trim()} type="submit">{busy ? <LoaderCircle className="size-4 animate-spin" /> : <Send className="size-4" />}</button>
         </div>
         <p className={keyboardOpen ? 'hidden' : 'mt-2 pl-1 text-[9px] text-slate-400'}>{sw ? 'Enter kutuma · Shift + Enter kwa mstari mpya' : 'Enter to send · Shift + Enter for a new line'}</p>
       </form>
