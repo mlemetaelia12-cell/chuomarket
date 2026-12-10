@@ -207,6 +207,8 @@ export const users = pgTable(
 
     authUserId: text('auth_user_id').unique(),
 
+    profileImageUrl: text('profile_image_url'),
+
     universityId: uuid('university_id').references(() => universities.id, { onDelete: 'set null' }),
 
     username: varchar('username', { length: 32 })
