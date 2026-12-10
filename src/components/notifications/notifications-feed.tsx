@@ -4,7 +4,6 @@ import { useCallback, useEffect, useState } from 'react';
 import { useLocale } from 'next-intl';
 import { BellRing, CheckCheck, MessageCircle, Package, Tag, ShieldCheck } from 'lucide-react';
 import { Link } from '@/i18n/navigation';
-import { SocialTabs } from '@/components/navigation/social-tabs';
 
 type Notice = {
   id: string;
@@ -42,7 +41,7 @@ export function NotificationsFeed({ viewerId }: { viewerId: string }) {
       notificationCache.set(viewerId, data.notifications);
       setRows(data.notifications);
     } catch {
-      setError(sw ? 'Imeshindikana kupakia taarifa.' : 'Could not load updates.');
+      setError(sw ? 'Imeshindikana kupakia taarifa.' : 'Could not load notifications.');
     } finally {
       setLoading(false);
     }
@@ -85,7 +84,6 @@ export function NotificationsFeed({ viewerId }: { viewerId: string }) {
         </div>
         <p className="mt-3 text-xs leading-5 text-white/65">{sw ? 'Ujumbe, bidhaa mpya, punguzo la bei na taarifa za matangazo yako.' : 'Messages, new products, price drops and updates about your listings.'}</p>
       </header>
-      <SocialTabs active="updates" />
 
       <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[22px] border border-slate-200 bg-white shadow-sm">
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-100 bg-white p-4"><h2 className="text-sm font-extrabold text-slate-900">{sw ? 'Shughuli za hivi karibuni' : 'Recent activity'}</h2><button className="inline-flex items-center gap-1.5 text-[10px] font-bold text-blue-700 disabled:opacity-50" disabled={busy || rows.every((row) => row.readAt)} onClick={() => void markRead()} type="button"><CheckCheck className="size-4" />{sw ? 'Soma zote' : 'Mark all read'}</button></div>
