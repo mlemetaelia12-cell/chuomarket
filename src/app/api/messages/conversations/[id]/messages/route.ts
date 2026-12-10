@@ -4,7 +4,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 
 import { db } from '@/db';
-import { appNotifications, chatMessages, listings, messageConversations } from '@/db/schema';
+import { appNotifications, chatMessages, listings, messageConversationUserState, messageConversations } from '@/db/schema';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
 import { getPrivateR2Bucket, getR2Client } from '@/lib/r2';
@@ -15,10 +15,21 @@ export const dynamic = 'force-dynamic';
 
 type Context = { params: Promise<{ id: string }> };
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const replyField = { replyToMessageId: z.string().uuid().optional() };
+const audioMimeTypes = new Set(['audio/webm', 'audio/ogg', 'audio/mp4', 'audio/aac', 'audio/mpeg']);
+const audioExtensions = new Set(['webm', 'ogg', 'm4a', 'aac', 'mp3']);
 const schema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('text'), body: z.string().trim().min(1).max(2000) }),
-  z.object({ kind: z.literal('image'), objectKey: z.string().min(1).max(512) }),
-  z.object({ kind: z.literal('product'), sharedListingId: z.string().uuid() }),
+  z.object({ kind: z.literal('text'), body: z.string().trim().min(1).max(2000), ...replyField }),
+  z.object({ kind: z.literal('image'), objectKey: z.string().min(1).max(512), ...replyField }),
+  z.object({ kind: z.literal('product'), sharedListingId: z.string().uuid(), ...replyField }),
+  z.object({
+    kind: z.literal('audio'),
+    objectKey: z.string().min(1).max(512),
+    mimeType: z.string().min(1).max(100),
+    durationMs: z.number().int().min(1).max(120000),
+    sizeBytes: z.number().int().min(1).max(5 * 1024 * 1024),
+    ...replyField,
+  }),
 ]);
 
 export async function POST(request: Request, context: Context) {
@@ -32,9 +43,7 @@ export async function POST(request: Request, context: Context) {
   }
 
   const { id } = await context.params;
-  if (!uuidPattern.test(id)) {
-    return NextResponse.json({ error: 'not_found' }, { status: 404 });
-  }
+  if (!uuidPattern.test(id)) return NextResponse.json({ error: 'not_found' }, { status: 404 });
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: 'invalid_message' }, { status: 400 });
 
@@ -54,6 +63,19 @@ export async function POST(request: Request, context: Context) {
     senderId: user.id,
     kind: parsed.data.kind,
   };
+
+  if (parsed.data.replyToMessageId) {
+    const [replyTarget] = await db
+      .select({ id: chatMessages.id })
+      .from(chatMessages)
+      .where(and(
+        eq(chatMessages.id, parsed.data.replyToMessageId),
+        eq(chatMessages.conversationId, id),
+      ))
+      .limit(1);
+    if (!replyTarget) return NextResponse.json({ error: 'reply_target_not_found' }, { status: 404 });
+    values.replyToMessageId = replyTarget.id;
+  }
 
   if (parsed.data.kind === 'text') {
     values.body = parsed.data.body;
@@ -82,13 +104,49 @@ export async function POST(request: Request, context: Context) {
     }
 
     values.imageUrl = parsed.data.objectKey;
-  } else {
+  } else if (parsed.data.kind === 'product') {
     const [shared] = await db.select({ id: listings.id })
       .from(listings)
       .where(and(eq(listings.id, parsed.data.sharedListingId), eq(listings.ownerId, user.id), eq(listings.status, 'published')))
       .limit(1);
     if (!shared) return NextResponse.json({ error: 'shared_product_unavailable' }, { status: 404 });
     values.sharedListingId = shared.id;
+  } else {
+    const prefix = `chat/${id}/${user.id}/`;
+    const filename = parsed.data.objectKey.startsWith(prefix)
+      ? parsed.data.objectKey.slice(prefix.length)
+      : '';
+    const extension = filename.split('.').pop()?.toLowerCase() ?? '';
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.(webm|ogg|m4a|aac|mp3)$/i.test(filename)
+      || !audioExtensions.has(extension)
+      || !audioMimeTypes.has(parsed.data.mimeType)) {
+      return NextResponse.json({ error: 'invalid_audio' }, { status: 400 });
+    }
+
+    const bucket = getPrivateR2Bucket();
+    if (!bucket) return NextResponse.json({ error: 'private_storage_not_configured' }, { status: 503 });
+
+    try {
+      const uploaded = await getR2Client().send(new HeadObjectCommand({
+        Bucket: bucket,
+        Key: parsed.data.objectKey,
+      }));
+      if (
+        uploaded.ContentType !== parsed.data.mimeType
+        || uploaded.ContentLength !== parsed.data.sizeBytes
+        || !uploaded.ContentLength
+        || uploaded.ContentLength > 5 * 1024 * 1024
+      ) {
+        return NextResponse.json({ error: 'invalid_audio' }, { status: 400 });
+      }
+    } catch {
+      return NextResponse.json({ error: 'audio_not_found' }, { status: 400 });
+    }
+
+    values.audioObjectKey = parsed.data.objectKey;
+    values.audioMimeType = parsed.data.mimeType;
+    values.audioDurationMs = parsed.data.durationMs;
+    values.audioSizeBytes = parsed.data.sizeBytes;
   }
 
   const [created] = await db.insert(chatMessages).values(values).returning({
@@ -97,31 +155,51 @@ export async function POST(request: Request, context: Context) {
     body: chatMessages.body,
     imageUrl: chatMessages.imageUrl,
     sharedListingId: chatMessages.sharedListingId,
+    replyToMessageId: chatMessages.replyToMessageId,
+    audioMimeType: chatMessages.audioMimeType,
+    audioDurationMs: chatMessages.audioDurationMs,
     createdAt: chatMessages.createdAt,
   });
   await db.update(messageConversations).set({ updatedAt: new Date() }).where(eq(messageConversations.id, id));
+
+  const [recipientState] = await db
+    .select({ isMuted: messageConversationUserState.isMuted })
+    .from(messageConversationUserState)
+    .where(and(
+      eq(messageConversationUserState.conversationId, id),
+      eq(messageConversationUserState.userId, recipientId),
+    ))
+    .limit(1);
+  const muted = recipientState?.isMuted === true;
 
   const title = parsed.data.kind === 'image'
     ? `${user.username} sent you a photo`
     : parsed.data.kind === 'product'
       ? `${user.username} shared a product`
-      : `New message from ${user.username}`;
-  const message = parsed.data.kind === 'text'
+      : parsed.data.kind === 'audio'
+        ? `${user.username} sent a voice message`
+        : `New message from ${user.username}`;
+  const notificationMessage = parsed.data.kind === 'text'
     ? parsed.data.body.slice(0, 240)
-    : parsed.data.kind === 'image' ? 'Sent you a photo.' : 'Shared a product with you.';
-  await db.insert(appNotifications).values({
-    userId: recipientId,
-    kind: 'message',
-    title,
-    message,
-    href: `/messages/${id}`,
-  });
-  await sendPushToUser(recipientId, {
-    title,
-    body: message.slice(0, 180),
-    url: `/messages/${id}`,
-    tag: `message-${created.id}`,
-  });
+    : parsed.data.kind === 'image' ? 'Sent you a photo.'
+      : parsed.data.kind === 'audio' ? 'Sent you a voice message.'
+        : 'Shared a product with you.';
+
+  if (!muted) {
+    await db.insert(appNotifications).values({
+      userId: recipientId,
+      kind: 'message',
+      title,
+      message: notificationMessage,
+      href: `/messages/${id}`,
+    });
+    await sendPushToUser(recipientId, {
+      title,
+      body: notificationMessage.slice(0, 180),
+      url: `/messages/${id}`,
+      tag: `message-${created.id}`,
+    });
+  }
 
   return NextResponse.json({ message: created }, { status: 201 });
 }
