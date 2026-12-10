@@ -17,6 +17,7 @@ Last reviewed: 10 December 2026
 - [x] Production PWA manifest and icon resources exist.
 - [x] English and Swahili app routes exist.
 - [x] Android Bubblewrap configuration scaffolded in `android/twa-manifest.json`.
+- [x] Android build instructions pin Bubblewrap CLI `1.27.0` and explicitly verify target SDK 36.
 - [x] In-app and external account-deletion route implemented at `/en/delete-account` and `/sw/delete-account`.
 - [x] Account deletion is discoverable from Profile and Help Centre in English and Swahili.
 - [x] Privacy Policy explains account deletion, associated content removal and pseudonymised order retention.
