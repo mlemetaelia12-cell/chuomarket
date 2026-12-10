@@ -1,21 +1,34 @@
 import { HeadObjectCommand } from '@aws-sdk/client-s3';
-import { and, eq, or } from 'drizzle-orm';
+import { and, eq, inArray, or } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 
 import { db } from '@/db';
-import { appNotifications, chatMessages, listings, messageConversationUserState, messageConversations } from '@/db/schema';
+import {
+  appNotifications,
+  chatMessages,
+  listings,
+  messageThreadUserState,
+} from '@/db/schema';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
 import { getPrivateR2Bucket, getR2Client } from '@/lib/r2';
 import { hasAcceptedCurrentLegalTerms } from '@/lib/legal';
 import { sendPushToUser } from '@/lib/web-push';
+import {
+  getThreadConversationIds,
+  resolveMessageThread,
+  resolveThreadContext,
+} from '@/lib/messaging-threads';
 
 export const dynamic = 'force-dynamic';
 
 type Context = { params: Promise<{ id: string }> };
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const replyField = { replyToMessageId: z.string().uuid().optional() };
+const replyField = {
+  replyToMessageId: z.string().uuid().optional(),
+  contextConversationId: z.string().uuid().optional(),
+};
 const audioMimeTypes = new Set(['audio/webm', 'audio/ogg', 'audio/mp4', 'audio/aac', 'audio/mpeg']);
 const audioExtensions = new Set(['webm', 'ogg', 'm4a', 'aac', 'mp3']);
 const schema = z.discriminatedUnion('kind', [
@@ -47,19 +60,19 @@ export async function POST(request: Request, context: Context) {
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: 'invalid_message' }, { status: 400 });
 
-  const [conversation] = await db
-    .select()
-    .from(messageConversations)
-    .where(and(
-      eq(messageConversations.id, id),
-      or(eq(messageConversations.buyerId, user.id), eq(messageConversations.sellerId, user.id)),
-    ))
-    .limit(1);
-  if (!conversation) return NextResponse.json({ error: 'not_found' }, { status: 404 });
+  const thread = await resolveMessageThread(id, user.id);
+  if (!thread) return NextResponse.json({ error: 'not_found' }, { status: 404 });
 
-  const recipientId = conversation.buyerId === user.id ? conversation.sellerId : conversation.buyerId;
+  const contextIds = await getThreadConversationIds(thread.id);
+  if (contextIds.length === 0) return NextResponse.json({ error: 'not_found' }, { status: 404 });
+  const selectedContextId = await resolveThreadContext(thread.id, parsed.data.contextConversationId);
+  if (!selectedContextId) return NextResponse.json({ error: 'invalid_context' }, { status: 400 });
+
+  const recipientId = thread.participantLowId === user.id
+    ? thread.participantHighId
+    : thread.participantLowId;
   const values: typeof chatMessages.$inferInsert = {
-    conversationId: id,
+    conversationId: selectedContextId,
     senderId: user.id,
     kind: parsed.data.kind,
   };
@@ -70,7 +83,7 @@ export async function POST(request: Request, context: Context) {
       .from(chatMessages)
       .where(and(
         eq(chatMessages.id, parsed.data.replyToMessageId),
-        eq(chatMessages.conversationId, id),
+        inArray(chatMessages.conversationId, contextIds),
       ))
       .limit(1);
     if (!replyTarget) return NextResponse.json({ error: 'reply_target_not_found' }, { status: 404 });
@@ -80,7 +93,7 @@ export async function POST(request: Request, context: Context) {
   if (parsed.data.kind === 'text') {
     values.body = parsed.data.body;
   } else if (parsed.data.kind === 'image') {
-    const prefix = `chat/${id}/${user.id}/`;
+    const prefix = `chat/${selectedContextId}/${user.id}/`;
     const filename = parsed.data.objectKey.startsWith(prefix)
       ? parsed.data.objectKey.slice(prefix.length)
       : '';
@@ -112,7 +125,7 @@ export async function POST(request: Request, context: Context) {
     if (!shared) return NextResponse.json({ error: 'shared_product_unavailable' }, { status: 404 });
     values.sharedListingId = shared.id;
   } else {
-    const prefix = `chat/${id}/${user.id}/`;
+    const prefix = `chat/${selectedContextId}/${user.id}/`;
     const filename = parsed.data.objectKey.startsWith(prefix)
       ? parsed.data.objectKey.slice(prefix.length)
       : '';
@@ -160,14 +173,17 @@ export async function POST(request: Request, context: Context) {
     audioDurationMs: chatMessages.audioDurationMs,
     createdAt: chatMessages.createdAt,
   });
-  await db.update(messageConversations).set({ updatedAt: new Date() }).where(eq(messageConversations.id, id));
+
+  await Promise.all([
+    db.update(messageThreadUserState).set({ updatedAt: new Date() }).where(eq(messageThreadUserState.threadId, thread.id)),
+  ]);
 
   const [recipientState] = await db
-    .select({ isMuted: messageConversationUserState.isMuted })
-    .from(messageConversationUserState)
+    .select({ isMuted: messageThreadUserState.isMuted })
+    .from(messageThreadUserState)
     .where(and(
-      eq(messageConversationUserState.conversationId, id),
-      eq(messageConversationUserState.userId, recipientId),
+      eq(messageThreadUserState.threadId, thread.id),
+      eq(messageThreadUserState.userId, recipientId),
     ))
     .limit(1);
   const muted = recipientState?.isMuted === true;
@@ -191,15 +207,15 @@ export async function POST(request: Request, context: Context) {
       kind: 'message',
       title,
       message: notificationMessage,
-      href: `/messages/${id}`,
+      href: `/messages/${thread.id}`,
     });
     await sendPushToUser(recipientId, {
       title,
       body: notificationMessage.slice(0, 180),
-      url: `/messages/${id}`,
+      url: `/messages/${thread.id}`,
       tag: `message-${created.id}`,
     });
   }
 
-  return NextResponse.json({ message: created }, { status: 201 });
+  return NextResponse.json({ message: created, threadId: thread.id }, { status: 201 });
 }
