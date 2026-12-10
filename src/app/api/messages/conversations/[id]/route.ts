@@ -66,11 +66,13 @@ export async function GET(request: Request, context: Context) {
       listingStatus: sql<string>`coalesce(${listings.status}::text, ${wantedProducts.status}::text)`,
       listingReserved: sql<boolean>`coalesce(${listings.isReserved}, false)`,
       listingMeetingPlace: sql<string>`coalesce(${listings.meetingPlace}, ${wantedProductOffers.sellerLocation}, ${wantedProducts.preferredLocation})`,
-      listingImage: listingImages.fileUrl,
+      listingImage: sql<string | null>`coalesce(${listingImages.fileUrl}, ${wantedProducts.photoUrls}->>0)`,
       buyerId: messageConversations.buyerId,
       sellerId: messageConversations.sellerId,
       buyerUsername: buyer.username,
       sellerUsername: seller.username,
+      buyerProfileImageUrl: buyer.profileImageUrl,
+      sellerProfileImageUrl: seller.profileImageUrl,
       sellerUniversity: universities.acronym,
       hasReviewed: sql<boolean>`exists (select 1 from ${sellerReviews} where ${sellerReviews.listingId} = ${listings.id} and ${sellerReviews.reviewerId} = ${user.id})`,
     })
@@ -98,12 +100,12 @@ export async function GET(request: Request, context: Context) {
       priceTsh: sql<number>`coalesce(${listings.priceTsh}, ${wantedProductOffers.offeredPriceTsh})`,
       status: sql<string>`coalesce(${listings.status}::text, ${wantedProducts.status}::text)`,
       isReserved: sql<boolean>`coalesce(${listings.isReserved}, false)`,
-      imageUrl: sql<string | null>`(
+      imageUrl: sql<string | null>`coalesce((
         SELECT li.file_url FROM ${listingImages} li
         WHERE li.listing_id = ${listings.id}
         ORDER BY li.sort_order ASC
         LIMIT 1
-      )`,
+      ), ${wantedProducts.photoUrls}->>0)`,
     })
     .from(messageThreadConversations)
     .innerJoin(messageConversations, eq(messageThreadConversations.conversationId, messageConversations.id))
@@ -129,6 +131,7 @@ export async function GET(request: Request, context: Context) {
       conversationId: chatMessages.conversationId,
       senderId: chatMessages.senderId,
       senderUsername: users.username,
+      senderProfileImageUrl: users.profileImageUrl,
       kind: chatMessages.kind,
       body: chatMessages.body,
       imageUrl: chatMessages.imageUrl,
