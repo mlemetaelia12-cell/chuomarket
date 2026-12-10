@@ -21,6 +21,7 @@ export function VoiceNotePlayer({
 }) {
   const audioRef = useRef<HTMLAudioElement>(null);
   const [speed, setSpeed] = useState('1');
+  const speedRef = useRef('1');
   const [playing, setPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [actualDuration, setActualDuration] = useState(durationMs ? durationMs / 1000 : 0);
@@ -36,7 +37,7 @@ export function VoiceNotePlayer({
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current.currentTime = 0;
-      audioRef.current.playbackRate = Number(speed);
+      audioRef.current.playbackRate = Number(speedRef.current);
     }
   }, [src, durationMs]);
 
@@ -59,6 +60,7 @@ export function VoiceNotePlayer({
   }
 
   function changeSpeed(value: string) {
+    speedRef.current = value;
     setSpeed(value);
     if (audioRef.current) audioRef.current.playbackRate = Number(value);
   }
