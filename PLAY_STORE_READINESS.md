@@ -18,6 +18,8 @@ Last reviewed: 10 December 2026
 - [x] English and Swahili app routes exist.
 - [x] Android Bubblewrap configuration scaffolded in `android/twa-manifest.json`.
 - [x] In-app and external account-deletion route implemented at `/en/delete-account` and `/sw/delete-account`.
+- [x] Account deletion is discoverable from Profile and Help Centre in English and Swahili.
+- [x] Privacy Policy explains account deletion, associated content removal and pseudonymised order retention.
 - [x] User-owned R2 media is cleaned before account deletion.
 - [x] Marketplace profile and related user content are removed when the auth identity is deleted.
 - [x] Order records are retained for accounting/legal purposes after moving them to an anonymised, non-login archive profile.

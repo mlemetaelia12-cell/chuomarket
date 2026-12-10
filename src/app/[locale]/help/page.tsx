@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { BookOpenCheck, Building2, FileText, Headset, Info, Mail, MessageCircle, ShieldCheck, ShoppingBag } from 'lucide-react';
+import { BookOpenCheck, Building2, FileText, Headset, Info, Mail, MessageCircle, ShieldCheck, ShoppingBag, Trash2 } from 'lucide-react';
 import { Link } from '@/i18n/navigation';
 import { getLocale } from 'next-intl/server';
 
@@ -73,6 +73,13 @@ export default async function HelpPage() {
       title: sw ? 'Faragha na data' : 'Privacy and data',
       description: sw ? 'Fahamu data tunazokusanya na namna ya kuomba taarifa zako.' : 'Understand the data we process and how to make a privacy request.',
       tone: 'from-pink-500 to-rose-700',
+    },
+    {
+      href: '/delete-account',
+      icon: Trash2,
+      title: sw ? 'Futa akaunti na data' : 'Delete account and data',
+      description: sw ? 'Anzisha ufutaji wa akaunti yako na maudhui yanayohusiana nayo. Baadhi ya rekodi za miamala zinaweza kuhifadhiwa bila utambulisho wako pale sheria inapohitaji.' : 'Start deleting your account and linked content. Some transaction records may be retained without your account identity where legally required.',
+      tone: 'from-rose-500 to-red-700',
     },
     {
       href: '/about',

@@ -1,7 +1,7 @@
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import { redirect } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
-import { ArrowRight, Bell, CreditCard, GraduationCap, MessageCircle, ShieldCheck, UserRound } from 'lucide-react';
+import { ArrowRight, Bell, CreditCard, GraduationCap, MessageCircle, ShieldCheck, Trash2, UserRound } from 'lucide-react';
 import { universities } from '@/data/universities';
 
 import { getSession } from '@/lib/session';
@@ -288,6 +288,16 @@ export default async function ProfilePage() {
         {/* Account actions */}
         <section className="rounded-[26px] border border-divider bg-white p-5 shadow-card sm:p-6">
           <ProfileActions />
+          <div className="mt-5 flex flex-wrap items-center gap-3 rounded-2xl border border-rose-200 bg-rose-50/70 p-4">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-rose-100 text-rose-700">
+              <Trash2 className="size-5" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <h3 className="text-sm font-extrabold text-rose-950">{locale === 'sw' ? 'Futa akaunti' : 'Delete account'}</h3>
+              <p className="mt-1 text-xs leading-5 text-rose-800">{locale === 'sw' ? 'Futa akaunti yako na maudhui yanayohusiana nayo. Rekodi za oda zinaweza kuhifadhiwa bila utambulisho wako pale sheria inapohitaji.' : 'Delete your account and linked content. Order records may be retained without your account identity where required.'}</p>
+            </div>
+            <Link href="/delete-account" className="inline-flex min-h-10 shrink-0 items-center rounded-xl bg-rose-700 px-4 py-2 text-xs font-extrabold text-white transition hover:bg-rose-800">{locale === 'sw' ? 'Endelea' : 'Continue'}</Link>
+          </div>
         </section>
       </div>
     </main>
