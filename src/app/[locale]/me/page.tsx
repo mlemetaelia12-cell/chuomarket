@@ -91,7 +91,7 @@ export default async function ProfilePage() {
           <div className="relative flex flex-wrap items-center gap-5">
             <div className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/15 bg-white/10 text-2xl font-black text-lime shadow-lg sm:size-16">
               {user.profileImageUrl
-                ? <Image alt={sw ? 'Picha yako ya profaili' : 'Your profile picture'} className="size-full object-cover" height={64} src={user.profileImageUrl} unoptimized width={64} />
+                ? <Image alt={locale === 'sw' ? 'Picha yako ya profaili' : 'Your profile picture'} className="size-full object-cover" height={64} src={user.profileImageUrl} unoptimized width={64} />
                 : username.charAt(0).toUpperCase()}
             </div>
 
