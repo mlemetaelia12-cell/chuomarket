@@ -111,7 +111,9 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
   const [voiceLocked, setVoiceLocked] = useState(false);
   const [voiceUploading, setVoiceUploading] = useState(false);
   const [voiceDurationMs, setVoiceDurationMs] = useState(0);
+  const [uploadedVoice, setUploadedVoice] = useState<{ objectKey: string; mimeType: string; sizeBytes: number; durationMs: number } | null>(null);
   const [dataSaver, setDataSaver] = useState(false);
+  const voicePreviewUrlRef = useRef<string | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const recordedChunksRef = useRef<Blob[]>([]);
@@ -236,7 +238,7 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
     textarea.style.height = `${Math.min(textarea.scrollHeight, 120)}px`;
   }, [draft]);
 
-  async function send(payload: Record<string, string>, allowBusy = false): Promise<boolean> {
+  async function send(payload: Record<string, string | number>, allowBusy = false): Promise<boolean> {
     if (busy && !allowBusy) return false;
     setBusy(true);
     setError('');
@@ -264,7 +266,7 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
     const text = draft.trim();
     if (!text || busy) return;
     setDraft('');
-    const sent = await send({ kind: 'text', body: text });
+    const sent = await send({ kind: 'text', body: text, ...(replyingTo ? { replyToMessageId: replyingTo.id } : {}) });
     if (!sent) setDraft((current) => current ? `${text}\n${current}` : text);
   }
 
@@ -290,6 +292,227 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
       setBusy(false);
     }
   }
+
+  function releaseMicrophone() {
+    if (voiceTimerRef.current !== null) {
+      window.clearInterval(voiceTimerRef.current);
+      voiceTimerRef.current = null;
+    }
+    mediaStreamRef.current?.getTracks().forEach((track) => track.stop());
+    mediaStreamRef.current = null;
+  }
+
+  function clearVoicePreview() {
+    if (voicePreviewUrlRef.current) URL.revokeObjectURL(voicePreviewUrlRef.current);
+    voicePreviewUrlRef.current = null;
+    setVoicePreviewUrl(null);
+    setVoicePreviewBlob(null);
+    setUploadedVoice(null);
+    setVoiceDurationMs(0);
+  }
+
+  async function uploadVoiceNote(blob: Blob, durationMs: number) {
+    if (blob.size < 1 || blob.size > 5 * 1024 * 1024) {
+      setError(sw ? 'Voice note imezidi ukubwa wa 5 MB.' : 'Voice note must be 5 MB or smaller.');
+      return;
+    }
+    setVoiceUploading(true);
+    setError('');
+    try {
+      let uploadedVoiceFile = uploadedVoice;
+      if (!uploadedVoiceFile) {
+        const mimeType = (blob.type || 'audio/webm').split(';')[0].toLowerCase();
+        const extension = mimeType === 'audio/mp4' ? 'm4a'
+          : mimeType === 'audio/ogg' ? 'ogg'
+            : mimeType === 'audio/aac' ? 'aac'
+              : mimeType === 'audio/mpeg' ? 'mp3'
+                : 'webm';
+        const form = new FormData();
+        form.set('file', new File([blob], `voice-note.${extension}`, { type: mimeType }));
+        form.set('durationMs', String(Math.min(120000, Math.max(1, Math.round(durationMs)))));
+        const response = await fetch(`${api}/audio`, { method: 'POST', body: form });
+        const result = await response.json().catch(() => ({})) as {
+          objectKey?: string;
+          mimeType?: string;
+          durationMs?: number;
+          sizeBytes?: number;
+          error?: string;
+        };
+        if (!response.ok || !result.objectKey || !result.mimeType || !result.sizeBytes || !result.durationMs) {
+          throw new Error(result.error || 'audio_upload_failed');
+        }
+        uploadedVoiceFile = {
+          objectKey: result.objectKey,
+          mimeType: result.mimeType,
+          sizeBytes: result.sizeBytes,
+          durationMs: result.durationMs,
+        };
+        setUploadedVoice(uploadedVoiceFile);
+      }
+
+      const sent = await send({
+        kind: 'audio',
+        objectKey: uploadedVoiceFile.objectKey,
+        mimeType: uploadedVoiceFile.mimeType,
+        durationMs: uploadedVoiceFile.durationMs,
+        sizeBytes: uploadedVoiceFile.sizeBytes,
+        ...(replyingTo ? { replyToMessageId: replyingTo.id } : {}),
+      }, true);
+      if (!sent) throw new Error('audio_send_failed');
+      clearVoicePreview();
+      setReplyingTo(null);
+    } catch (voiceError) {
+      setError(voiceError instanceof Error ? voiceError.message : (sw ? 'Voice note haikutumwa.' : 'Voice note could not be sent.'));
+    } finally {
+      setVoiceUploading(false);
+    }
+  }
+
+  async function startVoiceRecording(mode: 'preview' | 'hold') {
+    if (voiceRecording || voiceUploading || busy) return;
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      setError(sw ? 'Kifaa hiki hakiruhusu kurekodi sauti kwenye kivinjari hiki.' : 'This browser does not support voice recording.');
+      return;
+    }
+
+    clearVoicePreview();
+    setError('');
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaStreamRef.current = stream;
+      const candidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
+      const preferred = candidates.find((type) => MediaRecorder.isTypeSupported(type));
+      let recorder: MediaRecorder;
+      try {
+        recorder = preferred
+          ? new MediaRecorder(stream, { mimeType: preferred, audioBitsPerSecond: 48000 })
+          : new MediaRecorder(stream, { audioBitsPerSecond: 48000 });
+      } catch {
+        recorder = new MediaRecorder(stream);
+      }
+
+      recordedChunksRef.current = [];
+      voiceModeRef.current = mode;
+      voiceStopActionRef.current = mode === 'hold' ? 'send' : 'preview';
+      voiceStartedAtRef.current = Date.now();
+      setVoiceDurationMs(0);
+      setVoiceLocked(false);
+      mediaRecorderRef.current = recorder;
+
+      recorder.ondataavailable = (event) => {
+        if (event.data.size > 0) recordedChunksRef.current.push(event.data);
+      };
+      recorder.onerror = () => {
+        voiceStopActionRef.current = 'cancel';
+        releaseMicrophone();
+        setVoiceRecording(false);
+        setVoiceLocked(false);
+        setError(sw ? 'Kurekodi sauti kumeshindikana.' : 'Voice recording failed.');
+      };
+      recorder.onstop = () => {
+        const elapsed = Math.min(120000, Math.max(1, Date.now() - voiceStartedAtRef.current));
+        const sourceType = recorder.mimeType || recordedChunksRef.current[0]?.type || 'audio/webm';
+        const baseType = sourceType.split(';')[0].toLowerCase();
+        const blob = new Blob(recordedChunksRef.current, { type: baseType });
+        const stopAction = voiceStopActionRef.current;
+        recordedChunksRef.current = [];
+        mediaRecorderRef.current = null;
+        releaseMicrophone();
+        setVoiceRecording(false);
+        setVoiceLocked(false);
+        setVoiceDurationMs(elapsed);
+
+        if (stopAction === 'cancel') return;
+        if (!blob.size) {
+          setError(sw ? 'Hakuna sauti iliyorekodiwa. Jaribu tena.' : 'No audio was recorded. Please try again.');
+          return;
+        }
+        if (stopAction === 'send') {
+          void uploadVoiceNote(blob, elapsed);
+          return;
+        }
+        const previewUrl = URL.createObjectURL(blob);
+        voicePreviewUrlRef.current = previewUrl;
+        setVoicePreviewUrl(previewUrl);
+        setVoicePreviewBlob(blob);
+      };
+
+      recorder.start(250);
+      setVoiceRecording(true);
+      voiceTimerRef.current = window.setInterval(() => {
+        const elapsed = Date.now() - voiceStartedAtRef.current;
+        setVoiceDurationMs(Math.min(120000, elapsed));
+        if (elapsed >= 120000 && mediaRecorderRef.current?.state === 'recording') {
+          voiceStopActionRef.current = 'preview';
+          mediaRecorderRef.current.stop();
+        }
+      }, 250);
+    } catch {
+      releaseMicrophone();
+      setVoiceRecording(false);
+      setError(sw ? 'Ruhusu microphone kwenye kivinjari ili kurekodi voice note.' : 'Allow microphone access in your browser to record a voice note.');
+    }
+  }
+
+  function stopVoiceRecording(action: 'preview' | 'send' | 'cancel') {
+    voiceStopActionRef.current = action;
+    if (mediaRecorderRef.current?.state === 'recording') {
+      mediaRecorderRef.current.stop();
+    } else {
+      releaseMicrophone();
+      setVoiceRecording(false);
+      setVoiceLocked(false);
+    }
+  }
+
+  function handleHoldPointerDown(event: React.PointerEvent<HTMLButtonElement>) {
+    if (voiceRecording || voiceUploading || busy) return;
+    event.preventDefault();
+    holdPointerRef.current = event.pointerId;
+    holdOriginRef.current = { x: event.clientX, y: event.clientY };
+    void startVoiceRecording('hold');
+  }
+
+  function handleHoldPointerMove(event: React.PointerEvent<HTMLButtonElement>) {
+    if (holdPointerRef.current !== event.pointerId || !holdOriginRef.current || !voiceRecording) return;
+    const deltaX = event.clientX - holdOriginRef.current.x;
+    const deltaY = event.clientY - holdOriginRef.current.y;
+    if (deltaX < -75) {
+      holdPointerRef.current = null;
+      stopVoiceRecording('cancel');
+      setError(sw ? 'Voice note imefutwa.' : 'Voice note cancelled.');
+    } else if (deltaY < -70) {
+      setVoiceLocked(true);
+    }
+  }
+
+  function handleHoldPointerUp(event: React.PointerEvent<HTMLButtonElement>) {
+    if (holdPointerRef.current !== event.pointerId) return;
+    holdPointerRef.current = null;
+    holdOriginRef.current = null;
+    if (voiceStopActionRef.current === 'cancel') return;
+    if (!voiceLocked) stopVoiceRecording('send');
+  }
+
+  useEffect(() => {
+    try {
+      setDataSaver(window.localStorage.getItem('chuobasket:data-saver') === 'true');
+    } catch {
+      setDataSaver(false);
+    }
+    return () => {
+      releaseMicrophone();
+      if (voicePreviewUrlRef.current) URL.revokeObjectURL(voicePreviewUrlRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('chuobasket:data-saver', String(dataSaver));
+    } catch {
+      // The messaging UI remains usable when browser storage is unavailable.
+    }
+  }, [dataSaver]);
 
   async function openProducts() {
     setProductPickerOpen(true);
