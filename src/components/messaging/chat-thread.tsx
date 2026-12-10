@@ -558,10 +558,21 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
   useEffect(() => {
     if (!voiceRecording) return;
     const stopWhenHidden = () => {
-      if (document.visibilityState === 'hidden') {
-        holdPointerRef.current = null;
-        stopVoiceRecording('cancel');
+      if (document.visibilityState !== 'hidden') return;
+      holdPointerRef.current = null;
+      voiceStopActionRef.current = 'cancel';
+      if (mediaRecorderRef.current?.state === 'recording') {
+        mediaRecorderRef.current.stop();
+        return;
       }
+      if (voiceTimerRef.current !== null) {
+        window.clearInterval(voiceTimerRef.current);
+        voiceTimerRef.current = null;
+      }
+      mediaStreamRef.current?.getTracks().forEach((track) => track.stop());
+      mediaStreamRef.current = null;
+      setVoiceRecording(false);
+      setVoiceLocked(false);
     };
     document.addEventListener('visibilitychange', stopWhenHidden);
     return () => document.removeEventListener('visibilitychange', stopWhenHidden);
