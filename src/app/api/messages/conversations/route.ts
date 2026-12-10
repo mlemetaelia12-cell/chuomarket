@@ -9,6 +9,7 @@ import {
   messageConversations,
   messageThreads,
   messageThreadUserState,
+  universities,
   users,
 } from '@/db/schema';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
@@ -33,6 +34,24 @@ export async function GET() {
     .select({
       id: messageThreads.id,
       counterpartUsername: counterpart.username,
+      counterpartUniversity: sql<string | null>`(
+        SELECT un.acronym
+        FROM ${users} other_user
+        LEFT JOIN ${universities} un ON un.id = other_user.university_id
+        WHERE other_user.id = CASE
+          WHEN ${messageThreads.participantLowId} = ${user.id}::uuid
+          THEN ${messageThreads.participantHighId} ELSE ${messageThreads.participantLowId} END
+        LIMIT 1
+      )`,
+      productTitles: sql<string>`coalesce((
+        SELECT string_agg(DISTINCT coalesce(l.title, wp.title), ' ')
+        FROM message_thread_conversations mtc
+        INNER JOIN message_conversations c ON c.id = mtc.conversation_id
+        LEFT JOIN ${listings} l ON l.id = c.listing_id
+        LEFT JOIN wanted_product_offers wpo ON wpo.id = c.wanted_product_offer_id
+        LEFT JOIN wanted_products wp ON wp.id = wpo.request_id
+        WHERE mtc.thread_id = ${messageThreads.id}
+      ), '')`,
       updatedAt: messageThreads.updatedAt,
       isPinned: sql<boolean>`coalesce(${messageThreadUserState.isPinned}, false)`,
       isArchived: sql<boolean>`coalesce(${messageThreadUserState.isArchived}, false)`,
