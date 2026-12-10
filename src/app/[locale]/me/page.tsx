@@ -1,4 +1,5 @@
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
+import Image from 'next/image';
 import { redirect } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { ArrowRight, Bell, CreditCard, GraduationCap, MessageCircle, ShieldCheck, Trash2, UserRound } from 'lucide-react';
@@ -88,8 +89,10 @@ export default async function ProfilePage() {
           <div className="pointer-events-none absolute -bottom-20 left-1/3 -z-10 size-56 rounded-full bg-lime/10 blur-3xl" />
 
           <div className="relative flex flex-wrap items-center gap-5">
-            <div className="flex size-14 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-white/10 text-2xl font-black text-lime shadow-lg sm:size-16">
-              {username.charAt(0).toUpperCase()}
+            <div className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/15 bg-white/10 text-2xl font-black text-lime shadow-lg sm:size-16">
+              {user.profileImageUrl
+                ? <Image alt={sw ? 'Picha yako ya profaili' : 'Your profile picture'} className="size-full object-cover" height={64} src={user.profileImageUrl} unoptimized width={64} />
+                : username.charAt(0).toUpperCase()}
             </div>
 
             <div className="min-w-0 flex-1">
