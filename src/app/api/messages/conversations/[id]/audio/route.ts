@@ -1,14 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { PutObjectCommand } from '@aws-sdk/client-s3';
-import { and, eq, or } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 
-import { db } from '@/db';
-import { messageConversations } from '@/db/schema';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
 import { getPrivateR2Bucket, getR2Client } from '@/lib/r2';
 import { hasAcceptedCurrentLegalTerms } from '@/lib/legal';
+import { resolveMessageThread, resolveThreadContext } from '@/lib/messaging-threads';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -42,16 +40,8 @@ export async function POST(request: Request, context: Context) {
 
   const { id } = await context.params;
   if (!uuidPattern.test(id)) return NextResponse.json({ error: 'not_found' }, { status: 404 });
-
-  const [conversation] = await db
-    .select({ id: messageConversations.id })
-    .from(messageConversations)
-    .where(and(
-      eq(messageConversations.id, id),
-      or(eq(messageConversations.buyerId, user.id), eq(messageConversations.sellerId, user.id)),
-    ))
-    .limit(1);
-  if (!conversation) return NextResponse.json({ error: 'not_found' }, { status: 404 });
+  const thread = await resolveMessageThread(id, user.id);
+  if (!thread) return NextResponse.json({ error: 'not_found' }, { status: 404 });
 
   if (!(await enforceUserRateLimit(request, 'chat-audio-upload', user.id, 15, 20, 3600))) {
     return NextResponse.json({ error: 'rate_limited' }, { status: 429 });
@@ -63,6 +53,7 @@ export async function POST(request: Request, context: Context) {
   const form = await request.formData().catch(() => null);
   const file = form?.get('file');
   const durationValue = Number(form?.get('durationMs'));
+  const contextValue = form?.get('contextConversationId');
   if (!(file instanceof File)) return NextResponse.json({ error: 'invalid_upload' }, { status: 400 });
   if (!Number.isInteger(durationValue) || durationValue < 1 || durationValue > 120000) {
     return NextResponse.json({ error: 'invalid_duration' }, { status: 400 });
@@ -71,13 +62,18 @@ export async function POST(request: Request, context: Context) {
   if (!extension || file.size < 1 || file.size > maxAudioBytes) {
     return NextResponse.json({ error: 'unsupported_audio' }, { status: 400 });
   }
+  if (contextValue !== null && typeof contextValue !== 'string') {
+    return NextResponse.json({ error: 'invalid_context' }, { status: 400 });
+  }
+  const contextConversationId = await resolveThreadContext(thread.id, typeof contextValue === 'string' ? contextValue : null);
+  if (!contextConversationId) return NextResponse.json({ error: 'invalid_context' }, { status: 400 });
 
   const bytes = Buffer.from(await file.arrayBuffer());
   if (bytes.length !== file.size || !hasValidContainer(bytes, file.type)) {
     return NextResponse.json({ error: 'invalid_audio_format' }, { status: 400 });
   }
 
-  const key = `chat/${id}/${user.id}/${randomUUID()}.${extension}`;
+  const key = `chat/${contextConversationId}/${user.id}/${randomUUID()}.${extension}`;
   await getR2Client().send(new PutObjectCommand({
     Bucket: bucket,
     Key: key,
@@ -92,6 +88,7 @@ export async function POST(request: Request, context: Context) {
     mimeType: file.type,
     durationMs: durationValue,
     sizeBytes: bytes.length,
+    contextConversationId,
   }, {
     status: 201,
     headers: { 'Cache-Control': 'private, no-store, max-age=0' },
