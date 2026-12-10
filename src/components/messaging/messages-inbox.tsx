@@ -12,6 +12,9 @@ type Conversation = {
   lastMessageAt: string | Date | null;
   updatedAt: string | Date;
   unreadCount: number;
+  isPinned: boolean;
+  isArchived: boolean;
+  isMuted: boolean;
 };
 
 const conversationCache = new Map<string, Conversation[]>();
@@ -33,7 +36,8 @@ export function MessagesInbox({ viewerId }: { viewerId: string }) {
   const sw = locale === 'sw';
   const [rows, setRows] = useState<Conversation[]>(() => conversationCache.get(viewerId) ?? []);
   const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<'all' | 'unread' | 'archived'>('all');\n  const [menuId, setMenuId] = useState<string | null>(null);
+  const [filter, setFilter] = useState<'all' | 'unread' | 'archived'>('all');
+  const [menuId, setMenuId] = useState<string | null>(null);
   const [loading, setLoading] = useState(() => !conversationCache.has(viewerId));
   const [error, setError] = useState('');
   const requestInFlight = useRef(false);
