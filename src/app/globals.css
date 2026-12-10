@@ -1242,14 +1242,14 @@ html[data-theme="dark"] :is(
 
 /* Cover translucent pastel surfaces and their hover states found in actual pages. */
 html[data-theme="dark"] :is(
-  .bg-blue-50\\/50, .bg-blue-50\\/70,
-  .bg-cyan-50\\/50, .bg-pink-50\\/50, .bg-rose-50\\/60
+  .bg-blue-50\/50, .bg-blue-50\/70,
+  .bg-cyan-50\/50, .bg-pink-50\/50, .bg-rose-50\/60
 ) {
   background-color: #172e49 !important;
 }
-html[data-theme="dark"] .hover\\:bg-blue-50\\/50:hover,
-html[data-theme="dark"] .hover\\:bg-cyan-50\\/50:hover,
-html[data-theme="dark"] .hover\\:bg-pink-50\\/50:hover,
-html[data-theme="dark"] .hover\\:bg-rose-50\\/60:hover {
+html[data-theme="dark"] .hover\:bg-blue-50\/50:hover,
+html[data-theme="dark"] .hover\:bg-cyan-50\/50:hover,
+html[data-theme="dark"] .hover\:bg-pink-50\/50:hover,
+html[data-theme="dark"] .hover\:bg-rose-50\/60:hover {
   background-color: #20334b !important;
 }
