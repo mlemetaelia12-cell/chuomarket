@@ -5,15 +5,17 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type PointerE
 import { useLocale } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import { ChatPriceNegotiation } from '@/components/messaging/chat-price-negotiation';
+import { AppearanceControl } from '@/components/appearance/appearance-control';
 import { TransactionPanel } from '@/components/transactions/transaction-panel';
 import { SellerReviewForm } from '@/components/sellers/seller-review-form';
 import { VoiceNotePlayer } from '@/components/messaging/voice-note-player';
-import { ArrowLeft, AudioLines, ImagePlus, LoaderCircle, Mic, MoreHorizontal, Package, Paperclip, Reply, Send, ShieldCheck, X } from 'lucide-react';
+import { ArrowLeft, AudioLines, House, ImagePlus, LoaderCircle, Mic, MoreHorizontal, Package, Paperclip, Reply, Send, ShieldCheck, X } from 'lucide-react';
 
 type ChatMessage = {
   id: string;
   senderId: string;
   senderUsername: string;
+  senderProfileImageUrl?: string | null;
   kind: string;
   body: string | null;
   imageUrl: string | null;
@@ -45,6 +47,8 @@ type Conversation = {
   sellerId: string;
   buyerUsername: string;
   sellerUsername: string;
+  buyerProfileImageUrl: string | null;
+  sellerProfileImageUrl: string | null;
   sellerUniversity: string | null;
   isBuyer: boolean;
   hasReviewed: boolean;
@@ -123,6 +127,7 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
   const [voicePreviewUrl, setVoicePreviewUrl] = useState<string | null>(null);
   const [voicePreviewBlob, setVoicePreviewBlob] = useState<Blob | null>(null);
   const [voiceRecording, setVoiceRecording] = useState(false);
+  const [microphoneGranted, setMicrophoneGranted] = useState(false);
   const [voiceLocked, setVoiceLocked] = useState(false);
   const [voiceUploading, setVoiceUploading] = useState(false);
   const [voiceDurationMs, setVoiceDurationMs] = useState(0);
@@ -425,8 +430,12 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
 
   async function startVoiceRecording(mode: 'preview' | 'hold') {
     if (voiceRecording || voiceUploading || busy) return;
+    if (!window.isSecureContext) {
+      setError(sw ? 'Voice note inahitaji ukurasa salama wa HTTPS. Fungua ChuoBasket kupitia https://.' : 'Voice notes require a secure HTTPS page. Open ChuoBasket using https://.');
+      return;
+    }
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
-      setError(sw ? 'Kifaa hiki hakiruhusu kurekodi sauti kwenye kivinjari hiki.' : 'This browser does not support voice recording.');
+      setError(sw ? 'Kivinjari hiki hakina huduma ya kurekodi sauti. Sasisha Chrome au tumia kivinjari kingine cha kisasa.' : 'This browser cannot record audio. Update Chrome or try another modern browser.');
       return;
     }
 
@@ -434,7 +443,8 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
     clearVoicePreview();
     setError('');
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      setMicrophoneGranted(true);
       if (mode === 'hold' && holdPointerRef.current === null) {
         stream.getTracks().forEach((track) => track.stop());
         return;
@@ -508,10 +518,28 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
           mediaRecorderRef.current.stop();
         }
       }, 250);
-    } catch {
+    } catch (recordingError) {
       releaseMicrophone();
       setVoiceRecording(false);
-      setError(sw ? 'Ruhusu microphone kwenye kivinjari ili kurekodi voice note.' : 'Allow microphone access in your browser to record a voice note.');
+      const errorName = recordingError instanceof DOMException
+        ? recordingError.name
+        : recordingError && typeof recordingError === 'object' && 'name' in recordingError
+          ? String((recordingError as { name?: unknown }).name ?? '')
+          : '';
+      const permissionDenied = errorName === 'NotAllowedError' || errorName === 'PermissionDeniedError' || errorName === 'SecurityError';
+      const noDevice = errorName === 'NotFoundError' || errorName === 'DevicesNotFoundError';
+      const deviceBusy = errorName === 'NotReadableError' || errorName === 'TrackStartError';
+      setError(!window.isSecureContext
+        ? (sw ? 'Tumia HTTPS kuruhusu microphone.' : 'Use HTTPS to enable microphone access.')
+        : permissionDenied
+          ? (sw
+            ? 'Kivinjari kimezuia microphone. Gusa alama ya kufuli karibu na anwani, fungua Site settings, weka Microphone kuwa Allow kisha refresh ukurasa na ujaribu tena.'
+            : 'Your browser is blocking the microphone. Tap the lock icon beside the address, open Site settings, set Microphone to Allow, refresh this page, then try again.')
+          : noDevice
+            ? (sw ? 'Hakuna microphone iliyopatikana kwenye kifaa hiki. Unganisha au washa microphone kisha ujaribu tena.' : 'No microphone was found. Connect or enable a microphone, then try again.')
+            : deviceBusy
+              ? (sw ? 'Microphone inatumiwa na programu nyingine au haipatikani. Funga programu nyingine zinazotumia sauti kisha jaribu tena.' : 'The microphone is busy or unavailable. Close other apps using audio and try again.')
+              : (sw ? 'Microphone imeruhusiwa lakini kurekodi kumeanza kwa hitilafu. Jaribu kusasisha kivinjari.' : 'Microphone permission was granted, but recording could not start. Try updating your browser.'));
     }
   }
 
@@ -666,9 +694,15 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
   return (
     <main ref={chatShellRef} className={embedded ? "chat-thread-shell flex h-full min-h-0 w-full flex-col overflow-hidden border-0 bg-white shadow-none" : "chat-thread-shell fixed inset-0 z-[70] mx-auto flex h-[100dvh] min-h-0 w-full max-w-none flex-col overflow-hidden border-0 bg-white shadow-none"}>
       <header className="relative flex min-h-14 shrink-0 items-center gap-3 border-b border-slate-100 px-3 py-2 sm:px-5">
-        <Link aria-label={sw ? 'Rudi kwenye ujumbe' : 'Back to messages'} className={'flex size-9 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100 ' + (embedded ? 'md:hidden' : '')} href="/messages"><ArrowLeft className="size-5" /></Link>
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#008069] to-[#00a884] text-sm font-black uppercase text-white">{conversation.counterpartUsername.charAt(0)}</span>
+        <Link aria-label={sw ? 'Rudi kwenye chats' : 'Back to chats'} className="flex size-9 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100" href="/messages"><ArrowLeft className="size-5" /></Link>
+        <Link aria-label={sw ? 'Fungua wasifu wa muuzaji' : 'Open seller profile'} className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#008069] to-[#00a884] text-sm font-black uppercase text-white" href={'/seller/' + encodeURIComponent(conversation.counterpartUsername)}>
+          {(conversation.buyerId === currentUserId ? conversation.sellerProfileImageUrl : conversation.buyerProfileImageUrl)
+            ? <Image alt="" className="size-full object-cover" height={40} src={(conversation.buyerId === currentUserId ? conversation.sellerProfileImageUrl : conversation.buyerProfileImageUrl)!} unoptimized width={40} />
+            : conversation.counterpartUsername.charAt(0)}
+        </Link>
         <span className="min-w-0 flex-1"><span className="block truncate text-sm font-extrabold text-slate-900">@{conversation.counterpartUsername}</span><span className="mt-0.5 flex items-center gap-1 text-[10px] text-slate-500"><ShieldCheck className="size-3 text-emerald-600" />{sw ? 'Mazungumzo ya faragha' : 'Private conversation'}</span></span>
+        <AppearanceControl compact />
+        <Link aria-label={sw ? 'Rudi ChuoBasket' : 'Exit to ChuoBasket'} className="flex size-9 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100" href="/"><House className="size-4" /></Link>
         <button aria-label={sw ? 'Chaguo zaidi' : 'More options'} aria-expanded={menuOpen} className="flex size-9 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100" onClick={() => setMenuOpen((open) => !open)} type="button"><MoreHorizontal className="size-5" /></button>
         {menuOpen && (
           <div className="absolute right-3 top-full z-40 mt-2 w-56 overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-2xl">
@@ -728,7 +762,7 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
 
       <section className="shrink-0 border-b border-slate-100 bg-slate-50/70 px-3 py-2 sm:px-5 sm:py-3">
         <Link className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white p-2 transition hover:border-[#b7e4d8]" href={conversation.listingId ? `/listing/${conversation.listingId}` : `/wanted/${conversation.wantedProductId}`}>
-          {conversation.listingImage ? <Image alt={conversation.listingTitle} className="size-11 rounded-lg bg-slate-50 object-cover" height={44} src={conversation.listingImage} unoptimized width={44} /> : <span className="flex size-11 items-center justify-center rounded-lg bg-blue-50 text-[#008069]"><Package className="size-5" /></span>}
+          {conversation.listingImage ? <Image alt={conversation.listingTitle} className="size-[52px] rounded-lg bg-slate-50 object-cover" height={52} src={conversation.listingImage} unoptimized width={52} /> : <span className="flex size-[52px] items-center justify-center rounded-lg bg-blue-50 text-[#008069]"><Package className="size-5" /></span>}
           <span className="min-w-0 flex-1"><span className="block truncate text-[11px] font-extrabold text-slate-900 sm:text-xs">{conversation.listingTitle}</span><span className="mt-0.5 block text-xs font-black text-[#008069]">TSh {conversation.listingPriceTsh.toLocaleString('en-TZ')}</span><span className="mt-0.5 hidden text-[9px] text-slate-400 sm:block">{sw ? 'Bidhaa inayozungumziwa' : 'Product being discussed'}</span></span>
           <span className={`shrink-0 rounded-full px-2.5 py-1.5 text-[8px] font-black tracking-wide ${conversation.listingStatus === 'sold' ? 'bg-slate-100 text-slate-500' : conversation.listingReserved ? 'bg-amber-50 text-amber-700' : conversation.listingStatus === 'published' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>{statusLabel}</span>
         </Link>
@@ -802,9 +836,11 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
               )}
               <div className={`flex items-end gap-2 ${own ? 'justify-end' : 'justify-start'}`}>
                 {!own && (
-                  <span className="mb-1 flex size-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#087c69] to-[#16a6a0] text-[10px] font-black uppercase text-white shadow-sm">
-                    {conversation.counterpartUsername.charAt(0)}
-                  </span>
+                  <Link aria-label={sw ? 'Fungua wasifu wa mtumiaji' : 'Open user profile'} className="mb-1 flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#087c69] to-[#16a6a0] text-[10px] font-black uppercase text-white shadow-sm" href={'/seller/' + encodeURIComponent(message.senderUsername)}>
+                    {message.senderProfileImageUrl
+                      ? <Image alt="" className="size-full object-cover" height={28} src={message.senderProfileImageUrl} unoptimized width={28} />
+                      : message.senderUsername.charAt(0)}
+                  </Link>
                 )}
                 <article className={`max-w-[86%] rounded-[20px] px-3.5 py-3 shadow-sm sm:max-w-[74%] ${own ? 'rounded-br-md bg-[#d9fdd3] text-[#111b21]' : 'rounded-bl-md border border-slate-200/90 bg-white text-slate-800'}`}>
                   {message.replyToBody && (
@@ -885,7 +921,8 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
           </label>
           <button className="flex h-9 items-center gap-1.5 rounded-xl px-2.5 text-[10px] font-bold text-slate-500 transition hover:bg-[#e7f8f3] hover:text-[#008069]" disabled={busy || voiceRecording || voiceUploading} onClick={() => void openProducts()} type="button"><Paperclip className="size-4" />{sw ? 'Bidhaa' : 'Product'}</button>
           <button
-            aria-label={voiceRecording && voiceModeRef.current === 'preview' ? (sw ? 'Simamisha kurekodi' : 'Stop recording') : (sw ? 'Rekodi voice note' : 'Record voice note')}
+            aria-label={voiceRecording && voiceModeRef.current === 'preview' ? (sw ? 'Simamisha kurekodi' : 'Stop recording') : microphoneGranted ? (sw ? 'Rekodi voice note' : 'Record voice note') : (sw ? 'Ruhusu microphone na rekodi voice note' : 'Allow microphone and record a voice note')}
+            title={microphoneGranted ? (sw ? 'Rekodi voice note' : 'Record voice note') : (sw ? 'Gusa kuruhusu microphone kwenye kivinjari' : 'Tap to allow microphone in your browser')}
             className={'flex size-9 items-center justify-center rounded-xl transition ' + (voiceRecording && voiceModeRef.current === 'preview' ? 'bg-rose-50 text-rose-700' : 'text-slate-500 hover:bg-[#e7f8f3] hover:text-[#008069]')}
             disabled={busy || voiceUploading || (voiceRecording && voiceModeRef.current === 'hold')}
             onClick={() => {
