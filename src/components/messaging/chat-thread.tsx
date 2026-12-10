@@ -166,6 +166,9 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
       setContextConversationId((current) => current ?? data.conversation.contextConversationId ?? data.conversation.id);
       setMessages(data.messages);
       setCurrentUserId(data.currentUserId);
+      if (document.visibilityState === 'visible') {
+        void fetch(`${api}/read`, { method: 'POST' }).catch(() => undefined);
+      }
       setError('');
       initialLoaded.current = true;
     } catch {
@@ -635,6 +638,37 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
           </div>
         )}
       </header>
+
+      {conversation.contexts.length > 1 && (
+        <div className="shrink-0 border-b border-slate-100 bg-white px-3 py-2 sm:px-5">
+          <div className="mb-1.5 flex items-center justify-between gap-2">
+            <p className="text-[9px] font-extrabold uppercase tracking-[0.12em] text-slate-400">{sw ? 'Bidhaa zinazozungumziwa' : 'Products discussed'}</p>
+            <span className="text-[9px] font-semibold text-slate-400">{conversation.contexts.length}</span>
+          </div>
+          <div className="flex gap-2 overflow-x-auto pb-1">
+            {conversation.contexts.map((item) => {
+              const active = item.conversationId === activeContextId;
+              return (
+                <button
+                  aria-pressed={active}
+                  className={'flex max-w-[210px] shrink-0 items-center gap-2 rounded-xl border px-2 py-1.5 text-left transition ' + (active ? 'border-[#102d5b] bg-[#f2f5fa]' : 'border-slate-200 bg-white hover:border-slate-300')}
+                  key={item.conversationId}
+                  onClick={() => setContextConversationId(item.conversationId)}
+                  type="button"
+                >
+                  {item.imageUrl
+                    ? <Image alt="" className="size-8 shrink-0 rounded-lg object-cover" height={32} src={item.imageUrl} unoptimized width={32} />
+                    : <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-500"><Package className="size-4" /></span>}
+                  <span className="min-w-0">
+                    <span className="block truncate text-[10px] font-extrabold text-slate-800">{item.title}</span>
+                    <span className="mt-0.5 block truncate text-[9px] text-slate-500">TSh {Number(item.priceTsh || 0).toLocaleString('en-TZ')}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       <section className="shrink-0 border-b border-slate-100 bg-slate-50/70 px-3 py-2 sm:px-5 sm:py-3">
         <Link className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white p-2 transition hover:border-[#b7e4d8]" href={conversation.listingId ? `/listing/${conversation.listingId}` : `/wanted/${conversation.wantedProductId}`}>
