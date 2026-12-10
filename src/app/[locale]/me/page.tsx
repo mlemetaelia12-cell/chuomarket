@@ -6,6 +6,7 @@ import { universities } from '@/data/universities';
 
 import { getSession } from '@/lib/session';
 import { ProfileActions } from '@/components/auth/profile-actions';
+import { ProfilePictureForm } from '@/components/auth/profile-picture-form';
 import { WhatsAppProfileForm } from '@/components/auth/whatsapp-profile-form';
 import { GrowthPanel } from '@/components/growth/growth-panel';
 import { PushNotificationSettings } from '@/components/notifications/push-notification-settings';
@@ -109,6 +110,8 @@ export default async function ProfilePage() {
             </span>
           </div>
         </header>
+
+        <ProfilePictureForm initialImageUrl={user.profileImageUrl ?? null} username={username} />
 
         {/* Account information */}
         <section className="overflow-hidden rounded-[24px] border border-divider bg-white shadow-sm">
