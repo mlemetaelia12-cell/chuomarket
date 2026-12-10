@@ -8,9 +8,12 @@ For new Personal developer accounts created after 13 November 2023, Google requi
 
 Official policy: https://support.google.com/googleplay/android-developer/answer/14151465
 
+Personal account owners must also verify access to an Android device using the Play Console mobile app before publishing.
+
 ## Before inviting testers
 
 - [ ] Create and verify the Personal Play Console account.
+- [ ] Complete Play Console's Android-device verification step using the Play Console mobile app.
 - [ ] Create the ChuoBasket app using package ID `com.brellcompany.chuobasket`, after checking that the ID is available.
 - [ ] Upload a signed Android App Bundle to Internal testing first and check it on real devices.
 - [ ] Complete the Play Console app setup needed to create a Closed testing release.
@@ -85,4 +88,3 @@ Treat the Play Console closed-testing track and opt-in status as the source of t
 - [ ] Confirm at least 12 testers remain opted in for the required continuous period.
 - [ ] Apply for production access in Play Console and answer the testing questions truthfully.
 - [ ] Wait for Google's production-access decision before planning a public launch.
-
