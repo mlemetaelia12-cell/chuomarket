@@ -116,7 +116,7 @@ export async function GET(request: Request, context: Context) {
 
   const visibleAt = new Date();
   await db.update(chatMessages)
-    .set({ deliveredAt: visibleAt, readAt: visibleAt })
+    .set({ deliveredAt: visibleAt })
     .where(and(
       inArray(chatMessages.conversationId, contextIds),
       ne(chatMessages.senderId, user.id),
