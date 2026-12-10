@@ -408,6 +408,10 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
     setError('');
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (mode === 'hold' && holdPointerRef.current === null) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
       mediaStreamRef.current = stream;
       const candidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
       const preferred = candidates.find((type) => MediaRecorder.isTypeSupported(type));
@@ -523,6 +527,18 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
     if (voiceStopActionRef.current === 'cancel') return;
     if (!voiceLocked) stopVoiceRecording('send');
   }
+
+  useEffect(() => {
+    if (!voiceRecording) return;
+    const stopWhenHidden = () => {
+      if (document.visibilityState === 'hidden') {
+        holdPointerRef.current = null;
+        stopVoiceRecording('cancel');
+      }
+    };
+    document.addEventListener('visibilitychange', stopWhenHidden);
+    return () => document.removeEventListener('visibilitychange', stopWhenHidden);
+  }, [voiceRecording]);
 
   useEffect(() => {
     try {
@@ -653,6 +669,7 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
                   aria-pressed={active}
                   className={'flex max-w-[210px] shrink-0 items-center gap-2 rounded-xl border px-2 py-1.5 text-left transition ' + (active ? 'border-[#102d5b] bg-[#f2f5fa]' : 'border-slate-200 bg-white hover:border-slate-300')}
                   key={item.conversationId}
+                  disabled={busy || voiceRecording || voiceUploading}
                   onClick={() => setContextConversationId(item.conversationId)}
                   type="button"
                 >
@@ -845,7 +862,7 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
             onPointerDown={handleHoldPointerDown}
             onPointerMove={handleHoldPointerMove}
             onPointerUp={handleHoldPointerUp}
-            onPointerCancel={() => stopVoiceRecording('cancel')}
+            onPointerCancel={() => { holdPointerRef.current = null; stopVoiceRecording('cancel'); }}
             style={{ touchAction: 'none' }}
             type="button"
           ><AudioLines className="size-4" /><span className="hidden sm:inline">{sw ? 'Shikilia' : 'Hold'}</span></button>
