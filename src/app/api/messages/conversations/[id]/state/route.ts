@@ -45,9 +45,9 @@ export async function PATCH(request: Request, context: Context) {
     isMuted: parsed.data.action === 'mute',
     updatedAt: now,
   };
-  const update = parsed.data.action.startsWith('pin')
+  const update = parsed.data.action.includes('pin')
     ? { isPinned: values.isPinned, updatedAt: now }
-    : parsed.data.action.startsWith('archive')
+    : parsed.data.action.includes('archive')
       ? { isArchived: values.isArchived, updatedAt: now }
       : { isMuted: values.isMuted, updatedAt: now };
 
