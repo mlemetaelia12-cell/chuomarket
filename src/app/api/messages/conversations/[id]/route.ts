@@ -1,31 +1,59 @@
-import { and, asc, eq, isNull, ne, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { NextResponse } from 'next/server';
 
 import { db } from '@/db';
-import { chatMessages, listingImages, listings, messageConversations, sellerReviews, universities, users, wantedProductOffers, wantedProducts } from '@/db/schema';
+import {
+  chatMessages,
+  listingImages,
+  listings,
+  messageConversations,
+  messageThreadConversations,
+  sellerReviews,
+  universities,
+  users,
+  wantedProductOffers,
+  wantedProducts,
+} from '@/db/schema';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
 import { r2PublicUrl } from '@/lib/r2';
 import { hasAcceptedCurrentLegalTerms } from '@/lib/legal';
+import {
+  getThreadConversationIds,
+  resolveMessageThread,
+  resolveThreadContext,
+} from '@/lib/messaging-threads';
 
 export const dynamic = 'force-dynamic';
 
 type Context = { params: Promise<{ id: string }> };
 const privateKeyPattern = /^chat\/[0-9a-f-]{36}\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.webp$/i;
 
-export async function GET(_request: Request, context: Context) {
+export async function GET(request: Request, context: Context) {
   const user = await requireMarketplaceUser();
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
-    if (!(await hasAcceptedCurrentLegalTerms(user.id))) {
-      return NextResponse.json({ error: 'terms_required' }, { status: 428, headers: { 'Cache-Control': 'no-store' } });
-    }
+  if (!(await hasAcceptedCurrentLegalTerms(user.id))) {
+    return NextResponse.json({ error: 'terms_required' }, { status: 428, headers: { 'Cache-Control': 'no-store' } });
+  }
+
   const { id } = await context.params;
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
     return NextResponse.json({ error: 'not_found' }, { status: 404 });
   }
 
+  const thread = await resolveMessageThread(id, user.id);
+  if (!thread) return NextResponse.json({ error: 'not_found' }, { status: 404 });
+
+  const contextIds = await getThreadConversationIds(thread.id);
+  if (contextIds.length === 0) return NextResponse.json({ error: 'not_found' }, { status: 404 });
+
+  const requestedContextId = new URL(request.url).searchParams.get('contextId');
+  const selectedContextId = await resolveThreadContext(thread.id, requestedContextId);
+  if (!selectedContextId) return NextResponse.json({ error: 'invalid_context' }, { status: 400 });
+
   const buyer = alias(users, 'conversation_buyer');
   const seller = alias(users, 'conversation_seller');
+  const reply = alias(chatMessages, 'reply_target');
   const [conversation] = await db
     .select({
       id: messageConversations.id,
@@ -54,28 +82,51 @@ export async function GET(_request: Request, context: Context) {
     .innerJoin(seller, eq(messageConversations.sellerId, seller.id))
     .leftJoin(universities, eq(seller.universityId, universities.id))
     .leftJoin(listingImages, eq(listingImages.listingId, listings.id))
-    .where(and(
-      eq(messageConversations.id, id),
-      or(eq(messageConversations.buyerId, user.id), eq(messageConversations.sellerId, user.id)),
-    ))
+    .where(eq(messageConversations.id, selectedContextId))
     .orderBy(asc(listingImages.sortOrder))
     .limit(1);
 
   if (!conversation) return NextResponse.json({ error: 'not_found' }, { status: 404 });
 
+  const contexts = await db
+    .select({
+      conversationId: messageConversations.id,
+      listingId: listings.id,
+      wantedProductId: wantedProducts.id,
+      isWanted: sql<boolean>`${messageConversations.wantedProductOfferId} IS NOT NULL`,
+      title: sql<string>`coalesce(${listings.title}, ${wantedProducts.title})`,
+      priceTsh: sql<number>`coalesce(${listings.priceTsh}, ${wantedProductOffers.offeredPriceTsh})`,
+      status: sql<string>`coalesce(${listings.status}::text, ${wantedProducts.status}::text)`,
+      isReserved: sql<boolean>`coalesce(${listings.isReserved}, false)`,
+      imageUrl: sql<string | null>`(
+        SELECT li.file_url FROM ${listingImages} li
+        WHERE li.listing_id = ${listings.id}
+        ORDER BY li.sort_order ASC
+        LIMIT 1
+      )`,
+    })
+    .from(messageThreadConversations)
+    .innerJoin(messageConversations, eq(messageThreadConversations.conversationId, messageConversations.id))
+    .leftJoin(listings, eq(messageConversations.listingId, listings.id))
+    .leftJoin(wantedProductOffers, eq(messageConversations.wantedProductOfferId, wantedProductOffers.id))
+    .leftJoin(wantedProducts, eq(wantedProductOffers.requestId, wantedProducts.id))
+    .where(eq(messageThreadConversations.threadId, thread.id))
+    .orderBy(desc(messageConversations.updatedAt))
+    .limit(25);
+
   const visibleAt = new Date();
   await db.update(chatMessages)
     .set({ deliveredAt: visibleAt, readAt: visibleAt })
     .where(and(
-      eq(chatMessages.conversationId, id),
+      inArray(chatMessages.conversationId, contextIds),
       ne(chatMessages.senderId, user.id),
       isNull(chatMessages.readAt),
     ));
 
-  const reply = alias(chatMessages, 'reply_target');
-  const rows = await db
+  const rawRows = await db
     .select({
       id: chatMessages.id,
+      conversationId: chatMessages.conversationId,
       senderId: chatMessages.senderId,
       senderUsername: users.username,
       kind: chatMessages.kind,
@@ -96,18 +147,21 @@ export async function GET(_request: Request, context: Context) {
     .innerJoin(users, eq(chatMessages.senderId, users.id))
     .leftJoin(listings, eq(chatMessages.sharedListingId, listings.id))
     .leftJoin(reply, eq(chatMessages.replyToMessageId, reply.id))
-    .where(eq(chatMessages.conversationId, id))
-    .orderBy(asc(chatMessages.createdAt))
+    .where(inArray(chatMessages.conversationId, contextIds))
+    .orderBy(desc(chatMessages.createdAt))
     .limit(150);
 
-  const messages = rows.map((row) => {
+  const messages = [...rawRows].reverse().map((row) => {
     if (row.kind === 'audio') {
-      return { ...row, audioUrl: `/api/messages/conversations/${id}/audio/${row.id}` };
+      return {
+        ...row,
+        audioUrl: `/api/messages/conversations/${row.conversationId}/audio/${row.id}`,
+      };
     }
     if (row.kind !== 'image' || !row.imageUrl) return row;
 
     const isPrivateKey = privateKeyPattern.test(row.imageUrl)
-      && row.imageUrl.startsWith(`chat/${id}/${row.senderId}/`);
+      && row.imageUrl.startsWith(`chat/${row.conversationId}/${row.senderId}/`);
     const isLegacyPublicChatImage = Boolean(r2PublicUrl)
       && row.imageUrl.startsWith(`${r2PublicUrl}/chat/${row.senderId}/`);
 
@@ -115,15 +169,26 @@ export async function GET(_request: Request, context: Context) {
 
     return {
       ...row,
-      imageUrl: `/api/messages/conversations/${id}/image?key=${encodeURIComponent(row.imageUrl)}`,
+      imageUrl: `/api/messages/conversations/${row.conversationId}/image?key=${encodeURIComponent(row.imageUrl)}`,
     };
   });
+
+  const counterpartId = thread.participantLowId === user.id
+    ? thread.participantHighId
+    : thread.participantLowId;
+  const counterpartUsername = conversation.buyerId === user.id
+    ? conversation.sellerUsername
+    : conversation.buyerUsername;
 
   return NextResponse.json({
     conversation: {
       ...conversation,
+      threadId: thread.id,
+      contextConversationId: selectedContextId,
+      contexts,
       isBuyer: conversation.buyerId === user.id,
-      counterpartUsername: conversation.buyerId === user.id ? conversation.sellerUsername : conversation.buyerUsername,
+      counterpartId,
+      counterpartUsername,
     },
     messages,
     currentUserId: user.id,
