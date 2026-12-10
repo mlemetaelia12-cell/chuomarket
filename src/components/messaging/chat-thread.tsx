@@ -88,7 +88,7 @@ async function compressChatImage(file: File): Promise<Blob> {
   }
 }
 
-export function ChatThread({ conversationId }: { conversationId: string }) {
+export function ChatThread({ conversationId, embedded = false }: { conversationId: string; embedded?: boolean }) {
   const locale = useLocale();
   const sw = locale === 'sw';
   const [conversation, setConversation] = useState<Conversation | null>(null);
@@ -163,8 +163,10 @@ export function ChatThread({ conversationId }: { conversationId: string }) {
     const syncToKeyboard = () => {
       const height = viewport?.height ?? window.innerHeight;
       const offsetTop = viewport?.offsetTop ?? 0;
-      shell.style.top = `${Math.round(offsetTop)}px`;
-      shell.style.height = `${Math.round(height)}px`;
+      if (!embedded) {
+        shell.style.top = `${Math.round(offsetTop)}px`;
+        shell.style.height = `${Math.round(height)}px`;
+      }
       setKeyboardOpen(initialHeight - height > 120);
       if (wasAtBottom.current) {
         window.requestAnimationFrame(() => {
@@ -183,10 +185,12 @@ export function ChatThread({ conversationId }: { conversationId: string }) {
       viewport?.removeEventListener('resize', syncToKeyboard);
       viewport?.removeEventListener('scroll', syncToKeyboard);
       window.removeEventListener('resize', syncToKeyboard);
-      shell.style.removeProperty('top');
-      shell.style.removeProperty('height');
+      if (!embedded) {
+        shell.style.removeProperty('top');
+        shell.style.removeProperty('height');
+      }
     };
-  }, [conversation?.id]);
+  }, [conversation?.id, embedded]);
 
   useEffect(() => {
     const panel = messagesPanelRef.current;
@@ -303,7 +307,7 @@ export function ChatThread({ conversationId }: { conversationId: string }) {
 
   if (!conversation) {
     return (
-      <main ref={chatShellRef} className="chat-thread-shell fixed inset-0 z-[70] flex h-[100dvh] min-h-0 w-full max-w-none flex-col overflow-hidden bg-white px-4 pt-[max(1rem,env(safe-area-inset-top))]">
+      <main ref={chatShellRef} className={embedded ? "chat-thread-shell flex h-full min-h-0 w-full flex-col overflow-hidden bg-white px-4" : "chat-thread-shell fixed inset-0 z-[70] flex h-[100dvh] min-h-0 w-full max-w-none flex-col overflow-hidden bg-white px-4 pt-[max(1rem,env(safe-area-inset-top))]"}>
         <Link className="inline-flex min-h-12 items-center gap-2 text-xs font-bold text-[#008069]" href="/messages">
           <ArrowLeft className="size-4" />
           {sw ? 'Rudi kwenye ujumbe' : 'Back to messages'}
@@ -327,7 +331,7 @@ export function ChatThread({ conversationId }: { conversationId: string }) {
         : (sw ? 'IMEFICHWA' : 'UNAVAILABLE');
 
   return (
-    <main ref={chatShellRef} className="chat-thread-shell fixed inset-0 z-[70] mx-auto flex h-[100dvh] min-h-0 w-full max-w-none flex-col overflow-hidden border-0 bg-white shadow-none">
+    <main ref={chatShellRef} className={embedded ? "chat-thread-shell flex h-full min-h-0 w-full flex-col overflow-hidden border-0 bg-white shadow-none" : "chat-thread-shell fixed inset-0 z-[70] mx-auto flex h-[100dvh] min-h-0 w-full max-w-none flex-col overflow-hidden border-0 bg-white shadow-none"}>
       <header className="relative flex min-h-14 shrink-0 items-center gap-3 border-b border-slate-100 px-3 py-2 sm:px-5">
         <Link aria-label={sw ? 'Rudi kwenye ujumbe' : 'Back to messages'} className="flex size-9 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100" href="/messages"><ArrowLeft className="size-5" /></Link>
         <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#008069] to-[#00a884] text-sm font-black uppercase text-white">{conversation.counterpartUsername.charAt(0)}</span>
