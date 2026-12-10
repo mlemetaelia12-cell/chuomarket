@@ -33,7 +33,6 @@ const actions = [
   { key: 'wanted', Icon: Search, href: '/wanted' },
   { key: 'myWanted', Icon: ClipboardList, href: '/wanted/mine' },
   { key: 'myOffers', Icon: ClipboardList, href: '/wanted/offers' },
-  { key: 'updates', Icon: BellRing, href: '/notifications' },
   { key: 'sellItem', Icon: ShoppingBag, href: '/sell' },
   { key: 'rooms', Icon: House, href: '/rooms' },
   { key: 'uploadNotes', Icon: BookOpen, href: '/library' },
