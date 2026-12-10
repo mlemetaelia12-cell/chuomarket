@@ -5,6 +5,7 @@ import {
   messageConversations,
   messageThreadConversations,
   messageThreads,
+  messageThreadUserState,
 } from '@/db/schema';
 
 export type ResolvedMessageThread = {
@@ -149,4 +150,20 @@ export async function resolveThreadContext(
     .limit(1);
 
   return context?.id ?? null;
+}
+
+export async function isMessageThreadMutedForUser(conversationId: string, userId: string): Promise<boolean> {
+  const threadId = await ensurePairThreadForConversation(conversationId);
+  if (!threadId) return false;
+
+  const [state] = await db
+    .select({ isMuted: messageThreadUserState.isMuted })
+    .from(messageThreadUserState)
+    .where(and(
+      eq(messageThreadUserState.threadId, threadId),
+      eq(messageThreadUserState.userId, userId),
+    ))
+    .limit(1);
+
+  return state?.isMuted === true;
 }
