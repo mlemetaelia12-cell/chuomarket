@@ -8,6 +8,8 @@ import { Archive, BellOff, MoreVertical, MessageCircle, Pin, Search, ShieldCheck
 type Conversation = {
   id: string;
   counterpartUsername: string;
+  counterpartUniversity?: string | null;
+  productTitles?: string;
   lastMessage: string | null;
   lastMessageAt: string | Date | null;
   updatedAt: string | Date;
@@ -92,7 +94,8 @@ export function MessagesInbox({ viewerId }: { viewerId: string }) {
   }, [load, viewerId]);
 
   const visible = useMemo(() => rows.filter((row) => {
-    const matches = row.counterpartUsername.toLowerCase().includes(query.trim().toLowerCase());
+    const searchable = [row.counterpartUsername, row.counterpartUniversity ?? '', row.productTitles ?? ''].join(' ').toLowerCase();
+    const matches = searchable.includes(query.trim().toLowerCase());
     const inView = filter === 'archived' ? row.isArchived : !row.isArchived && (filter === 'all' || row.unreadCount > 0);
     return matches && inView;
   }), [rows, query, filter]);
@@ -202,7 +205,10 @@ export function MessagesInbox({ viewerId }: { viewerId: string }) {
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center justify-between gap-2">
                       <span className="flex min-w-0 items-center gap-1.5">
+                        <span className="flex min-w-0 items-center gap-1.5">
                         <span className="truncate text-[13px] font-extrabold text-slate-900">@{row.counterpartUsername}</span>
+                        {row.counterpartUniversity && <span className="shrink-0 text-[9px] font-semibold text-slate-400">{row.counterpartUniversity}</span>}
+                      </span>
                         {row.isPinned && <Pin className="size-3 shrink-0 text-[#c28a12]" />}
                         {row.isMuted && <BellOff className="size-3 shrink-0 text-slate-400" />}
                       </span>
