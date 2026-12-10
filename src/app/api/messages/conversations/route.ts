@@ -1,10 +1,10 @@
-import { desc, eq, or, sql } from 'drizzle-orm';
+import { and, desc, eq, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 
 import { db } from '@/db';
-import { listings, messageConversations, users, wantedProductOffers, wantedProducts } from '@/db/schema';
+import { listings, messageConversationUserState, messageConversations, users, wantedProductOffers, wantedProducts } from '@/db/schema';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
 import { hasAcceptedCurrentLegalTerms } from '@/lib/legal';
@@ -38,6 +38,9 @@ export async function GET() {
       buyerUsername: buyer.username,
       sellerUsername: seller.username,
       updatedAt: messageConversations.updatedAt,
+      isPinned: sql<boolean>`coalesce(${messageConversationUserState.isPinned}, false)`,
+      isArchived: sql<boolean>`coalesce(${messageConversationUserState.isArchived}, false)`,
+      isMuted: sql<boolean>`coalesce(${messageConversationUserState.isMuted}, false)`,
       lastMessage: sql<string | null>`(
         SELECT CASE
           WHEN cm.kind = 'image' THEN 'Photo'
@@ -69,7 +72,7 @@ export async function GET() {
     .innerJoin(buyer, eq(messageConversations.buyerId, buyer.id))
     .innerJoin(seller, eq(messageConversations.sellerId, seller.id))
     .where(or(eq(messageConversations.buyerId, user.id), eq(messageConversations.sellerId, user.id)))
-    .orderBy(desc(sql`coalesce((
+    .orderBy(desc(sql`coalesce(${messageConversationUserState.isPinned}, false)`), desc(sql`coalesce((
       SELECT max(cm.created_at)
       FROM chat_messages cm
       WHERE cm.conversation_id = ${messageConversations.id}
