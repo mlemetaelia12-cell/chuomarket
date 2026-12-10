@@ -11,12 +11,15 @@ import { PwaRuntime } from '@/components/pwa/pwa-runtime';
 import { LegalAcceptanceGate } from '@/components/legal/legal-acceptance-gate';
 import { UniversityGate } from '@/components/auth/university-gate';
 import { BottomNavigation } from '@/components/navigation/bottom-navigation';
+import { AppearanceProvider } from '@/components/appearance/appearance-provider';
+import { AppearanceControl } from '@/components/appearance/appearance-control';
 import { LanguageSwitcher } from '@/components/navigation/language-switcher';
 import { Link } from '@/i18n/navigation';
 import { routing } from '@/i18n/routing';
 
 import '../globals.css';
 
+const appearanceBootstrap = `(function(){try{var p=JSON.parse(localStorage.getItem('chuobasket:appearance')||'{}');var m=p.mode||'system';var dark=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches;var d=new Date();var n=d.getHours()*60+d.getMinutes();var parse=function(v,f){return typeof v==='string'&&/^([01]\\d|2[0-3]):[0-5]\\d$/.test(v)?Number(v.slice(0,2))*60+Number(v.slice(3)):f;};var s=parse(p.darkStart,1140);var e=parse(p.lightStart,360);var a=s===e?true:(s>e?n>=s||n<e:n>=s&&n<e);var x=m==='dark'||(m==='system'&&dark)||(m==='auto'&&a);document.documentElement.dataset.theme=x?'dark':'light';document.documentElement.style.colorScheme=x?'dark':'light';}catch(e){document.documentElement.dataset.theme='light';}})();`;
 const pwaIcon = '/icons/chuobasket-pwa-20261209.png?v=20261210-pdf-favicon-fix';
 const appleTouchIcon = '/icons/chuobasket-apple-touch-20261209.png?v=20261210-pdf-favicon-fix';
 
@@ -138,11 +141,14 @@ export default async function LocaleLayout({ children, params }: LocaleLayoutPro
   const messages = await getMessages();
 
   return (
-    <html lang={locale}>
+    <html lang={locale} suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{ __html: appearanceBootstrap }} /></head>
       <body
         className={`${plusJakartaSans.variable} min-h-screen bg-canvas font-sans text-ink antialiased`}
+        suppressHydrationWarning
       >
         <NextIntlClientProvider messages={messages}>
+          <AppearanceProvider>
           <PwaRuntime />
           <AppSplashScreen />
           <UniversityGate />
@@ -177,6 +183,7 @@ export default async function LocaleLayout({ children, params }: LocaleLayoutPro
               </Link>
 
               <div className="flex items-center gap-3">
+                <AppearanceControl />
                 <Suspense
                   fallback={
                     <div
@@ -200,6 +207,7 @@ export default async function LocaleLayout({ children, params }: LocaleLayoutPro
           </div>
 
           <BottomNavigation />
+          </AppearanceProvider>
         </NextIntlClientProvider>
       </body>
     </html>
