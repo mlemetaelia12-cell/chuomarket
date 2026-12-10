@@ -228,7 +228,7 @@ export default async function ProfilePage() {
                 <p className="mt-1 text-xs text-amber-800">
                   {locale === 'sw'
                     ? 'Taarifa zinazohitaji umakini wako'
-                    : 'Updates that may need your attention'}
+                    : 'Notifications that may need your attention'}
                 </p>
               </div>
             </div>
