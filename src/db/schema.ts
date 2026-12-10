@@ -1604,6 +1604,54 @@ export const chatPriceOffers = pgTable(
   ],
 );
 
+export const messageThreads = pgTable(
+  'message_threads',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    participantLowId: uuid('participant_low_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    participantHighId: uuid('participant_high_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex('message_threads_pair_unique').on(t.participantLowId, t.participantHighId),
+    index('message_threads_low_participant_idx').on(t.participantLowId, t.updatedAt),
+    index('message_threads_high_participant_idx').on(t.participantHighId, t.updatedAt),
+    check('message_threads_distinct_participants_check', sql`${t.participantLowId} < ${t.participantHighId}`),
+  ],
+);
+
+export const messageThreadConversations = pgTable(
+  'message_thread_conversations',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    threadId: uuid('thread_id').notNull().references(() => messageThreads.id, { onDelete: 'cascade' }),
+    conversationId: uuid('conversation_id').notNull().references(() => messageConversations.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('message_thread_conversations_conversation_unique').on(t.conversationId),
+    uniqueIndex('message_thread_conversations_pair_unique').on(t.threadId, t.conversationId),
+    index('message_thread_conversations_thread_idx').on(t.threadId, t.createdAt),
+  ],
+);
+
+export const messageThreadUserState = pgTable(
+  'message_thread_user_state',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    threadId: uuid('thread_id').notNull().references(() => messageThreads.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    isPinned: boolean('is_pinned').notNull().default(false),
+    isArchived: boolean('is_archived').notNull().default(false),
+    isMuted: boolean('is_muted').notNull().default(false),
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex('message_thread_user_state_user_thread_unique').on(t.userId, t.threadId),
+    index('message_thread_user_state_user_flags_idx').on(t.userId, t.isArchived, t.isPinned),
+  ],
+);
+
 export const messageConversationUserState = pgTable(
   'message_conversation_user_state',
   {
