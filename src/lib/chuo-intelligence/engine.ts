@@ -82,7 +82,7 @@ export async function runChuoIntelligence(input: ProductAssistantInput) {
     response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
       headers: {
-        Authorization: \`Bearer \${apiKey}\`,
+        Authorization: `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
@@ -90,7 +90,7 @@ export async function runChuoIntelligence(input: ProductAssistantInput) {
         messages: [
           {
             role: 'system',
-            content: \`\${commonRules} \${taskRules[input.action]} Write all generated user-facing text in \${language}. For search, searchQuery may use the product term in the language most likely to match listings.\`,
+            content: `${commonRules} ${taskRules[input.action]} Write all generated user-facing text in ${language}. For search, searchQuery may use the product term in the language most likely to match listings.`,
           },
           {
             role: 'user',
