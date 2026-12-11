@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react';
 import { useLocale } from 'next-intl';
-import { useSearchParams } from 'next/navigation';
 import { AlertTriangle, X } from 'lucide-react';
 
 import { authClient } from '@/lib/auth-client';
@@ -14,8 +13,7 @@ export function DeleteAccountForm() {
   const locale = useLocale();
   const sw = locale === 'sw';
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const googleReauth = searchParams.get('googleReauth') === '1';
+  const [googleReauth, setGoogleReauth] = useState(false);
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [method, setMethod] = useState<DeletionMethod>('loading');
@@ -25,6 +23,7 @@ export function DeleteAccountForm() {
 
   useEffect(() => {
     let active = true;
+    setGoogleReauth(new URLSearchParams(window.location.search).get('googleReauth') === '1');
 
     fetch('/api/account/deletion-method', { credentials: 'same-origin', cache: 'no-store' })
       .then(async (response) => {
