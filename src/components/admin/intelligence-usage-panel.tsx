@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useLocale } from 'next-intl';
-import { Activity, AlertCircle, Bot, CheckCircle2, Clock3, Cpu, RefreshCw, Search, Sparkles, Zap } from 'lucide-react';
+import { Activity, AlertCircle, Bot, CheckCircle2, Clock3, Cpu, RefreshCw, Sparkles, Zap } from 'lucide-react';
 
 type UsageData = {
   recentPage: { page: number; pageSize: number; totalCount: number; totalPages: number };
@@ -46,7 +46,7 @@ export function IntelligenceUsagePanel() {
     refresh: sw ? 'Sasisha' : 'Refresh',
     configured: sw ? 'Imewekwa' : 'Configured',
     awaiting: sw ? 'Subiri API key' : 'Awaiting API key',
-    loadError: sw ? 'Takwimu hazikupakiwa. Hakikisha migration imewekwa kwenye preview database.' : 'Analytics could not load. Ensure the migration is applied to the preview database.',
+    loadError: sw ? 'Takwimu hazikuweza kupakiwa. Tafadhali jaribu tena.' : 'Analytics could not load. Please refresh and try again.',
   };
 
   const load = useCallback(async () => {
@@ -69,7 +69,7 @@ export function IntelligenceUsagePanel() {
     return () => window.clearInterval(timer);
   }, [load]);
 
-  const card = 'rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-[#111d30]';
+  const card = 'rounded-2xl border border-slate-200 dark:border-slate-700 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-[#111d30]';
   const max = Math.max(1, ...(data?.series.map((p) => p.calls) ?? [1]));
   const labels: Record<string, [string, string]> = {
     generate_listing: ['Generate listing', 'Tengeneza tangazo'],
@@ -102,7 +102,7 @@ export function IntelligenceUsagePanel() {
       <div className="space-y-4 bg-[#F8FAFF] p-4 sm:p-5 dark:bg-[#0b1220]">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex gap-1 rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-700 dark:bg-slate-900 dark:border-slate-700 dark:bg-slate-900">
-            {([['24h', sw ? 'Saa 24' : '24 hours'], ['7d', sw ? 'Siku 7' : '7 days'], ['30d', sw ? 'Siku 30' : '30 days']] as const).map(([v, label]) => <button key={v} onClick={() => setPeriod(v)} type="button" className={`rounded-lg px-3 py-2 text-[10px] font-extrabold ${period === v ? 'bg-indigo-950 text-white' : 'text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800'}`}>{label}</button>)}
+            {([['24h', sw ? 'Saa 24' : '24 hours'], ['7d', sw ? 'Siku 7' : '7 days'], ['30d', sw ? 'Siku 30' : '30 days']] as const).map(([v, label]) => <button key={v} onClick={() => { setPeriod(v); setPage(1); }} type="button" className={`rounded-lg px-3 py-2 text-[10px] font-extrabold ${period === v ? 'bg-indigo-950 text-white' : 'text-slate-500 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-800'}`}>{label}</button>)}
           </div>
           <span className="text-[9px] font-semibold text-slate-400">Tanzania time · EAT</span>
         </div>
@@ -115,7 +115,7 @@ export function IntelligenceUsagePanel() {
             [Bot, text.tokens, data?.summary.totalTokens ?? 0, data?.summary.averageLatencyMs ?? 0, 'bg-fuchsia-50 text-fuchsia-700'],
           ].map(([Icon, label, value, detail, tone]) => {
             const I = Icon as typeof Activity;
-            return <article className={card} key={String(label)}><span className={`flex size-9 items-center justify-center rounded-xl ${tone}`}><I className="size-4" /></span><p className="mt-3 text-[9px] font-bold text-slate-500">{String(label)}</p><p className="mt-2 text-2xl font-black tabular-nums text-slate-950">{fmt(Number(value))}</p><p className="mt-1 text-[9px] text-slate-400">{label === text.tokens ? `${fmt(Number(detail))} ms avg latency` : detail ? `${fmt(Number(detail))} ${text.success.toLowerCase()}` : ' '}</p></article>;
+            return <article className={card} key={String(label)}><span className={`flex size-9 items-center justify-center rounded-xl ${tone}`}><I className="size-4" /></span><p className="mt-3 text-[9px] font-bold text-slate-500 dark:text-slate-400">{String(label)}</p><p className="mt-2 text-2xl font-black tabular-nums text-slate-950">{fmt(Number(value))}</p><p className="mt-1 text-[9px] text-slate-400">{label === text.tokens ? `${fmt(Number(detail))} ms avg latency` : detail ? `${fmt(Number(detail))} ${text.success.toLowerCase()}` : ' '}</p></article>;
           })}
         </div>
 
