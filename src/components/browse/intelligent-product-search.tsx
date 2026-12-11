@@ -60,7 +60,7 @@ export function IntelligentProductSearch({ category, locale, university }: Props
         : category;
       if (nextCategory) params.set('category', nextCategory);
       if (university) params.set('university', university);
-      router.push(\`/?\${params.toString()}\`);
+      router.push(`/?${params.toString()}`);
     } catch (searchError) {
       const code = searchError instanceof Error ? searchError.message : 'search_failed';
       if (code === 'rate_limited') {
@@ -79,7 +79,7 @@ export function IntelligentProductSearch({ category, locale, university }: Props
     <section className="rounded-2xl border border-violet-200 bg-gradient-to-r from-violet-50 via-white to-fuchsia-50 p-3.5 shadow-sm sm:p-4">
       <div className="mb-3 flex items-start gap-3">
         <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-white text-violet-700 shadow-sm">
-          <Sparkles className="size-4.5" />
+          <Sparkles className="size-4" />
         </span>
         <div className="min-w-0">
           <h3 className="text-xs font-extrabold text-violet-950">
