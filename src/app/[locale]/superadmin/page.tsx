@@ -1,5 +1,6 @@
 import { AdminConsole } from '@/components/admin/admin-console';
 import { V2Moderation } from '@/components/admin/v2-moderation';
+import { IntelligenceUsagePanel } from '@/components/admin/intelligence-usage-panel';
 import { requireRole } from '@/lib/session';
 
 export default async function SuperadminPage() {
@@ -13,11 +14,12 @@ export default async function SuperadminPage() {
           <div>
             <p className="inline-flex items-center gap-2 rounded-full border border-fuchsia-200/20 bg-white/10 px-3 py-1.5 text-[9px] font-black uppercase tracking-[0.2em] text-fuchsia-100">CHUOBASKET · ROOT ACCESS</p>
             <h1 className="mt-4 text-2xl font-black tracking-tight sm:text-4xl">Superadmin command center</h1>
-            <p className="mt-2 max-w-2xl text-xs leading-5 text-white/65">Platform intelligence, user governance, subscription plans and payment oversight.</p>
+            <p className="mt-2 max-w-2xl text-xs leading-5 text-white/65">Platform intelligence, user governance, subscriptions, payments and AI provider analytics.</p>
           </div>
           <span className="rounded-2xl border border-fuchsia-200/20 bg-white/10 px-4 py-3 text-[10px] font-extrabold uppercase tracking-widest text-fuchsia-100">PRIVILEGED</span>
         </div>
       </header>
+      <IntelligenceUsagePanel />
       <AdminConsole superadmin />
       <V2Moderation />
     </section>

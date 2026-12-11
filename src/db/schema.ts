@@ -1442,6 +1442,36 @@ export const apiRateLimits = pgTable('api_rate_limits', {
     .defaultNow(),
 });
 
+// ChuoBasket Intelligence Engine: metadata-only usage telemetry.
+// Prompts, generated content and provider secrets are never stored.
+export const aiUsageEvents = pgTable(
+  'ai_usage_events',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+    provider: varchar('provider', { length: 16 }).notNull(),
+    model: varchar('model', { length: 120 }).notNull(),
+    feature: varchar('feature', { length: 40 }).notNull(),
+    status: varchar('status', { length: 16 }).notNull(),
+    inputTokens: integer('input_tokens').notNull().default(0),
+    outputTokens: integer('output_tokens').notNull().default(0),
+    totalTokens: integer('total_tokens').notNull().default(0),
+    latencyMs: integer('latency_ms').notNull().default(0),
+    errorCode: varchar('error_code', { length: 80 }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('ai_usage_events_created_idx').on(t.createdAt),
+    index('ai_usage_events_provider_created_idx').on(t.provider, t.createdAt),
+    index('ai_usage_events_feature_created_idx').on(t.feature, t.createdAt),
+    check('ai_usage_events_provider_check', sql`${t.provider} IN ('groq', 'openai')`),
+    check('ai_usage_events_feature_check', sql`${t.feature} IN ('generate_listing', 'improve_title', 'improve_description', 'search_products')`),
+    check('ai_usage_events_status_check', sql`${t.status} IN ('success', 'error')`),
+    check('ai_usage_events_tokens_check', sql`${t.inputTokens} >= 0 AND ${t.outputTokens} >= 0 AND ${t.totalTokens} >= 0`),
+    check('ai_usage_events_latency_check', sql`${t.latencyMs} >= 0`),
+  ],
+);
+
 // ============================================================
 // USER NOTIFICATIONS
 // ============================================================
