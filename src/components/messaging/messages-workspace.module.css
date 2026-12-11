@@ -93,3 +93,38 @@
   .featureRow span { padding: 7px 9px; font-size: 9px; }
   .chatComposer { padding-left: max(.75rem,env(safe-area-inset-left)); padding-right: max(.75rem,env(safe-area-inset-right)); }
 }
+
+/* Keep the chat list compact and give the conversation canvas more room. */
+@media (min-width: 768px) {
+  .inboxPane { width: 300px; }
+}
+@media (min-width: 1024px) {
+  .inboxPane { width: 315px; }
+}
+@media (min-width: 1280px) {
+  .inboxPane { width: 330px; }
+}
+@media (min-width: 1536px) {
+  .inboxPane { width: 350px; }
+}
+.productContext {
+  padding-top: 4px !important;
+  padding-bottom: 4px !important;
+}
+.reviewStrip {
+  padding-top: 4px !important;
+  padding-bottom: 4px !important;
+}
+.transactionTools > summary {
+  min-height: 34px !important;
+  padding-top: 3px !important;
+  padding-bottom: 3px !important;
+}
+@media (min-width: 768px) {
+  .productContext :global(> a) {
+    min-height: 46px;
+  }
+  .messageCanvas {
+    min-height: 0;
+  }
+}
