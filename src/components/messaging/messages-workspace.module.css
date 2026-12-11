@@ -121,9 +121,6 @@
   padding-bottom: 3px !important;
 }
 @media (min-width: 768px) {
-  .productContext :global(> a) {
-    min-height: 46px;
-  }
   .messageCanvas {
     min-height: 0;
   }
