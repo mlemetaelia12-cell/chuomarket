@@ -913,10 +913,13 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
         </div>
       )}
 
-      <section className="shrink-0 border-b border-slate-100 bg-slate-50/70 px-3 py-2 sm:px-5 sm:py-3">
-        <Link className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white p-2 transition hover:border-[#b7e4d8]" href={conversation.listingId ? `/listing/${conversation.listingId}` : `/wanted/${conversation.wantedProductId}`}>
-          {conversation.listingImage ? <Image alt={conversation.listingTitle} className="size-[52px] rounded-lg bg-slate-50 object-cover" height={52} src={conversation.listingImage} unoptimized width={52} /> : <span className="flex size-[52px] items-center justify-center rounded-lg bg-blue-50 text-[#008069]"><Package className="size-5" /></span>}
-          <span className="min-w-0 flex-1"><span className="block truncate text-[11px] font-extrabold text-slate-900 sm:text-xs">{conversation.listingTitle}</span><span className="mt-0.5 block text-xs font-black text-[#008069]">TSh {conversation.listingPriceTsh.toLocaleString('en-TZ')}</span><span className="mt-0.5 hidden text-[9px] text-slate-400 sm:block">{sw ? 'Bidhaa inayozungumziwa' : 'Product being discussed'}</span></span>
+      <section className={styles.productContext + " shrink-0 border-b border-slate-100 bg-slate-50/70 px-3 py-1.5 sm:px-5"}>
+        <Link className="flex min-h-12 items-center gap-2 rounded-xl border border-slate-200 bg-white p-1.5 transition hover:border-[#b7e4d8]" href={conversation.listingId ? `/listing/${conversation.listingId}` : `/wanted/${conversation.wantedProductId}`}>
+          {conversation.listingImage ? <Image alt={conversation.listingTitle} className="size-10 shrink-0 rounded-lg bg-slate-50 object-cover" height={40} src={conversation.listingImage} unoptimized width={40} /> : <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-[#008069]"><Package className="size-4" /></span>}
+          <span className="flex min-w-0 flex-1 items-center justify-between gap-3">
+            <span className="min-w-0 truncate text-[11px] font-extrabold text-slate-900 sm:text-xs">{conversation.listingTitle}</span>
+            <span className="shrink-0 text-[11px] font-black text-[#008069]">TSh {conversation.listingPriceTsh.toLocaleString('en-TZ')}</span>
+          </span>
           <span className={`shrink-0 rounded-full px-2.5 py-1.5 text-[8px] font-black tracking-wide ${conversation.listingStatus === 'sold' ? 'bg-slate-100 text-slate-500' : conversation.listingReserved ? 'bg-amber-50 text-amber-700' : conversation.listingStatus === 'published' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>{statusLabel}</span>
         </Link>
         {Boolean(conversation.listingId) && !conversation.isWanted && !conversation.isBuyer && conversation.listingStatus === 'published' && (
@@ -938,20 +941,20 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
       </section>
 
       {!conversation.isWanted && conversation.listingId && conversation.listingStatus === 'sold' && (
-        <section className="shrink-0 border-b border-emerald-100 bg-emerald-50/70 px-3 py-3 sm:px-5">
+        <section className={styles.reviewStrip + " shrink-0 border-b border-emerald-100 bg-emerald-50/70 px-3 py-1 sm:px-5"}>
           {conversation.isBuyer
             ? conversation.hasReviewed
-              ? <div className="rounded-xl border border-emerald-200 bg-white px-3 py-3 text-xs font-bold text-emerald-800">{sw ? '✓ Tayari umetuma tathmini yako kwa muuzaji. Asante!' : '✓ You have already reviewed this seller. Thank you!'}</div>
+              ? <div className="rounded-lg border border-emerald-200 bg-white px-3 py-1.5 text-[11px] font-bold text-emerald-800">{sw ? '✓ Tayari umetuma tathmini yako kwa muuzaji. Asante!' : '✓ You have already reviewed this seller. Thank you!'}</div>
               : <SellerReviewForm username={conversation.sellerUsername} listingId={conversation.listingId} listingTitle={conversation.listingTitle} />
-            : <div className="rounded-xl border border-emerald-200 bg-white px-3 py-3">
-                <p className="text-xs font-extrabold text-emerald-900">{sw ? 'Bidhaa imewekewa alama ya kuuzwa' : 'Item marked as sold'}</p>
-                <p className="mt-1 text-[10px] leading-4 text-emerald-800">{sw ? 'Mnunuzi anaweza sasa kutoa tathmini yake ya muuzaji ndani ya mazungumzo haya.' : 'The buyer can now leave a seller review directly in this conversation.'}</p>
+            : <div className="rounded-lg border border-emerald-200 bg-white px-3 py-1.5">
+                <p className="text-[11px] font-extrabold text-emerald-900">{sw ? 'Bidhaa imewekewa alama ya kuuzwa' : 'Item marked as sold'}</p>
+                <p className="text-[9px] leading-3 text-emerald-800">{sw ? 'Mnunuzi anaweza sasa kutoa tathmini yake ya muuzaji ndani ya mazungumzo haya.' : 'The buyer can now leave a seller review directly in this conversation.'}</p>
               </div>}
         </section>
       )}
 
-      <details className="chat-tools-disclosure shrink-0 border-b border-slate-100 bg-white">
-        <summary className="flex min-h-10 cursor-pointer items-center gap-2 px-4 py-2 text-[11px] font-extrabold text-slate-700">
+      <details className={styles.transactionTools + " chat-tools-disclosure shrink-0 border-b border-slate-100 bg-white"}>
+        <summary className="flex min-h-9 cursor-pointer items-center gap-2 px-4 py-1 text-[11px] font-extrabold text-slate-700">
           <HandshakeIcon />
           <span className="min-w-0 flex-1">{sw ? 'Muamala na majadiliano ya bei' : 'Transaction & price offers'}</span>
           <span className="text-[9px] font-bold text-[#008069]">{sw ? 'Fungua' : 'Open'}</span>
@@ -979,14 +982,14 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
       )}
       <section
         aria-live="polite"
-        className={styles.messageCanvas + " min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5 sm:px-8 sm:py-7 lg:px-10"}
+        className={styles.messageCanvas + " min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4 sm:px-5 sm:py-5 lg:px-6"}
         onScroll={(event) => {
           const panel = event.currentTarget;
           wasAtBottom.current = panel.scrollHeight - panel.scrollTop - panel.clientHeight < 120;
         }}
         ref={messagesPanelRef}
       >
-        <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-3 sm:gap-4">
+        <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-3 sm:gap-4">
         <div className="mx-auto mb-1 max-w-xl rounded-xl border border-blue-100 bg-blue-50/80 px-4 py-2.5 text-center text-[10px] leading-4 text-blue-800">{sw ? 'Kabla ya kulipa, kagua bidhaa na kutana sehemu salama ya wazi.' : 'Inspect the item before paying and meet in a safe public place.'}</div>
         {conversation.counterpartTyping && <div className="mx-auto w-fit rounded-full bg-white/90 px-3 py-1 text-[10px] font-semibold text-slate-500 shadow-sm">{sw ? "Anaandika…" : "Typing…"}</div>}
         {visibleMessages.length === 0 && searchTerm.trim() && <p className="py-6 text-center text-xs text-slate-500">{sw ? "Hakuna ujumbe unaolingana na utafutaji." : "No messages match your search."}</p>}
@@ -1011,7 +1014,7 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
                       : message.senderUsername.charAt(0)}
                   </Link>
                 )}
-                <article className={`max-w-[88%] rounded-[20px] px-4 py-3.5 shadow-sm sm:max-w-[82%] xl:max-w-[78%] 2xl:max-w-[76%] ${own ? 'rounded-br-md bg-[#d9fdd3] text-[#111b21]' : 'rounded-bl-md border border-slate-200/90 bg-white text-slate-800'}`}>
+                <article className={`max-w-[88%] rounded-[20px] px-4 py-3.5 shadow-sm sm:max-w-[86%] xl:max-w-[80%] 2xl:max-w-[76%] ${own ? 'rounded-br-md bg-[#d9fdd3] text-[#111b21]' : 'rounded-bl-md border border-slate-200/90 bg-white text-slate-800'}`}>
                   {message.replyToBody && (
                     <div className="mb-2 rounded-lg border-l-2 border-[#c28a12] bg-black/5 px-2.5 py-1.5 text-[10px] text-slate-600">
                       <span className="block font-extrabold">{sw ? 'Umejibu ujumbe' : 'Replying to'}</span>
