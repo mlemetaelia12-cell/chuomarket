@@ -13,6 +13,8 @@ type Props = {
 type AssistResult = {
   searchQuery?: string;
   category?: string | null;
+  minPriceTsh?: number | null;
+  maxPriceTsh?: number | null;
   error?: string;
 };
 
@@ -59,6 +61,8 @@ export function IntelligentProductSearch({ category, locale, university }: Props
         ? result.category
         : category;
       if (nextCategory) params.set('category', nextCategory);
+      if (typeof result.minPriceTsh === 'number') params.set('min', String(result.minPriceTsh));
+      if (typeof result.maxPriceTsh === 'number') params.set('max', String(result.maxPriceTsh));
       if (university) params.set('university', university);
       router.push(`/?${params.toString()}`);
     } catch (searchError) {
