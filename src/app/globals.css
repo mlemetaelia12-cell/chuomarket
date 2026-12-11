@@ -1370,3 +1370,34 @@ html[data-theme="dark"] :is(
     box-shadow: none !important;
   }
 }
+
+
+/* =========================================================
+   CHAT INBOX DARK MODE — keep row hover and text contrast aligned.
+   ========================================================= */
+html[data-theme="dark"] body.messages-inbox-open .messages-inbox-root {
+  background-color: #101d30 !important;
+  color: #edf3fb !important;
+}
+
+html[data-theme="dark"] body.messages-inbox-open .messages-inbox-header {
+  background-color: #101d30 !important;
+  border-color: #29384c !important;
+}
+
+html[data-theme="dark"] body.messages-inbox-open .messages-inbox-row {
+  background-color: #101d30 !important;
+  border-color: #29384c !important;
+}
+
+html[data-theme="dark"] body.messages-inbox-open .messages-inbox-row:hover {
+  background-color: #20334b !important;
+}
+
+html[data-theme="dark"] body.messages-inbox-open .messages-inbox-name {
+  color: #f1f5fb !important;
+}
+
+html[data-theme="dark"] body.messages-inbox-open .messages-inbox-preview {
+  color: #b8c6d8 !important;
+}
