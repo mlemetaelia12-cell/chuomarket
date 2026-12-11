@@ -2,7 +2,6 @@ import { sql } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 
 import { db } from '@/db';
-import { aiUsageEvents } from '@/db/schema';
 
 export const dynamic = 'force-dynamic';
 
