@@ -14,6 +14,7 @@ import { db } from '@/db';
 import { favorites, launchOfferCampaigns, launchOfferEnrollments, listings } from '@/db/schema';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
 import { BrowseFilters } from '@/components/browse/browse-filters';
+import { IntelligentProductSearch } from '@/components/browse/intelligent-product-search';
 import { ListingCard } from '@/components/browse/listing-card';
 import { Link } from '@/i18n/navigation';
 import { universities } from '@/data/universities';
@@ -423,6 +424,11 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
           minPrice={params.min ?? ''}
           search={search}
           sort={sort}
+          university={selectedUniversity?.slug ?? ''}
+        />
+        <IntelligentProductSearch
+          category={category}
+          locale={isSwahili ? 'sw' : 'en'}
           university={selectedUniversity?.slug ?? ''}
         />
       </section>

@@ -16,7 +16,7 @@ import {
   UploadCloud,
 } from 'lucide-react';
 import { useRouter } from '@/i18n/navigation';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 
 type ListingDraft = {
   id?: string;
@@ -91,6 +91,7 @@ type Props = {
 
 export function ListingEditor({ initial }: Props) {
   const t = useTranslations('Listings');
+  const locale = useLocale();
   const router = useRouter();
 
   const [title, setTitle] = useState(initial?.title ?? '');
@@ -112,6 +113,8 @@ export function ListingEditor({ initial }: Props) {
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [aiBusy, setAiBusy] = useState<'generate_listing' | 'improve_title' | 'improve_description' | null>(null);
+  const [aiNotice, setAiNotice] = useState('');
 
   const inputClass =
     'w-full rounded-2xl border border-divider bg-slate-50 px-4 py-3.5 text-sm text-ink outline-none transition placeholder:text-slate-400 focus:border-violet focus:bg-white focus:ring-4 focus:ring-violet/10';
@@ -123,6 +126,62 @@ export function ListingEditor({ initial }: Props) {
     price && Number(price) > 0
       ? Number(price).toLocaleString()
       : '—';
+
+
+  async function runAiAssist(action: 'generate_listing' | 'improve_title' | 'improve_description') {
+    if (busy || aiBusy) return;
+    setBusy(true);
+    setAiBusy(action);
+    setAiNotice('');
+    setError('');
+
+    try {
+      const response = await fetch('/api/intelligence/product-assistant', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action,
+          title,
+          description,
+          category,
+          condition,
+          priceTsh: price && Number.isFinite(Number(price)) ? Number(price) : null,
+          locale: locale === 'sw' ? 'sw' : 'en',
+        }),
+      });
+      const result = await response.json().catch(() => ({})) as {
+        title?: string;
+        description?: string;
+        error?: string;
+      };
+
+      if (!response.ok) {
+        throw new Error(result.error ?? 'ai_error');
+      }
+
+      if ((action === 'generate_listing' || action === 'improve_title') && result.title) {
+        setTitle(result.title);
+      }
+      if ((action === 'generate_listing' || action === 'improve_description') && result.description) {
+        setDescription(result.description);
+      }
+      setAiNotice(t('aiApplied'));
+    } catch (assistError) {
+      const code = assistError instanceof Error ? assistError.message : 'ai_error';
+      if (code === 'ai_not_configured') {
+        setAiNotice(t('aiNotConfigured'));
+      } else if (code === 'rate_limited' || code === 'ai_rate_limited') {
+        setAiNotice(t('aiRateLimited'));
+      } else if (code === 'unauthorized' || code === 'terms_required') {
+        setAiNotice(t('aiLoginRequired'));
+      } else {
+        setAiNotice(t('aiError'));
+      }
+    } finally {
+      setBusy(false);
+      setAiBusy(null);
+    }
+  }
 
   async function addFiles(files: FileList | null) {
     if (!files || files.length === 0) {
@@ -218,7 +277,7 @@ export function ListingEditor({ initial }: Props) {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (busy) {
+    if (busy || aiBusy) {
       return;
     }
 
@@ -463,6 +522,50 @@ export function ListingEditor({ initial }: Props) {
                   {description.length}/5000
                 </p>
               </div>
+
+
+              <section className="rounded-2xl border border-violet-200 bg-violet-50/70 p-4 sm:p-5">
+                <div className="flex items-start gap-3">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white text-violet shadow-sm">
+                    <Sparkles className="size-5" />
+                  </span>
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-extrabold text-violet-950">{t('aiEngineTitle')}</h3>
+                    <p className="mt-1 text-xs leading-5 text-violet-900/75">{t('aiEngineDescription')}</p>
+                  </div>
+                </div>
+                <div className="mt-4 grid gap-2 sm:grid-cols-3">
+                  <button
+                    className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-violet-700 px-3 py-2 text-[11px] font-extrabold text-white transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-60"
+                    disabled={busy}
+                    onClick={() => void runAiAssist('generate_listing')}
+                    type="button"
+                  >
+                    {aiBusy === 'generate_listing' ? <LoaderCircle className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
+                    {aiBusy === 'generate_listing' ? t('aiWorking') : t('aiGenerate')}
+                  </button>
+                  <button
+                    className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-violet-200 bg-white px-3 py-2 text-[11px] font-extrabold text-violet-900 transition hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-60"
+                    disabled={busy}
+                    onClick={() => void runAiAssist('improve_title')}
+                    type="button"
+                  >
+                    {aiBusy === 'improve_title' ? <LoaderCircle className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
+                    {aiBusy === 'improve_title' ? t('aiWorking') : t('aiImproveTitle')}
+                  </button>
+                  <button
+                    className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-violet-200 bg-white px-3 py-2 text-[11px] font-extrabold text-violet-900 transition hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-60"
+                    disabled={busy}
+                    onClick={() => void runAiAssist('improve_description')}
+                    type="button"
+                  >
+                    {aiBusy === 'improve_description' ? <LoaderCircle className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
+                    {aiBusy === 'improve_description' ? t('aiWorking') : t('aiImproveDescription')}
+                  </button>
+                </div>
+                {aiNotice ? <p aria-live="polite" className="mt-3 text-xs font-semibold text-violet-950">{aiNotice}</p> : null}
+              </section>
+
             </section>
 
             {/* Meeting location */}

@@ -138,7 +138,18 @@
       "like_new": "Kama mpya",
       "used": "Imetumika",
       "refurbished": "Imerekebishwa"
-    }
+    },
+    "aiEngineTitle": "ChuoBasket Intelligence Engine",
+    "aiEngineDescription": "Tumia AI kuandaa au kuboresha maelezo ya bidhaa. Kagua mapendekezo yote kabla ya kuhifadhi.",
+    "aiGenerate": "Tengeneza jina + maelezo",
+    "aiImproveTitle": "Boresha jina",
+    "aiImproveDescription": "Boresha maelezo",
+    "aiWorking": "Inachakata…",
+    "aiApplied": "Mapendekezo ya AI yameongezwa. Yakague na uyahariri kabla ya kuhifadhi.",
+    "aiNotConfigured": "AI bado haijawekwa kwenye mazingira haya. Ongeza GROQ_API_KEY kwenye server environment.",
+    "aiRateLimited": "Umefikia kikomo cha matumizi ya AI. Tafadhali jaribu tena baadaye.",
+    "aiLoginRequired": "Ingia na ukubali masharti ya sasa ili kutumia msaada wa kuandaa tangazo.",
+    "aiError": "AI imeshindwa kuandaa pendekezo. Tafadhali jaribu tena."
   },
   "Browse": {
     "eyebrow": "SOKO LA CHUO",

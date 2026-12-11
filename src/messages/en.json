@@ -138,7 +138,18 @@
       "like_new": "Like new",
       "used": "Used",
       "refurbished": "Refurbished"
-    }
+    },
+    "aiEngineTitle": "ChuoBasket Intelligence Engine",
+    "aiEngineDescription": "Use AI to draft or improve product details. Review every suggestion before saving.",
+    "aiGenerate": "Generate title + description",
+    "aiImproveTitle": "Improve title",
+    "aiImproveDescription": "Improve description",
+    "aiWorking": "Working…",
+    "aiApplied": "AI suggestions added. Review and edit them before saving.",
+    "aiNotConfigured": "AI is not configured for this environment yet. Add GROQ_API_KEY to its server environment.",
+    "aiRateLimited": "You have reached the AI usage limit. Please try again later.",
+    "aiLoginRequired": "Sign in and accept the current terms to use listing assistance.",
+    "aiError": "AI could not create a suggestion. Please try again."
   },
   "Browse": {
     "eyebrow": "THE CAMPUS MARKETPLACE",
