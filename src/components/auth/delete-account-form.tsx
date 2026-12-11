@@ -13,7 +13,6 @@ export function DeleteAccountForm() {
   const locale = useLocale();
   const sw = locale === 'sw';
   const router = useRouter();
-  const [googleReauth, setGoogleReauth] = useState(false);
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [method, setMethod] = useState<DeletionMethod>('loading');
@@ -23,7 +22,6 @@ export function DeleteAccountForm() {
 
   useEffect(() => {
     let active = true;
-    setGoogleReauth(new URLSearchParams(window.location.search).get('googleReauth') === '1');
 
     fetch('/api/account/deletion-method', { credentials: 'same-origin', cache: 'no-store' })
       .then(async (response) => {
@@ -62,27 +60,14 @@ export function DeleteAccountForm() {
     setError('');
 
     try {
-      if (method === 'google' && !googleReauth) {
-        const callbackUrl = new URL(window.location.href);
-        callbackUrl.searchParams.set('googleReauth', '1');
-        const result = await authClient.signIn.social({
-          provider: 'google',
-          callbackURL: callbackUrl.toString(),
-        });
-
-        if (result.error) {
-          setError(sw ? 'Imeshindikana kuthibitisha kupitia Google. Jaribu tena.' : 'Google verification could not be started. Please try again.');
-          setSubmitting(false);
-        }
-        return;
-      }
-
       const result = method === 'password'
         ? await authClient.deleteUser({ password })
         : await authClient.deleteUser();
 
       if (result.error) {
-        setError(sw ? 'Imeshindikana kufuta akaunti. Hakiki uthibitisho kisha ujaribu tena.' : 'Account deletion failed. Please verify your identity and try again.');
+        setError(method === 'google'
+          ? (sw ? 'Login yako ya Google imepitwa na muda wa uthibitisho. Toka kwenye akaunti, ingia tena kwa Google, kisha ujaribu kufuta tena.' : 'Your Google sign-in is no longer recent enough. Sign out, sign in again with Google, then retry account deletion.')
+          : (sw ? 'Imeshindikana kufuta akaunti. Hakiki nenosiri kisha ujaribu tena.' : 'Account deletion failed. Check your password and try again.'));
         return;
       }
 
@@ -159,9 +144,7 @@ export function DeleteAccountForm() {
 
               {method === 'google' && (
                 <div className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-xs leading-5 text-sky-900">
-                  {googleReauth
-                    ? (sw ? 'Google imethibitisha utambulisho wako. Andika DELETE kisha uthibitishe kufuta akaunti.' : 'Google has verified your identity. Type DELETE below to confirm account deletion.')
-                    : (sw ? 'Akaunti hii hutumia Google. Utaombwa kuthibitisha tena kupitia Google; huhitaji kuandika password ya Google hapa.' : 'This account uses Google. You will be asked to verify again through Google; never enter your Google password here.')}
+                  {sw ? 'Akaunti hii hutumia Google, kwa hiyo haina password ya ChuoBasket. Huhitaji kuandika password ya Google hapa. Mfumo utahitaji uwe umeingia Google hivi karibuni; ikiwa login imepitwa na muda, toka kisha ingia tena kwa Google na ujaribu tena.' : 'This account uses Google and has no ChuoBasket password. Never enter your Google password here. The system requires a recent Google sign-in; if your session is too old, sign out, sign in again with Google, and retry.'}
                 </div>
               )}
 
@@ -193,9 +176,7 @@ export function DeleteAccountForm() {
               <button className="min-h-10 rounded-lg bg-[#c62845] px-3 text-xs font-extrabold text-white transition hover:bg-[#a91e38] disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-11 sm:rounded-xl sm:px-4 sm:text-sm" disabled={submitting || !canSubmit} onClick={() => void deleteAccount()} type="button">
                 {submitting
                   ? (sw ? 'Inathibitisha…' : 'Verifying…')
-                  : method === 'google' && !googleReauth
-                    ? (sw ? 'Thibitisha kwa Google' : 'Verify with Google')
-                    : (sw ? 'Futa akaunti' : 'Delete account')}
+                  : (sw ? 'Futa akaunti' : 'Delete account')}
               </button>
             </div>
           </section>
