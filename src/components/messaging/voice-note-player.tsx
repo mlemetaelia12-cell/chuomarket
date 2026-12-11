@@ -47,6 +47,7 @@ export function VoiceNotePlayer({
     setError(false);
     if (audio.paused) {
       try {
+        if (audio.error) audio.load();
         await audio.play();
         setPlaying(true);
       } catch {
