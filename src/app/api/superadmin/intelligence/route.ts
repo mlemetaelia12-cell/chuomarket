@@ -58,17 +58,17 @@ export async function GET(request: Request) {
     db.select({
       provider: aiUsageEvents.provider,
       model: aiUsageEvents.model,
-      calls: sql<number>\`count(*)::int\`,
-      errors: sql<number>\`count(*) FILTER (WHERE \${aiUsageEvents.status} = 'error')::int\`,
-      tokens: sql<number>\`coalesce(sum(\${aiUsageEvents.totalTokens}), 0)::bigint\`,
+      calls: sql<number>`count(*)::int`,
+      errors: sql<number>`count(*) FILTER (WHERE ${aiUsageEvents.status} = 'error')::int`,
+      tokens: sql<number>`coalesce(sum(${aiUsageEvents.totalTokens}), 0)::bigint`,
     }).from(aiUsageEvents).where(sql.raw('created_at >= ' + range))
-      .groupBy(aiUsageEvents.provider, aiUsageEvents.model).orderBy(desc(sql\`count(*)\`)),
+      .groupBy(aiUsageEvents.provider, aiUsageEvents.model).orderBy(desc(sql`count(*)`)),
     db.select({
       feature: aiUsageEvents.feature,
-      calls: sql<number>\`count(*)::int\`,
-      errors: sql<number>\`count(*) FILTER (WHERE \${aiUsageEvents.status} = 'error')::int\`,
+      calls: sql<number>`count(*)::int`,
+      errors: sql<number>`count(*) FILTER (WHERE ${aiUsageEvents.status} = 'error')::int`,
     }).from(aiUsageEvents).where(sql.raw('created_at >= ' + range))
-      .groupBy(aiUsageEvents.feature).orderBy(desc(sql\`count(*)\`)),
+      .groupBy(aiUsageEvents.feature).orderBy(desc(sql`count(*)`)),
     db.execute(sql.raw('SELECT count(*)::int AS total FROM ai_usage_events WHERE ' + where)),
     db.execute(sql.raw('SELECT id, provider, model, feature, status, input_tokens AS "inputTokens", output_tokens AS "outputTokens", total_tokens AS "totalTokens", latency_ms AS "latencyMs", error_code AS "errorCode", created_at AS "createdAt" FROM ai_usage_events WHERE ' + where + ' ORDER BY created_at DESC, id DESC LIMIT ' + pageSize + ' OFFSET ' + offset)),
   ]);
