@@ -124,8 +124,8 @@ export function MessagesInbox({ viewerId }: { viewerId: string }) {
   const unreadTotal = rows.reduce((sum, row) => sum + row.unreadCount, 0);
 
   return (
-    <div className="flex h-full min-h-0 w-full flex-col bg-white">
-      <header className="shrink-0 border-b border-slate-100 px-4 pb-3 pt-[max(0.9rem,env(safe-area-inset-top))] md:px-5 md:pt-5">
+    <div className="messages-inbox-root flex h-full min-h-0 w-full flex-col bg-white text-slate-900 dark:bg-[#101d30] dark:text-slate-100">
+      <header className="messages-inbox-header shrink-0 border-b border-slate-100 bg-white px-4 pb-3 pt-[max(0.9rem,env(safe-area-inset-top))] dark:border-slate-700 dark:bg-[#101d30] md:px-5 md:pt-5">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[#c28a12]">CHUOBASKET</p>
@@ -195,7 +195,7 @@ export function MessagesInbox({ viewerId }: { viewerId: string }) {
         ) : visible.length ? (
           <div className="divide-y divide-slate-100">
             {visible.map((row) => (
-              <div className="relative flex min-h-[76px] items-center border-b border-slate-50 pr-2 transition hover:bg-[#f7f9fc]" key={row.id}>
+              <div className="messages-inbox-row relative flex min-h-[76px] items-center border-b border-slate-50 pr-2 transition hover:bg-[#f7f9fc] dark:border-slate-700 dark:hover:bg-[#20334b]" key={row.id}>
                 <Link aria-label={sw ? 'Angalia wasifu wa muuzaji' : 'View seller profile'} className="relative ml-4 flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#102d5b] to-[#31588a] text-base font-black uppercase text-white focus-visible:outline-none md:ml-5" href={'/seller/' + encodeURIComponent(row.counterpartUsername)} title={sw ? 'Fungua wasifu wa muuzaji' : 'Open seller profile'}>
                   {row.counterpartProfileImageUrl
                     ? <Image alt="" className="size-full object-cover" height={48} src={row.counterpartProfileImageUrl} unoptimized width={48} />
@@ -206,7 +206,7 @@ export function MessagesInbox({ viewerId }: { viewerId: string }) {
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center justify-between gap-2">
                       <span className="flex min-w-0 items-center gap-1.5">
-                        <span className="truncate text-[13px] font-extrabold text-slate-900">@{row.counterpartUsername}</span>
+                        <span className="messages-inbox-name truncate text-[13px] font-extrabold text-slate-900 dark:text-slate-100">@{row.counterpartUsername}</span>
                         {row.counterpartUniversity && <span className="shrink-0 text-[9px] font-semibold text-slate-400">{row.counterpartUniversity}</span>}
                         {row.isPinned && <Pin className="size-3 shrink-0 text-[#c28a12]" />}
                         {row.isMuted && <BellOff className="size-3 shrink-0 text-slate-400" />}
@@ -214,7 +214,7 @@ export function MessagesInbox({ viewerId }: { viewerId: string }) {
                       <span className={'shrink-0 text-[10px] ' + (row.unreadCount > 0 ? 'font-bold text-[#c28a12]' : 'text-slate-400')}>{formatChatTime(row.lastMessageAt ?? row.updatedAt, locale)}</span>
                     </span>
                     <span className="mt-1 flex items-center justify-between gap-2">
-                      <span className={'min-w-0 truncate text-xs ' + (row.unreadCount > 0 ? 'font-semibold text-slate-700' : 'text-slate-500')}>
+                      <span className={'messages-inbox-preview min-w-0 truncate text-xs ' + (row.unreadCount > 0 ? 'font-semibold text-slate-700 dark:text-slate-200' : 'text-slate-500 dark:text-slate-300')}>
                         {row.lastMessage || (sw ? 'Mazungumzo yameanza' : 'Conversation started')}
                       </span>
                       {row.unreadCount > 0 && <span className="flex min-w-5 shrink-0 items-center justify-center rounded-full bg-[#d94b86] px-1.5 py-1 text-[9px] font-black text-white">{row.unreadCount}</span>}
@@ -222,7 +222,7 @@ export function MessagesInbox({ viewerId }: { viewerId: string }) {
                   </span>
                 </Link>
                 <div className="relative shrink-0">
-                  <button aria-label={sw ? 'Chaguo za chat' : 'Chat options'} aria-expanded={menuId === row.id} className="flex size-9 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700" onClick={() => setMenuId((current) => current === row.id ? null : row.id)} type="button">
+                  <button aria-label={sw ? 'Chaguo za chat' : 'Chat options'} aria-expanded={menuId === row.id} className="flex size-9 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-700 dark:hover:text-slate-100" onClick={() => setMenuId((current) => current === row.id ? null : row.id)} type="button">
                     <MoreVertical className="size-4" />
                   </button>
                   {menuId === row.id && (
