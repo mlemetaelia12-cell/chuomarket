@@ -26,6 +26,8 @@ const outputSchema = z.object({
   description: z.string().trim().min(1).max(1800).optional(),
   searchQuery: z.string().trim().min(1).max(100).optional(),
   category: z.enum(categories).nullable().optional(),
+  minPriceTsh: z.number().int().min(0).max(1_000_000_000).nullable().optional(),
+  maxPriceTsh: z.number().int().min(0).max(1_000_000_000).nullable().optional(),
 });
 
 export class ChuoIntelligenceError extends Error {
@@ -55,7 +57,7 @@ const taskRules: Record<ProductAssistantAction, string> = {
   improve_description:
     'Rewrite only the product description to be clear, readable and helpful. Preserve the meaning and facts. Do not invent specifications, promises or benefits.',
   search_products:
-    'Interpret the user search in the context of products sold by university students in Tanzania. Return a short searchQuery containing one to four high-value product keywords that are likely to appear in listing titles or descriptions. The marketplace contains both Swahili and English text, so translate or retain terms as needed for matching. Return a category only when it is clear from the request; otherwise set category to null.',
+    'Interpret the user search in the context of products sold by university students in Tanzania. Return searchQuery as a short, contiguous product phrase likely to appear in a listing title or description (not a list of unrelated keywords). The marketplace contains Swahili and English text, so translate or retain terms as needed for matching. Return a category only when it is clear; otherwise set category to null. Extract explicit price bounds into minPriceTsh and/or maxPriceTsh in whole Tanzanian shillings. For example, under TSh 500,000 means maxPriceTsh 500000. Never invent a price limit; use null when none was stated.',
 };
 
 export async function runChuoIntelligence(input: ProductAssistantInput) {
