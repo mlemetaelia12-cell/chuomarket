@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocale } from 'next-intl';
 import { Clock3, Monitor, Moon, Sun } from 'lucide-react';
@@ -25,7 +25,7 @@ export function AppearanceControl({ compact = false }: { compact?: boolean }) {
     { mode: 'auto', label: 'Auto', Icon: Clock3 },
   ];
 
-  function updateMenuPosition() {
+  const updateMenuPosition = useCallback(() => {
     const rect = triggerRef.current?.getBoundingClientRect();
     if (!rect) return;
     const width = Math.min(224, Math.max(180, window.innerWidth - 24));
@@ -33,7 +33,7 @@ export function AppearanceControl({ compact = false }: { compact?: boolean }) {
     const left = Math.max(12, Math.min(rect.right - width, window.innerWidth - width - 12));
     const top = Math.max(12, Math.min(rect.bottom + 8, window.innerHeight - estimatedHeight - 12));
     setPosition({ top, left });
-  }
+  }, [preferences.mode]);
 
   function toggleMenu() {
     if (open) {
@@ -63,7 +63,7 @@ export function AppearanceControl({ compact = false }: { compact?: boolean }) {
       window.removeEventListener('scroll', reposition, true);
       window.removeEventListener('keydown', closeOnEscape);
     };
-  }, [open, preferences.mode]);
+  }, [open, updateMenuPosition]);
 
   const menu = open && mounted ? createPortal(
     <>
