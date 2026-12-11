@@ -6,6 +6,7 @@ import { useLocale } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import { ChatPriceNegotiation } from '@/components/messaging/chat-price-negotiation';
 import { AppearanceControl } from '@/components/appearance/appearance-control';
+import styles from './messages-workspace.module.css';
 import { TransactionPanel } from '@/components/transactions/transaction-panel';
 import { SellerReviewForm } from '@/components/sellers/seller-review-form';
 import { VoiceNotePlayer } from '@/components/messaging/voice-note-player';
@@ -826,17 +827,34 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
 
   return (
     <main ref={chatShellRef} className={embedded ? "chat-thread-shell flex h-full min-h-0 w-full flex-col overflow-hidden border-0 bg-white shadow-none" : "chat-thread-shell fixed inset-0 z-[70] mx-auto flex h-[100dvh] min-h-0 w-full max-w-none flex-col overflow-hidden border-0 bg-white shadow-none"}>
-      <header className="relative flex min-h-14 shrink-0 items-center gap-3 border-b border-slate-100 px-3 py-2 sm:px-5">
-        <Link aria-label={sw ? 'Rudi kwenye chats' : 'Back to chats'} className="flex size-9 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100" href="/messages"><ArrowLeft className="size-5" /></Link>
-        <Link aria-label={sw ? 'Fungua wasifu wa muuzaji' : 'Open seller profile'} className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#008069] to-[#00a884] text-sm font-black uppercase text-white" href={'/seller/' + encodeURIComponent(conversation.counterpartUsername)}>
+      <header className={styles.threadHeader + " relative flex min-h-[68px] shrink-0 items-center gap-3 border-b border-slate-100 bg-white/95 px-3 py-3 backdrop-blur sm:gap-4 sm:px-6"}>
+        <Link aria-label={sw ? 'Rudi kwenye chats' : 'Back to chats'} className="flex size-10 shrink-0 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100" href="/messages"><ArrowLeft className="size-5" /></Link>
+        <Link aria-label={sw ? 'Fungua wasifu wa muuzaji' : 'Open seller profile'} className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#008069] to-[#00a884] text-sm font-black uppercase text-white ring-2 ring-emerald-500/10" href={'/seller/' + encodeURIComponent(conversation.counterpartUsername)}>
           {(conversation.buyerId === currentUserId ? conversation.sellerProfileImageUrl : conversation.buyerProfileImageUrl)
-            ? <Image alt="" className="size-full object-cover" height={40} src={(conversation.buyerId === currentUserId ? conversation.sellerProfileImageUrl : conversation.buyerProfileImageUrl)!} unoptimized width={40} />
+            ? <Image alt="" className="size-full object-cover" height={44} src={(conversation.buyerId === currentUserId ? conversation.sellerProfileImageUrl : conversation.buyerProfileImageUrl)!} unoptimized width={44} />
             : conversation.counterpartUsername.charAt(0)}
         </Link>
-        <span className="min-w-0 flex-1"><span className="block truncate text-sm font-extrabold text-slate-900">@{conversation.counterpartUsername}</span><span className="mt-0.5 flex items-center gap-1 text-[10px] text-slate-500"><span className={"size-1.5 rounded-full " + (conversation.counterpartOnline ? "bg-emerald-500" : "bg-slate-300")} />{conversation.counterpartTyping ? (sw ? "Anaandika…" : "Typing…") : conversation.counterpartOnline ? (sw ? "Yupo mtandaoni" : "Online") : conversation.counterpartLastSeenAt ? (sw ? "Mara ya mwisho " : "Last seen ") + new Date(conversation.counterpartLastSeenAt).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" }) : (sw ? "Mazungumzo ya faragha" : "Private conversation")}</span></span>
-        <AppearanceControl compact />
-        <Link aria-label={sw ? 'Rudi ChuoBasket' : 'Exit to ChuoBasket'} className="flex size-9 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100" href="/"><House className="size-4" /></Link>
-        <button aria-label={sw ? 'Chaguo zaidi' : 'More options'} aria-expanded={menuOpen} className="flex size-9 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100" onClick={() => setMenuOpen((open) => !open)} type="button"><MoreHorizontal className="size-5" /></button>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-extrabold text-slate-900 sm:text-[15px]">@{conversation.counterpartUsername}</span>
+          <span aria-live="polite" className="mt-1 flex min-w-0 items-center gap-1.5 text-[11px] text-slate-500">
+            <span className={"size-2 shrink-0 rounded-full " + (conversation.counterpartOnline ? "bg-emerald-500 shadow-[0_0_0_3px_rgba(16,185,129,.12)]" : "bg-slate-300")} />
+            <span className="truncate">
+              {conversation.counterpartTyping
+                ? (sw ? "Anaandika…" : "Typing…")
+                : conversation.counterpartOnline
+                  ? (sw ? "Yupo mtandaoni" : "Online")
+                  : conversation.counterpartLastSeenAt
+                    ? (sw ? "Mara ya mwisho " : "Last seen ") + new Date(conversation.counterpartLastSeenAt).toLocaleString(locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
+                    : (sw ? "Mazungumzo ya faragha" : "Private conversation")}
+            </span>
+          </span>
+        </span>
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+          <button aria-label={sw ? "Tafuta ujumbe" : "Search messages"} aria-expanded={searchOpen} className="flex size-10 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100 hover:text-[#008069]" onClick={() => setSearchOpen((open) => !open)} title={sw ? "Tafuta kwenye chat" : "Search this chat"} type="button"><Search className="size-[18px]" /></button>
+          <AppearanceControl compact />
+          <Link aria-label={sw ? 'Rudi ChuoBasket' : 'Exit to ChuoBasket'} className="flex size-10 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100" href="/"><House className="size-4" /></Link>
+          <button aria-label={sw ? 'Chaguo zaidi' : 'More options'} aria-expanded={menuOpen} className="flex size-10 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100" onClick={() => setMenuOpen((open) => !open)} title={sw ? "Chaguo zaidi" : "More options"} type="button"><MoreHorizontal className="size-5" /></button>
+        </div>
         {menuOpen && (
           <div className="absolute right-3 top-full z-40 mt-2 w-56 overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-2xl">
             <Link className="block rounded-xl px-3 py-3 text-xs font-extrabold text-slate-800 transition hover:bg-pink-50 hover:text-pink-700" href="/trust" onClick={() => setMenuOpen(false)}>
@@ -961,14 +979,15 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
       )}
       <section
         aria-live="polite"
-        className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain bg-[#efeae2] px-3 py-3 sm:px-6 sm:py-5"
+        className={styles.messageCanvas + " min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5 sm:px-8 sm:py-7 lg:px-10"}
         onScroll={(event) => {
           const panel = event.currentTarget;
           wasAtBottom.current = panel.scrollHeight - panel.scrollTop - panel.clientHeight < 120;
         }}
         ref={messagesPanelRef}
       >
-        <div className="mx-auto mb-4 max-w-sm rounded-xl border border-blue-100 bg-blue-50/80 px-3 py-2 text-center text-[10px] leading-4 text-blue-800">{sw ? 'Kabla ya kulipa, kagua bidhaa na kutana sehemu salama ya wazi.' : 'Inspect the item before paying and meet in a safe public place.'}</div>
+        <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-3 sm:gap-4">
+        <div className="mx-auto mb-1 max-w-xl rounded-xl border border-blue-100 bg-blue-50/80 px-4 py-2.5 text-center text-[10px] leading-4 text-blue-800">{sw ? 'Kabla ya kulipa, kagua bidhaa na kutana sehemu salama ya wazi.' : 'Inspect the item before paying and meet in a safe public place.'}</div>
         {conversation.counterpartTyping && <div className="mx-auto w-fit rounded-full bg-white/90 px-3 py-1 text-[10px] font-semibold text-slate-500 shadow-sm">{sw ? "Anaandika…" : "Typing…"}</div>}
         {visibleMessages.length === 0 && searchTerm.trim() && <p className="py-6 text-center text-xs text-slate-500">{sw ? "Hakuna ujumbe unaolingana na utafutaji." : "No messages match your search."}</p>}
         {visibleMessages.map((message, index) => {
@@ -992,7 +1011,7 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
                       : message.senderUsername.charAt(0)}
                   </Link>
                 )}
-                <article className={`max-w-[86%] rounded-[20px] px-3.5 py-3 shadow-sm sm:max-w-[74%] ${own ? 'rounded-br-md bg-[#d9fdd3] text-[#111b21]' : 'rounded-bl-md border border-slate-200/90 bg-white text-slate-800'}`}>
+                <article className={`max-w-[88%] rounded-[20px] px-4 py-3.5 shadow-sm sm:max-w-[82%] xl:max-w-[78%] 2xl:max-w-[76%] ${own ? 'rounded-br-md bg-[#d9fdd3] text-[#111b21]' : 'rounded-bl-md border border-slate-200/90 bg-white text-slate-800'}`}>
                   {message.replyToBody && (
                     <div className="mb-2 rounded-lg border-l-2 border-[#c28a12] bg-black/5 px-2.5 py-1.5 text-[10px] text-slate-600">
                       <span className="block font-extrabold">{sw ? 'Umejibu ujumbe' : 'Replying to'}</span>
@@ -1008,7 +1027,7 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
                   {message.kind === 'product' ? (
                     <Link className={`block min-w-[180px] rounded-xl p-2.5 ${own ? 'bg-white/10' : 'bg-slate-50'}`} href={message.sharedListingId ? `/listing/${message.sharedListingId}` : '/'}><span className="flex items-center gap-2 text-[10px] font-bold"><Package className="size-3.5" />{sw ? 'Bidhaa iliyoshirikishwa' : 'Shared product'}</span><span className="mt-1 block text-xs font-extrabold">{message.sharedListingTitle || (sw ? 'Bidhaa haipatikani' : 'Product unavailable')}</span>{message.sharedListingPriceTsh !== null && <span className="mt-1 block text-xs font-black">TSh {message.sharedListingPriceTsh.toLocaleString('en-TZ')}</span>}</Link>
                   ) : null}
-                  {message.kind === 'text' && <p className={'whitespace-pre-wrap break-words text-[13px] leading-[1.6] ' + (message.deleted ? 'italic text-slate-400' : '')}>{message.deleted ? (sw ? 'Ujumbe umefutwa' : 'This message was deleted') : message.body}</p>}
+                  {message.kind === 'text' && <p className={'whitespace-pre-wrap break-words text-[14px] leading-[1.65] ' + (message.deleted ? 'italic text-slate-400' : '')}>{message.deleted ? (sw ? 'Ujumbe umefutwa' : 'This message was deleted') : message.body}</p>}
                   <div className={`mt-2 flex items-center justify-end gap-1.5 text-[9px] ${own ? 'text-[#667781]' : 'text-slate-400'}`}>
                     <span>{new Date(message.createdAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}</span>
                     {own && (
@@ -1034,7 +1053,8 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
             </div>
           );
         })}
-        <div className="h-1" />
+        <div className="h-2" />
+        </div>
       </section>
 
       {voiceRecording && (
@@ -1063,7 +1083,7 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
       )}
 
       {error && <p className="shrink-0 border-t border-rose-100 bg-rose-50 px-4 py-2 text-[10px] text-rose-700" role="alert">{error}</p>}
-      <form className="chat-composer shrink-0 border-t border-slate-100 bg-white px-3 pt-2 pb-[max(0.65rem,env(safe-area-inset-bottom))] sm:px-5 sm:py-3" onSubmit={(event) => void submit(event)}>
+      <form className={styles.chatComposer + " chat-composer shrink-0 border-t border-slate-100 bg-white px-3 pt-2 pb-[max(0.65rem,env(safe-area-inset-bottom))] sm:px-5 sm:py-3"} onSubmit={(event) => void submit(event)}>
         {replyingTo && (
           <div className="mb-2 flex items-center gap-2 rounded-xl border-l-2 border-[#c28a12] bg-[#f7f9fc] px-3 py-2">
             <div className="min-w-0 flex-1"><p className="text-[10px] font-extrabold text-[#102d5b]">{sw ? 'Unajibu ujumbe' : 'Replying to message'}</p><p className="truncate text-[11px] text-slate-500">{replyingTo.body || (replyingTo.kind === 'image' ? (sw ? 'Picha' : 'Photo') : replyingTo.kind === 'audio' ? 'Voice note' : 'Shared product')}</p></div>
