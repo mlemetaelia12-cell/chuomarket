@@ -13,7 +13,7 @@ export async function GET(request: Request) {
   }
 
   const deleted = await db.delete(aiUsageEvents)
-    .where(lt(aiUsageEvents.createdAt, sql`now() - interval '90 days'>)
+    .where(lt(aiUsageEvents.createdAt, sql`now() - interval '90 days')`)
     .returning({ id: aiUsageEvents.id });
 
   return NextResponse.json({
