@@ -15,13 +15,6 @@ type UsageData = {
 };
 
 const fmt = (n: number) => n.toLocaleString('en-TZ');
-const features: Record<string, [string, string]> = {
-  generate_listing: ['Generate listing', 'Tengeneza tangazo'],
-  improve_title: ['Improve title', 'Boresha jina'],
-  improve_description: ['Improve description', 'Boresha maelezo'],
-  search_products: ['AI product search', 'Utafutaji wa bidhaa'],
-};
-
 export function IntelligenceUsagePanel() {
   const locale = useLocale();
   const sw = locale === 'sw';
