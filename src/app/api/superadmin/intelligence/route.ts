@@ -36,18 +36,26 @@ export async function GET(request: Request) {
     `),
     period === '24h'
       ? db.execute(sql`
-          SELECT to_char(date_trunc('hour', created_at AT TIME ZONE ${timezone}), 'HH24:00') AS label,
+          SELECT to_char(bucket, 'HH24:00') AS label,
             count(*)::int AS calls, count(*) FILTER (WHERE status = 'error')::int AS errors
-          FROM ai_usage_events WHERE created_at >= ${range}
-          GROUP BY date_trunc('hour', created_at AT TIME ZONE ${timezone})
-          ORDER BY date_trunc('hour', created_at AT TIME ZONE ${timezone})
+          FROM (
+            SELECT date_trunc('hour', created_at AT TIME ZONE ${timezone}) AS bucket, status
+            FROM ai_usage_events
+            WHERE created_at >= ${range}
+          ) AS hourly_events
+          GROUP BY bucket
+          ORDER BY bucket
         `)
       : db.execute(sql`
-          SELECT to_char(date_trunc('day', created_at AT TIME ZONE ${timezone}), 'DD Mon') AS label,
+          SELECT to_char(bucket, 'DD Mon') AS label,
             count(*)::int AS calls, count(*) FILTER (WHERE status = 'error')::int AS errors
-          FROM ai_usage_events WHERE created_at >= ${range}
-          GROUP BY date_trunc('day', created_at AT TIME ZONE ${timezone})
-          ORDER BY date_trunc('day', created_at AT TIME ZONE ${timezone})
+          FROM (
+            SELECT date_trunc('day', created_at AT TIME ZONE ${timezone}) AS bucket, status
+            FROM ai_usage_events
+            WHERE created_at >= ${range}
+          ) AS daily_events
+          GROUP BY bucket
+          ORDER BY bucket
         `),
     db.select({
       provider: aiUsageEvents.provider, model: aiUsageEvents.model,
