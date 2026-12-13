@@ -103,7 +103,7 @@ export async function GET(request: Request) {
         ...(requestedReelId ? [eq(productReels.id, requestedReelId)] : []),
       ))
       .orderBy(desc(productReels.createdAt))
-      .limit(requestedReelId ? 1 : 120);
+      .limit(requestedReelId ? 1 : 160);
 
     // A returning viewer gets unseen videos first. If the viewer has exhausted
     // the catalogue, allow repeats rather than returning an empty feed.
@@ -127,11 +127,11 @@ export async function GET(request: Request) {
     // New-account discovery blend: 40% trending, 35% fresh, 25% exploration.
     // Each viewer gets a different shuffled exploration lane and no duplicate
     // reel IDs in a single response.
-    const lanes = [trending, trending, fresh, discovery, trending, fresh, trending, discovery, fresh, trending, discovery, fresh];
+    const lanes = [trending, trending, fresh, discovery, trending, fresh, trending, discovery, fresh, trending, fresh, discovery, trending, fresh, trending, discovery, fresh, trending, discovery, fresh];
     const used = new Set<string>();
     const selected: typeof pool = [];
     let cursor = 0;
-    while (selected.length < Math.min(12, pool.length) && cursor < lanes.length * 4) {
+    while (selected.length < Math.min(20, pool.length) && cursor < lanes.length * 4) {
       const lane = lanes[cursor % lanes.length];
       const offset = Math.floor(cursor / lanes.length);
       const previous = selected[selected.length - 1];
