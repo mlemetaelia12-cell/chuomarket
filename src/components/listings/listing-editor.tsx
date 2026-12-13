@@ -303,8 +303,8 @@ export function ListingEditor({ initial }: Props) {
           : 'R2 denied permission to store the photo (403). Preview storage permissions need to be checked.');
       } else if (code.startsWith('R2_UPLOAD_FAILED: HTTP')) {
         setError(locale === 'sw'
-          ? `R2 imeshindwa kuhifadhi picha (${code.match(/HTTP \\d+/)?.[0] ?? 'hitilafu'}). Jaribu tena.`
-          : `R2 could not store the photo (${code.match(/HTTP \\d+/)?.[0] ?? 'upload error'}). Please retry.`);
+          ? `R2 imeshindwa kuhifadhi picha (${code.match(/HTTP [0-9]+/)?.[0] ?? 'hitilafu'}). Jaribu tena.`
+          : `R2 could not store the photo (${code.match(/HTTP [0-9]+/)?.[0] ?? 'upload error'}). Please retry.`);
       } else if (code.startsWith('SIGN_FAILED: HTTP 401')) {
         setError(locale === 'sw'
           ? 'Kikao chako kimeisha. Ingia tena kisha ujaribu kupakia picha.'
@@ -315,12 +315,12 @@ export function ListingEditor({ initial }: Props) {
           : 'You have reached the image upload rate limit. Wait a little and try again.');
       } else if (code.startsWith('SIGN_FAILED: HTTP 503')) {
         setError(locale === 'sw'
-          ? 'Hifadhi ya picha haijasanidiwa ipasavyo kwenye Preview. Taarifa ya hitilafu: ${code.split(': ').slice(-1)[0]}.'
-          : 'Image storage is not configured correctly in Preview. Error: ${code.split(': ').slice(-1)[0]}.');
+          ? `Hifadhi ya picha haijasanidiwa ipasavyo kwenye Preview. Taarifa ya hitilafu: ${code.split(': ').slice(-1)[0]}.`
+          : `Image storage is not configured correctly in Preview. Error: ${code.split(': ').slice(-1)[0]}.`);
       } else if (code.startsWith('SIGN_FAILED: HTTP')) {
         setError(locale === 'sw'
-          ? `Server imeshindwa kuandaa upakiaji wa picha (${code.match(/HTTP \\d+/)?.[0] ?? 'hitilafu'}).`
-          : `The server could not prepare the image upload (${code.match(/HTTP \\d+/)?.[0] ?? 'server error'}).`);
+          ? `Server imeshindwa kuandaa upakiaji wa picha (${code.match(/HTTP [0-9]+/)?.[0] ?? 'hitilafu'}).`
+          : `The server could not prepare the image upload (${code.match(/HTTP [0-9]+/)?.[0] ?? 'server error'}).`);
       } else {
         setError(t('uploadError'));
       }
