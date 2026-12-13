@@ -111,7 +111,7 @@ export async function GET(request: Request) {
     };
     const trending = [...pool].sort((a, b) => {
       const scoreA = (Number(a.likeCount) * 4 + Number(a.viewCount) + Number(a.watchTimeMs) / 1000 - Number(a.skipCount) * 2) * personalizedBoost(a);
-      const scoreB = (Number(b.likeCount) * 4 + Number(b.viewCount)) * personalizedBoost(b);
+      const scoreB = (Number(b.likeCount) * 4 + Number(b.viewCount) + Number(b.watchTimeMs) / 1000 - Number(b.skipCount) * 2) * personalizedBoost(b);
       return scoreB - scoreA || b.createdAt.getTime() - a.createdAt.getTime();
     });
     const fresh = [...pool].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
