@@ -15,7 +15,7 @@ import {
   users,
   listings,
 } from '@/db/schema';
-import { enforceUserRateLimit } from '@/lib/rate-limit';
+import { enforceRateLimit, enforceUserRateLimit } from '@/lib/rate-limit';
 import { hasAcceptedCurrentLegalTerms } from '@/lib/legal';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
 
@@ -153,6 +153,9 @@ export async function POST(request: Request, context: RouteContext) {
   }
 
   if (parsed.data.action === 'view') {
+    if (!(await enforceRateLimit(request, 'reel-view', 120, 60))) {
+      return NextResponse.json({ error: 'rate_limited' }, { status: 429 });
+    }
     const viewer = await requireMarketplaceUser();
     const cookieValue = request.headers.get('cookie')?.split(';')
       .map((part) => part.trim())
