@@ -2042,6 +2042,22 @@ export const productReelViews = pgTable(
   ],
 );
 
+export const productReelFeedback = pgTable(
+  'product_reel_feedback',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    reelId: uuid('reel_id').notNull().references(() => productReels.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    feedbackType: varchar('feedback_type', { length: 32 }).notNull().default('not_interested'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('product_reel_feedback_user_reel_unique').on(t.userId, t.reelId),
+    index('product_reel_feedback_user_created_idx').on(t.userId, t.createdAt),
+    check('product_reel_feedback_type_check', sql`${t.feedbackType} IN ('not_interested')`),
+  ],
+);
+
 export const productReelWatchEvents = pgTable(
   'product_reel_watch_events',
   {
