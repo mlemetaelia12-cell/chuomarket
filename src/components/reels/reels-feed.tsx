@@ -139,7 +139,7 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
 
   const videoRefs = useRef(new Map<string, HTMLVideoElement>());
   const feedRef = useRef<HTMLDivElement>(null);
-  const viewedRef = useRef(new Set<string>());
+  const viewedRef = useRef(new Map<string, number>());
   const localVideoUrl = useMemo(
     () => (videoFile ? URL.createObjectURL(videoFile) : ''),
     [videoFile],
@@ -249,29 +249,10 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
 
   useEffect(() => {
     if (!activeId) return;
-    if (!viewedRef.current.has(activeId)) {
-      viewedRef.current.add(activeId);
-      void fetch(`/api/reels/${activeId}/engagement`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'view' }),
-      })
-        .then(async (response) => {
-          if (response.ok) {
-            const data = await response.json() as Engagement;
-            setEngagement((current) => ({ ...current, [activeId]: data }));
-          }
-        })
-        .catch(() => undefined);
-    }
-  }, [activeId]);
-
-  useEffect(() => {
-    if (!activeId) return;
     void refreshEngagement(activeId, commentOpen);
     const timer = window.setInterval(() => {
       void refreshEngagement(activeId, commentOpen);
-    }, commentOpen ? 3000 : 4000);
+    }, commentOpen ? 2000 : 3000);
     return () => window.clearInterval(timer);
   }, [activeId, commentOpen, refreshEngagement]);
 
@@ -481,6 +462,34 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
     }
   }
 
+  function registerView(reelId: string) {
+    const now = Date.now();
+    const lastViewedAt = viewedRef.current.get(reelId) ?? 0;
+    if (now - lastViewedAt < 8000) return;
+
+    viewedRef.current.set(reelId, now);
+    window.setTimeout(() => {
+      const video = videoRefs.current.get(reelId);
+      if (!video || video.paused || video.currentTime < 1) {
+        viewedRef.current.delete(reelId);
+        return;
+      }
+
+      void fetch(`/api/reels/${reelId}/engagement`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'view', viewId: crypto.randomUUID() }),
+      })
+        .then(async (response) => {
+          if (response.ok) {
+            const data = await response.json() as Engagement;
+            setEngagement((current) => ({ ...current, [reelId]: data }));
+          }
+        })
+        .catch(() => undefined);
+    }, 1600);
+  }
+
   function togglePause(reelId: string) {
     setPausedIds((current) => {
       const next = new Set(current);
@@ -576,6 +585,7 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
                     playsInline
                     preload={index < 2 ? 'metadata' : 'none'}
                     onClick={() => togglePause(reel.id)}
+                    onPlay={() => registerView(reel.id)}
                     ref={(node) => {
                       if (node) videoRefs.current.set(reel.id, node);
                       else videoRefs.current.delete(reel.id);
