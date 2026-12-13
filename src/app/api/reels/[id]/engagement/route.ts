@@ -248,11 +248,11 @@ export async function POST(request: Request, context: RouteContext) {
       break;
     }
     case 'comment': {
-      const [comment] = await db.insert(productReelComments).values({
+      await db.insert(productReelComments).values({
         reelId: id,
         userId: viewer.id,
         body: parsed.data.body,
-      }).returning({ id: productReelComments.id });
+      });
 
       if (reel.ownerId !== viewer.id) {
         await db.insert(appNotifications).values({
