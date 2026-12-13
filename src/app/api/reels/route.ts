@@ -34,7 +34,6 @@ export async function GET() {
         createdAt: productReels.createdAt,
         listingId: listings.id,
         listingTitle: listings.title,
-        listingDescription: listings.description,
         priceTsh: listings.priceTsh,
         sellerUsername: users.username,
         sellerProfileImageUrl: users.profileImageUrl,
