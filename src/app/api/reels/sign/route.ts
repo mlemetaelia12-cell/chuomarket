@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { PutObjectCommand } from '@aws-sdk/client-s3';
+import { ListObjectsV2Command, PutObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { and, eq } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
@@ -13,6 +13,8 @@ import { hasAcceptedCurrentLegalTerms } from '@/lib/legal';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
 
 const MAX_VIDEO_BYTES = 15 * 1024 * 1024;
+// Keep a 2 GB account-wide R2 buffer for the existing marketplace media and other buckets.
+const MAX_REELS_STORAGE_BYTES = 8 * 1024 * 1024 * 1024;
 const schema = z.object({
   listingId: z.string().uuid(),
   contentType: z.literal('video/mp4'),
@@ -54,13 +56,40 @@ export async function POST(request: Request) {
   }
 
   try {
+    const client = getR2Client();
+    let reelsBytesUsed = 0;
+    let continuationToken: string | undefined;
+
+    do {
+      const page = await client.send(
+        new ListObjectsV2Command({
+          Bucket: r2Bucket,
+          Prefix: 'reels/',
+          MaxKeys: 1000,
+          ...(continuationToken ? { ContinuationToken: continuationToken } : {}),
+        }),
+      );
+      reelsBytesUsed += (page.Contents ?? []).reduce(
+        (total, object) => total + (object.Size ?? 0),
+        0,
+      );
+      continuationToken = page.NextContinuationToken;
+    } while (continuationToken);
+
+    if (reelsBytesUsed + parsed.data.size > MAX_REELS_STORAGE_BYTES) {
+      return NextResponse.json(
+        { error: 'reels_storage_limit_reached' },
+        { status: 413 },
+      );
+    }
+
     const objectKey = `reels/${user.id}/${randomUUID()}.mp4`;
     const command = new PutObjectCommand({
       Bucket: r2Bucket,
       Key: objectKey,
       ContentType: 'video/mp4',
     });
-    const uploadUrl = await getSignedUrl(getR2Client(), command, {
+    const uploadUrl = await getSignedUrl(client, command, {
       expiresIn: 300,
       signableHeaders: new Set(['content-type']),
     });
