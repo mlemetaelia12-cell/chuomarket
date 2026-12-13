@@ -247,13 +247,12 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
   useEffect(() => {
     videoRefs.current.forEach((video, id) => {
       if (id === activeId && !pausedIds.has(id)) {
-        video.muted = muted;
         void video.play().catch(() => undefined);
       } else {
         video.pause();
       }
     });
-  }, [activeId, muted, pausedIds, visibleReels]);
+  }, [activeId, pausedIds, visibleReels]);
 
   useEffect(() => {
     if (!activeId) return;
@@ -508,6 +507,16 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
     });
   }
 
+  function toggleMute(reelId: string) {
+    const nextMuted = !muted;
+    const video = videoRefs.current.get(reelId);
+
+    // Update the active media element directly in the user's click gesture.
+    // Muting/unmuting must not restart playback or reset the current time.
+    if (video) video.muted = nextMuted;
+    setMuted(nextMuted);
+  }
+
   const savedCount = reels.filter((reel) => engagement[reel.id]?.favorited).length;
 
   return (
@@ -636,7 +645,10 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
                     <button
                       aria-label={muted ? (isSwahili ? 'Washa sauti' : 'Unmute') : (isSwahili ? 'Zima sauti' : 'Mute')}
                       className="flex size-10 items-center justify-center rounded-full border border-white/20 bg-black/35 text-white shadow-lg backdrop-blur-xl transition hover:scale-105 hover:bg-black/55"
-                      onClick={() => setMuted((value) => !value)}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        toggleMute(reel.id);
+                      }}
                       type="button"
                     >
                       {muted ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}
