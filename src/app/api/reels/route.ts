@@ -5,7 +5,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 
 import { db } from '@/db';
-import { listings, productReelLikes, productReelViews, productReelWatchEvents, productReels, universities, userFollows, users } from '@/db/schema';
+import { listings, productReelFeedback, productReelLikes, productReelViews, productReelWatchEvents, productReels, universities, userFollows, users } from '@/db/schema';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
 import { getR2Client, r2Bucket } from '@/lib/r2';
 import { hasAcceptedCurrentLegalTerms } from '@/lib/legal';
@@ -38,7 +38,7 @@ export async function GET(request: Request) {
           .from(productReelViews)
           .where(eq(productReelViews.userId, viewer.id))
       : Promise.resolve([]);
-    const [seenRows, interestRows, watchInterestRows, followingRows] = await Promise.all([
+    const [seenRows, interestRows, watchInterestRows, followingRows, feedbackRows] = await Promise.all([
       seenIdsPromise,
       viewer && !requestedReelId
         ? db.select({ category: listings.category })
@@ -62,10 +62,16 @@ export async function GET(request: Request) {
             .from(userFollows)
             .where(eq(userFollows.followerId, viewer.id))
         : Promise.resolve([]),
+      viewer && !requestedReelId
+        ? db.select({ reelId: productReelFeedback.reelId })
+            .from(productReelFeedback)
+            .where(eq(productReelFeedback.userId, viewer.id))
+        : Promise.resolve([]),
     ]);
     const seenIds = new Set(seenRows.map((row) => row.reelId));
     const likedCategories = new Set([...interestRows, ...watchInterestRows].map((row) => row.category));
     const followedOwners = new Set(followingRows.map((row) => row.ownerId));
+    const notInterestedIds = new Set(feedbackRows.map((row) => row.reelId));
 
     const candidates = await db
       .select({
@@ -101,8 +107,9 @@ export async function GET(request: Request) {
 
     // A returning viewer gets unseen videos first. If the viewer has exhausted
     // the catalogue, allow repeats rather than returning an empty feed.
-    const unseen = requestedReelId ? candidates : candidates.filter((row) => !seenIds.has(row.id));
-    const pool = unseen.length ? unseen : candidates;
+    const eligibleCandidates = requestedReelId ? candidates : candidates.filter((row) => !notInterestedIds.has(row.id));
+    const unseen = requestedReelId ? eligibleCandidates : eligibleCandidates.filter((row) => !seenIds.has(row.id));
+    const pool = unseen.length ? unseen : eligibleCandidates.length ? eligibleCandidates : candidates;
 
     const personalizedBoost = (row: typeof pool[number]) => {
       const categoryBoost = likedCategories.has(row.category) ? 1.35 : 1;
@@ -127,7 +134,11 @@ export async function GET(request: Request) {
     while (selected.length < Math.min(12, pool.length) && cursor < lanes.length * 4) {
       const lane = lanes[cursor % lanes.length];
       const offset = Math.floor(cursor / lanes.length);
-      const row = lane.find((item, index) => index >= offset && !used.has(item.id))
+      const previous = selected[selected.length - 1];
+      const row = lane.find((item, index) => index >= offset && !used.has(item.id)
+          && (!previous || item.ownerId !== previous.ownerId || item.category !== previous.category))
+        ?? lane.find((item) => !used.has(item.id)
+          && (!previous || item.ownerId !== previous.ownerId || item.category !== previous.category))
         ?? lane.find((item) => !used.has(item.id));
       cursor += 1;
       if (!row || used.has(row.id)) continue;
