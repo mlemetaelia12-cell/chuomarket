@@ -25,7 +25,6 @@ import {
   Send,
   Share2,
   ShoppingBag,
-  Sparkles,
   UserRound,
   Volume2,
   VolumeX,
@@ -631,8 +630,6 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
     setMuted(nextMuted);
   }
 
-  const savedCount = reels.filter((reel) => engagement[reel.id]?.favorited).length;
-  const followingCount = reels.filter((reel) => engagement[reel.id]?.following).length;
 
   return (
     <div className="fixed inset-0 z-[70] grid h-[100svh] w-full grid-cols-1 overflow-hidden bg-[#08090e] text-white lg:grid-cols-[220px_minmax(0,1fr)_360px]">
