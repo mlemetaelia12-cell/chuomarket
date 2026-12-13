@@ -225,6 +225,13 @@
       "when": 1797190600000,
       "tag": "0031_reel_engagement",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797198600000,
+      "tag": "0032_reel_comment_interactions",
+      "breakpoints": true
     }
   ]
 }
