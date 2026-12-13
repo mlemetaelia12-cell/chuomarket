@@ -29,8 +29,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'terms_required' }, { status: 428 });
   }
 
-  if (!(await enforceUserRateLimit(request, 'reel-upload-sign', user.id, 2, 8, 86400))) {
-    return NextResponse.json({ error: 'rate_limited' }, { status: 429 });
+  // Signing is only a preparation attempt; failed uploads must not consume the
+  // daily published-video quota. Keep a separate, higher abuse guard here.
+  if (!(await enforceUserRateLimit(request, 'reel-upload-sign-attempt', user.id, 20, 80, 86400))) {
+    return NextResponse.json({ error: 'upload_attempts_limited' }, { status: 429 });
   }
 
   if (!r2Bucket) {
