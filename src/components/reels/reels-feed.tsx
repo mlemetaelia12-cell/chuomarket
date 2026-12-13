@@ -1,8 +1,36 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type SyntheticEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+  type SyntheticEvent,
+} from 'react';
 import { Link, useRouter } from '@/i18n/navigation';
-import { Clapperboard, LoaderCircle, Plus, ShieldCheck, Upload, UserRound, Volume2, VolumeX, X } from 'lucide-react';
+import {
+  ArrowDownToLine,
+  Bookmark,
+  Check,
+  Clapperboard,
+  Heart,
+  LoaderCircle,
+  MessageCircle,
+  MoreHorizontal,
+  Plus,
+  Send,
+  Share2,
+  ShieldCheck,
+  ShoppingBag,
+  Sparkles,
+  UserRound,
+  Volume2,
+  VolumeX,
+  X,
+} from 'lucide-react';
 
 type Reel = {
   id: string;
@@ -15,6 +43,25 @@ type Reel = {
   sellerProfileImageUrl: string | null;
   universityName: string | null;
   videoUrl: string;
+};
+
+type ReelComment = {
+  id: string;
+  body: string;
+  createdAt: string;
+  username: string;
+  profileImageUrl: string | null;
+};
+
+type Engagement = {
+  likeCount: number;
+  viewCount: number;
+  commentCount: number;
+  followerCount: number;
+  liked: boolean;
+  favorited: boolean;
+  following: boolean;
+  comments?: ReelComment[];
 };
 
 type OwnedListing = {
@@ -32,18 +79,54 @@ type Props = {
 const MAX_VIDEO_BYTES = 15 * 1024 * 1024;
 const MAX_DURATION_SECONDS = 60;
 
+const EMPTY_ENGAGEMENT: Engagement = {
+  likeCount: 0,
+  viewCount: 0,
+  commentCount: 0,
+  followerCount: 0,
+  liked: false,
+  favorited: false,
+  following: false,
+  comments: [],
+};
+
 function formatPrice(value: number) {
   return `TSh ${value.toLocaleString('en-US')}`;
+}
+
+function compactCount(value: number) {
+  if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(value >= 10_000_000 ? 0 : 1)}M`;
+  if (value >= 10_000) return `${(value / 1_000).toFixed(0)}K`;
+  if (value >= 1_000) return `${(value / 1_000).toFixed(1)}K`;
+  return String(value);
+}
+
+function relativeTime(value: string, sw: boolean) {
+  const seconds = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 1000));
+  if (seconds < 60) return sw ? 'sasa hivi' : 'just now';
+  if (seconds < 3600) return sw ? `dakika ${Math.floor(seconds / 60)} zilizopita` : `${Math.floor(seconds / 60)}m ago`;
+  if (seconds < 86400) return sw ? `saa ${Math.floor(seconds / 3600)} zilizopita` : `${Math.floor(seconds / 3600)}h ago`;
+  return sw ? `siku ${Math.floor(seconds / 86400)} zilizopita` : `${Math.floor(seconds / 86400)}d ago`;
 }
 
 export function ReelsFeed({ canUpload, locale }: Props) {
   const router = useRouter();
   const isSwahili = locale === 'sw';
   const [reels, setReels] = useState<Reel[]>([]);
+  const [engagement, setEngagement] = useState<Record<string, Engagement>>({});
   const [loading, setLoading] = useState(true);
   const [feedError, setFeedError] = useState('');
   const [activeId, setActiveId] = useState<string | null>(null);
   const [muted, setMuted] = useState(true);
+  const [activeTab, setActiveTab] = useState<'for-you' | 'saved'>('for-you');
+  const [commentOpen, setCommentOpen] = useState(false);
+  const [commentDraft, setCommentDraft] = useState('');
+  const [postingComment, setPostingComment] = useState(false);
+  const [interactionBusy, setInteractionBusy] = useState<string | null>(null);
+  const [downloadBusy, setDownloadBusy] = useState(false);
+  const [shareMessage, setShareMessage] = useState('');
+  const [pausedIds, setPausedIds] = useState<Set<string>>(() => new Set());
+
   const [uploadOpen, setUploadOpen] = useState(false);
   const [ownedListings, setOwnedListings] = useState<OwnedListing[]>([]);
   const [listingId, setListingId] = useState('');
@@ -52,14 +135,39 @@ export function ReelsFeed({ canUpload, locale }: Props) {
   const [durationError, setDurationError] = useState('');
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState('');
-  const [uploadSuccess, setUploadSuccess] = useState('');
   const [listingsLoading, setListingsLoading] = useState(false);
+
   const videoRefs = useRef(new Map<string, HTMLVideoElement>());
   const feedRef = useRef<HTMLDivElement>(null);
+  const viewedRef = useRef(new Set<string>());
   const localVideoUrl = useMemo(
     () => (videoFile ? URL.createObjectURL(videoFile) : ''),
     [videoFile],
   );
+
+  const activeReel = reels.find((reel) => reel.id === activeId) ?? null;
+  const activeStats = activeId ? engagement[activeId] ?? EMPTY_ENGAGEMENT : EMPTY_ENGAGEMENT;
+
+  const visibleReels = useMemo(
+    () => activeTab === 'saved'
+      ? reels.filter((reel) => engagement[reel.id]?.favorited)
+      : reels,
+    [activeTab, engagement, reels],
+  );
+
+  const refreshEngagement = useCallback(async (id: string, includeComments = false) => {
+    try {
+      const response = await fetch(
+        `/api/reels/${id}/engagement${includeComments ? '?comments=1' : ''}`,
+        { cache: 'no-store' },
+      );
+      if (!response.ok) return;
+      const data = await response.json() as Engagement;
+      setEngagement((current) => ({ ...current, [id]: data }));
+    } catch {
+      // Keep the last successful live state on transient network interruptions.
+    }
+  }, []);
 
   const loadFeed = useCallback(async () => {
     setLoading(true);
@@ -68,7 +176,23 @@ export function ReelsFeed({ canUpload, locale }: Props) {
       const response = await fetch('/api/reels', { cache: 'no-store' });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'feed_unavailable');
-      setReels(Array.isArray(data.reels) ? data.reels : []);
+      const rows: Reel[] = Array.isArray(data.reels) ? data.reels : [];
+      setReels(rows);
+      const initial = await Promise.all(
+        rows.map(async (reel) => {
+          try {
+            const result = await fetch(`/api/reels/${reel.id}/engagement`, { cache: 'no-store' });
+            if (!result.ok) return null;
+            return [reel.id, await result.json() as Engagement] as const;
+          } catch {
+            return null;
+          }
+        }),
+      );
+      setEngagement((current) => ({
+        ...current,
+        ...Object.fromEntries(initial.filter((item): item is readonly [string, Engagement] => item !== null)),
+      }));
     } catch {
       setFeedError(
         isSwahili
@@ -85,7 +209,7 @@ export function ReelsFeed({ canUpload, locale }: Props) {
   }, [loadFeed]);
 
   useEffect(() => {
-    if (!feedRef.current || reels.length === 0) return;
+    if (!feedRef.current || visibleReels.length === 0) return;
     const root = feedRef.current;
     const observer = new IntersectionObserver(
       (entries) => {
@@ -97,21 +221,48 @@ export function ReelsFeed({ canUpload, locale }: Props) {
       },
       { root, threshold: [0.35, 0.6, 0.8] },
     );
-
     root.querySelectorAll<HTMLElement>('[data-reel-id]').forEach((element) => observer.observe(element));
     return () => observer.disconnect();
-  }, [reels]);
+  }, [visibleReels]);
 
   useEffect(() => {
     videoRefs.current.forEach((video, id) => {
-      if (id === activeId) {
+      if (id === activeId && !pausedIds.has(id)) {
         video.muted = muted;
         void video.play().catch(() => undefined);
       } else {
         video.pause();
       }
     });
-  }, [activeId, muted, reels]);
+  }, [activeId, muted, pausedIds, visibleReels]);
+
+  useEffect(() => {
+    if (!activeId) return;
+    if (!viewedRef.current.has(activeId)) {
+      viewedRef.current.add(activeId);
+      void fetch(`/api/reels/${activeId}/engagement`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'view' }),
+      })
+        .then(async (response) => {
+          if (response.ok) {
+            const data = await response.json() as Engagement;
+            setEngagement((current) => ({ ...current, [activeId]: data }));
+          }
+        })
+        .catch(() => undefined);
+    }
+  }, [activeId]);
+
+  useEffect(() => {
+    if (!activeId) return;
+    void refreshEngagement(activeId, commentOpen);
+    const timer = window.setInterval(() => {
+      void refreshEngagement(activeId, commentOpen);
+    }, commentOpen ? 3000 : 4000);
+    return () => window.clearInterval(timer);
+  }, [activeId, commentOpen, refreshEngagement]);
 
   useEffect(() => {
     return () => {
@@ -126,7 +277,6 @@ export function ReelsFeed({ canUpload, locale }: Props) {
     }
     setUploadOpen(true);
     setUploadError('');
-    setUploadSuccess('');
     setListingsLoading(true);
     try {
       const response = await fetch('/api/listings', { cache: 'no-store' });
@@ -185,17 +335,12 @@ export function ReelsFeed({ canUpload, locale }: Props) {
     if (!videoFile || !listingId || uploading) return;
     setUploading(true);
     setUploadError('');
-    setUploadSuccess('');
 
     try {
       const signedResponse = await fetch('/api/reels/sign', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          listingId,
-          contentType: 'video/mp4',
-          size: videoFile.size,
-        }),
+        body: JSON.stringify({ listingId, contentType: 'video/mp4', size: videoFile.size }),
       });
       const signed = await signedResponse.json();
       if (!signedResponse.ok) throw new Error(signed.error || 'upload_signing_failed');
@@ -210,19 +355,15 @@ export function ReelsFeed({ canUpload, locale }: Props) {
       const savedResponse = await fetch('/api/reels', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          listingId,
-          objectKey: signed.objectKey,
-          caption: caption.trim(),
-        }),
+        body: JSON.stringify({ listingId, objectKey: signed.objectKey, caption: caption.trim() }),
       });
       const saved = await savedResponse.json();
       if (!savedResponse.ok) throw new Error(saved.error || 'reel_save_failed');
 
-      setUploadSuccess(isSwahili ? 'Video imechapishwa!' : 'Your video is published!');
       setVideoFile(null);
       setCaption('');
       setUploadOpen(false);
+      setActiveTab('for-you');
       await loadFeed();
       feedRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (error) {
@@ -242,152 +383,394 @@ export function ReelsFeed({ canUpload, locale }: Props) {
     }
   }
 
+  async function sendInteraction(action: 'like' | 'favorite' | 'follow', reel: Reel) {
+    if (!canUpload) {
+      router.push('/login');
+      return;
+    }
+    if (interactionBusy) return;
+    setInteractionBusy(`${reel.id}:${action}`);
+    try {
+      const response = await fetch(`/api/reels/${reel.id}/engagement`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        if (response.status === 401 || response.status === 428) router.push('/login');
+        throw new Error(data.error || 'interaction_failed');
+      }
+      setEngagement((current) => ({ ...current, [reel.id]: data as Engagement }));
+    } catch {
+      void refreshEngagement(reel.id, commentOpen && reel.id === activeId);
+    } finally {
+      setInteractionBusy(null);
+    }
+  }
+
+  async function postComment(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!activeReel || !commentDraft.trim() || postingComment) return;
+    if (!canUpload) {
+      router.push('/login');
+      return;
+    }
+    setPostingComment(true);
+    try {
+      const response = await fetch(`/api/reels/${activeReel.id}/engagement`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'comment', body: commentDraft.trim() }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'comment_failed');
+      setEngagement((current) => ({ ...current, [activeReel.id]: data as Engagement }));
+      setCommentDraft('');
+    } catch {
+      // Retain the draft so the user can retry.
+    } finally {
+      setPostingComment(false);
+    }
+  }
+
+  async function shareReel(reel: Reel) {
+    const url = `${window.location.origin}/${locale}/reels?reel=${reel.id}`;
+    const shareData = {
+      title: `ChuoBasket Reels — ${reel.listingTitle}`,
+      text: isSwahili ? `Angalia bidhaa hii kwenye ChuoBasket: ${reel.listingTitle}` : `Check out this product on ChuoBasket: ${reel.listingTitle}`,
+      url,
+    };
+    try {
+      if (navigator.share) {
+        await navigator.share(shareData);
+      } else {
+        await navigator.clipboard.writeText(url);
+        setShareMessage(isSwahili ? 'Link imenakiliwa!' : 'Link copied!');
+        window.setTimeout(() => setShareMessage(''), 2200);
+      }
+    } catch {
+      // The share sheet can be dismissed without taking action.
+    }
+  }
+
+  async function downloadReel(reel: Reel) {
+    if (downloadBusy) return;
+    setDownloadBusy(true);
+    try {
+      const response = await fetch(`/api/reels/${reel.id}/download`, { cache: 'no-store' });
+      const data = await response.json();
+      if (!response.ok || !data.downloadUrl) throw new Error('download_unavailable');
+      window.location.assign(data.downloadUrl as string);
+    } catch {
+      setShareMessage(isSwahili ? 'Upakuaji haukufanikiwa. Jaribu tena.' : 'Download failed. Please try again.');
+      window.setTimeout(() => setShareMessage(''), 2600);
+    } finally {
+      setDownloadBusy(false);
+    }
+  }
+
+  function togglePause(reelId: string) {
+    setPausedIds((current) => {
+      const next = new Set(current);
+      if (next.has(reelId)) next.delete(reelId);
+      else next.add(reelId);
+      return next;
+    });
+  }
+
+  const savedCount = reels.filter((reel) => engagement[reel.id]?.favorited).length;
+
   return (
-    <div className="mx-auto grid w-full max-w-6xl gap-5 lg:grid-cols-[minmax(0,1fr)_280px]">
-      <section className="mx-auto w-full max-w-[620px]">
-        <div className="mb-3 flex items-center justify-between gap-3">
-          <div>
-            <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-brand-700">CHUOBASKET™</p>
+    <div className="mx-auto grid w-full max-w-6xl gap-4 lg:grid-cols-[minmax(0,1fr)_260px] lg:gap-6">
+      <section className="mx-auto w-full max-w-[560px]">
+        <header className="mb-3 flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[9px] font-black uppercase tracking-[0.23em] text-brand-700">CHUOBASKET™ · CAMPUS STORIES</p>
             <h1 className="mt-1 flex items-center gap-2 text-2xl font-black tracking-tight text-ink">
-              <Clapperboard className="size-6 text-brand-700" />
-              Reels
+              <Clapperboard className="size-6 text-brand-700" /> Reels
+              <span className="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2 py-1 text-[8px] font-extrabold uppercase tracking-wider text-emerald-700">
+                <span className="mr-1 inline-block size-1.5 animate-pulse rounded-full bg-emerald-500" /> LIVE
+              </span>
             </h1>
-            <p className="mt-1 text-xs text-ink-muted">
-              {isSwahili ? 'Gundua bidhaa kupitia video fupi za wanachuo.' : 'Discover products through short campus videos.'}
-            </p>
           </div>
-          {canUpload ? (
-            <button
-              className="inline-flex shrink-0 items-center gap-2 rounded-full bg-brand-700 px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-brand-800"
-              onClick={() => void openUpload()}
-              type="button"
-            >
-              <Plus className="size-4" />
-              {isSwahili ? 'Tuma video' : 'Post video'}
-            </button>
-          ) : (
-            <Link className="inline-flex shrink-0 items-center gap-2 rounded-full bg-brand-700 px-4 py-2.5 text-xs font-bold text-white shadow-sm" href="/login">
-              <Plus className="size-4" />
-              {isSwahili ? 'Ingia kupakia' : 'Sign in to post'}
-            </Link>
-          )}
+          <button
+            className="inline-flex shrink-0 items-center gap-2 rounded-full bg-brand-700 px-4 py-2.5 text-[11px] font-extrabold text-white shadow-lg shadow-brand-700/15 transition hover:-translate-y-0.5 hover:bg-brand-800"
+            onClick={() => void openUpload()}
+            type="button"
+          >
+            <Plus className="size-4" /> {isSwahili ? 'Tuma Reel' : 'Post Reel'}
+          </button>
+        </header>
+
+        <div className="mb-3 flex items-center gap-2 rounded-2xl border border-divider bg-surface p-1">
+          <button
+            aria-pressed={activeTab === 'for-you'}
+            className={`flex-1 rounded-xl px-3 py-2.5 text-xs font-extrabold transition ${activeTab === 'for-you' ? 'bg-slate-950 text-white shadow-md' : 'text-ink-muted hover:bg-canvas'}`}
+            onClick={() => setActiveTab('for-you')}
+            type="button"
+          >
+            {isSwahili ? 'Kwa ajili yako' : 'For you'}
+          </button>
+          <button
+            aria-pressed={activeTab === 'saved'}
+            className={`flex-1 inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-extrabold transition ${activeTab === 'saved' ? 'bg-slate-950 text-white shadow-md' : 'text-ink-muted hover:bg-canvas'}`}
+            onClick={() => setActiveTab('saved')}
+            type="button"
+          >
+            <Bookmark className="size-3.5" /> {isSwahili ? 'Zilizohifadhiwa' : 'Saved'}
+            <span className={`rounded-full px-1.5 py-0.5 text-[9px] ${activeTab === 'saved' ? 'bg-white/15 text-white' : 'bg-canvas text-ink-muted'}`}>{savedCount}</span>
+          </button>
         </div>
 
         {loading ? (
-          <div className="flex h-[min(68svh,760px)] min-h-[480px] items-center justify-center rounded-[28px] border border-divider bg-slate-950 text-white">
-            <div className="flex items-center gap-3 text-sm font-semibold"><LoaderCircle className="size-5 animate-spin" />{isSwahili ? 'Inapakia Reels…' : 'Loading Reels…'}</div>
+          <div className="flex h-[min(70svh,780px)] min-h-[520px] items-center justify-center rounded-[30px] bg-slate-950 text-white shadow-2xl">
+            <div className="flex items-center gap-3 text-sm font-semibold"><LoaderCircle className="size-5 animate-spin" />{isSwahili ? 'Inatayarisha Reels…' : 'Preparing your Reels…'}</div>
           </div>
         ) : feedError ? (
-          <div className="flex h-[min(68svh,760px)] min-h-[420px] flex-col items-center justify-center gap-4 rounded-[28px] border border-divider bg-surface p-6 text-center">
+          <div className="flex h-[min(70svh,780px)] min-h-[440px] flex-col items-center justify-center gap-4 rounded-[30px] border border-divider bg-surface p-6 text-center">
             <Clapperboard className="size-10 text-brand-700" />
             <p className="max-w-sm text-sm font-semibold text-ink">{feedError}</p>
-            <button className="rounded-full bg-brand-700 px-4 py-2 text-xs font-bold text-white" onClick={() => void loadFeed()} type="button">
-              {isSwahili ? 'Jaribu tena' : 'Try again'}
-            </button>
+            <button className="rounded-full bg-brand-700 px-4 py-2 text-xs font-bold text-white" onClick={() => void loadFeed()} type="button">{isSwahili ? 'Jaribu tena' : 'Try again'}</button>
           </div>
-        ) : reels.length === 0 ? (
-          <div className="flex h-[min(68svh,760px)] min-h-[420px] flex-col items-center justify-center gap-4 rounded-[28px] border border-dashed border-divider bg-surface px-7 text-center">
-            <div className="flex size-16 items-center justify-center rounded-3xl bg-brand-50 text-brand-700"><Clapperboard className="size-8" /></div>
-            <h2 className="text-lg font-black text-ink">{isSwahili ? 'Bado hakuna video' : 'No videos yet'}</h2>
-            <p className="max-w-sm text-sm leading-6 text-ink-muted">
-              {isSwahili ? 'Video za kwanza za bidhaa zitaonekana hapa. Muuzaji anaweza kuchagua bidhaa iliyochapishwa na kuongeza video fupi.' : 'The first product videos will appear here. Sellers can choose a published product and add a short video.'}
-            </p>
-            {canUpload && (
-              <button className="inline-flex items-center gap-2 rounded-full bg-brand-700 px-5 py-3 text-sm font-bold text-white" onClick={() => void openUpload()} type="button">
-                <Upload className="size-4" />{isSwahili ? 'Kuwa wa kwanza kutuma video' : 'Post the first video'}
-              </button>
+        ) : visibleReels.length === 0 ? (
+          <div className="flex h-[min(70svh,780px)] min-h-[440px] flex-col items-center justify-center gap-4 rounded-[30px] border border-dashed border-divider bg-surface px-7 text-center">
+            <div className="flex size-16 items-center justify-center rounded-[24px] bg-brand-50 text-brand-700"><Bookmark className="size-8" /></div>
+            <h2 className="text-lg font-black text-ink">{activeTab === 'saved' ? (isSwahili ? 'Bado hujahifadhi Reel' : 'No saved Reels yet') : (isSwahili ? 'Bado hakuna video' : 'No videos yet')}</h2>
+            <p className="max-w-sm text-sm leading-6 text-ink-muted">{activeTab === 'saved' ? (isSwahili ? 'Gusa alama ya bookmark kwenye video ili kuihifadhi hapa.' : 'Tap the bookmark icon on a video to save it here.') : (isSwahili ? 'Video za kwanza za bidhaa zitaonekana hapa. Kuwa wa kwanza kushare bidhaa yako.' : 'The first product videos will appear here. Be the first to share your product.')}</p>
+            {activeTab === 'for-you' && (
+              <button className="inline-flex items-center gap-2 rounded-full bg-brand-700 px-5 py-3 text-sm font-bold text-white" onClick={() => void openUpload()} type="button"><Plus className="size-4" />{isSwahili ? 'Tuma video ya kwanza' : 'Post the first video'}</button>
             )}
           </div>
         ) : (
           <div
-            className="h-[min(68svh,760px)] min-h-[480px] snap-y snap-mandatory overflow-y-auto overscroll-contain rounded-[28px] bg-slate-950 shadow-xl"
+            className="h-[min(70svh,780px)] min-h-[520px] snap-y snap-mandatory overflow-y-auto overscroll-contain rounded-[30px] bg-slate-950 shadow-[0_28px_80px_rgba(2,6,23,0.28)] ring-1 ring-black/10"
             ref={feedRef}
           >
-            {reels.map((reel, index) => (
-              <article
-                className="relative isolate h-full min-h-[480px] w-full snap-start snap-always overflow-hidden bg-slate-950"
-                data-reel-id={reel.id}
-                key={reel.id}
-              >
-                <video
-                  autoPlay={index === 0}
-                  className="absolute inset-0 size-full object-cover"
-                  loop
-                  muted={muted}
-                  playsInline
-                  preload="none"
-                  ref={(node) => {
-                    if (node) videoRefs.current.set(reel.id, node);
-                    else videoRefs.current.delete(reel.id);
-                  }}
-                  src={reel.videoUrl}
-                />
-                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/10 to-black/25" />
-                <div className="absolute right-3 top-3 rounded-full border border-white/20 bg-black/35 px-3 py-1.5 text-[10px] font-bold text-white backdrop-blur">
-                  {index + 1} / {reels.length}
-                </div>
-                <button
-                  aria-label={muted ? (isSwahili ? 'Washa sauti' : 'Unmute video') : (isSwahili ? 'Zima sauti' : 'Mute video')}
-                  className="absolute right-3 top-14 flex size-10 items-center justify-center rounded-full border border-white/20 bg-black/40 text-white backdrop-blur"
-                  onClick={() => setMuted((value) => !value)}
-                  type="button"
+            {visibleReels.map((reel, index) => {
+              const stats = engagement[reel.id] ?? EMPTY_ENGAGEMENT;
+              const isActive = activeId === reel.id;
+              const isPaused = pausedIds.has(reel.id);
+              const isFollowingBusy = interactionBusy === `${reel.id}:follow`;
+              return (
+                <article
+                  className="relative isolate h-full min-h-[520px] w-full snap-start snap-always overflow-hidden bg-slate-950 text-white"
+                  data-reel-id={reel.id}
+                  key={reel.id}
                 >
-                  {muted ? <VolumeX className="size-5" /> : <Volume2 className="size-5" />}
-                </button>
-                <div className="absolute inset-x-0 bottom-0 space-y-3 p-4 pb-6 text-white sm:p-6">
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/35 bg-white/15 text-sm font-black">
+                  <video
+                    autoPlay={index === 0}
+                    className="absolute inset-0 size-full cursor-pointer object-cover"
+                    loop
+                    muted={muted}
+                    playsInline
+                    preload={index < 2 ? 'metadata' : 'none'}
+                    onClick={() => togglePause(reel.id)}
+                    ref={(node) => {
+                      if (node) videoRefs.current.set(reel.id, node);
+                      else videoRefs.current.delete(reel.id);
+                    }}
+                    src={reel.videoUrl}
+                  />
+
+                  <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(2,6,23,.62)_0%,rgba(2,6,23,.08)_23%,rgba(2,6,23,.02)_48%,rgba(2,6,23,.86)_100%)]" />
+                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-slate-950/25 via-transparent to-slate-950/25" />
+
+                  <div className="absolute left-4 right-4 top-4 flex items-center justify-between">
+                    <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-black/30 px-3 py-1.5 backdrop-blur-xl">
+                      <span className="size-2 animate-pulse rounded-full bg-lime-300 shadow-[0_0_12px_rgba(190,242,100,.9)]" />
+                      <span className="text-[9px] font-black uppercase tracking-[0.2em] text-white">ChuoBasket Reels</span>
+                    </div>
+                    <button
+                      aria-label={muted ? (isSwahili ? 'Washa sauti' : 'Unmute') : (isSwahili ? 'Zima sauti' : 'Mute')}
+                      className="flex size-10 items-center justify-center rounded-full border border-white/20 bg-black/35 text-white shadow-lg backdrop-blur-xl transition hover:scale-105 hover:bg-black/55"
+                      onClick={() => setMuted((value) => !value)}
+                      type="button"
+                    >
+                      {muted ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}
+                    </button>
+                  </div>
+
+                  {isPaused && (
+                    <button
+                      aria-label={isSwahili ? 'Endelea kucheza' : 'Resume video'}
+                      className="absolute left-1/2 top-1/2 flex size-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-white/25 bg-black/40 text-white backdrop-blur-xl"
+                      onClick={() => togglePause(reel.id)}
+                      type="button"
+                    >
+                      <span className="ml-1 text-2xl">▶</span>
+                    </button>
+                  )}
+
+                  <div className="absolute right-3 top-[28%] z-10 flex flex-col items-center gap-4 sm:right-4">
+                    <div className="relative mb-1">
+                      <Link
+                        aria-label={`@${reel.sellerUsername}`}
+                        className="flex size-12 items-center justify-center overflow-hidden rounded-full border-2 border-white/90 bg-gradient-to-br from-brand-600 to-brand-950 text-white shadow-[0_8px_28px_rgba(0,0,0,.35)]"
+                        href={`/seller/${encodeURIComponent(reel.sellerUsername)}`}
+                      >
                         {reel.sellerProfileImageUrl ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img alt="" className="size-full object-cover" src={reel.sellerProfileImageUrl} />
-                        ) : (
-                          <UserRound className="size-5" />
-                        )}
-                      </div>
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-extrabold">@{reel.sellerUsername}</p>
-                        <p className="truncate text-[10px] text-white/70">{reel.universityName || (isSwahili ? 'Mwanafunzi' : 'Student seller')}</p>
-                      </div>
+                        ) : <UserRound className="size-6" />}
+                      </Link>
+                      <button
+                        aria-label={stats.following ? (isSwahili ? 'Acha kufollow' : 'Unfollow seller') : (isSwahili ? 'Follow muuzaji' : 'Follow seller')}
+                        className={`absolute -bottom-2 left-1/2 flex size-6 -translate-x-1/2 items-center justify-center rounded-full border-2 border-slate-950 shadow-lg transition hover:scale-110 ${stats.following ? 'bg-emerald-400 text-slate-950' : 'bg-lime-300 text-slate-950'}`}
+                        disabled={isFollowingBusy}
+                        onClick={() => void sendInteraction('follow', reel)}
+                        type="button"
+                      >
+                        {stats.following ? <Check className="size-3.5" strokeWidth={3} /> : <Plus className="size-3.5" strokeWidth={3} />}
+                      </button>
                     </div>
-                    <Link
-                      className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/50 bg-white/15 px-3 py-2 text-[10px] font-extrabold text-white backdrop-blur transition hover:bg-white/25"
-                      href={`/seller/${encodeURIComponent(reel.sellerUsername)}`}
-                    >
-                      <UserRound className="size-3.5" />
-                      {isSwahili ? 'Profile' : 'View profile'}
-                    </Link>
+
+                    <button className="group flex flex-col items-center gap-1 text-white" onClick={() => void sendInteraction('like', reel)} type="button">
+                      <span className={`flex size-11 items-center justify-center rounded-full border border-white/15 bg-black/30 shadow-lg backdrop-blur-xl transition group-hover:scale-110 ${stats.liked ? 'text-rose-400' : 'text-white'}`}>
+                        <Heart className={`size-6 ${stats.liked ? 'fill-rose-400' : ''}`} />
+                      </span>
+                      <span className="text-[10px] font-black drop-shadow">{compactCount(stats.likeCount)}</span>
+                    </button>
+
+                    <button className="group flex flex-col items-center gap-1 text-white" onClick={() => { setActiveId(reel.id); setCommentOpen(true); }} type="button">
+                      <span className="flex size-11 items-center justify-center rounded-full border border-white/15 bg-black/30 shadow-lg backdrop-blur-xl transition group-hover:scale-110">
+                        <MessageCircle className="size-5" />
+                      </span>
+                      <span className="text-[10px] font-black drop-shadow">{compactCount(stats.commentCount)}</span>
+                    </button>
+
+                    <button className="group flex flex-col items-center gap-1 text-white" onClick={() => void sendInteraction('favorite', reel)} type="button">
+                      <span className={`flex size-11 items-center justify-center rounded-full border border-white/15 bg-black/30 shadow-lg backdrop-blur-xl transition group-hover:scale-110 ${stats.favorited ? 'text-lime-300' : 'text-white'}`}>
+                        <Bookmark className={`size-5 ${stats.favorited ? 'fill-lime-300' : ''}`} />
+                      </span>
+                      <span className="text-[9px] font-bold drop-shadow">{isSwahili ? 'Hifadhi' : 'Save'}</span>
+                    </button>
+
+                    <button className="group flex flex-col items-center gap-1 text-white" onClick={() => void shareReel(reel)} type="button">
+                      <span className="flex size-11 items-center justify-center rounded-full border border-white/15 bg-black/30 shadow-lg backdrop-blur-xl transition group-hover:scale-110">
+                        <Share2 className="size-5" />
+                      </span>
+                      <span className="text-[9px] font-bold drop-shadow">{isSwahili ? 'Shiriki' : 'Share'}</span>
+                    </button>
+
+                    <button className="group flex flex-col items-center gap-1 text-white" disabled={downloadBusy} onClick={() => void downloadReel(reel)} type="button">
+                      <span className="flex size-11 items-center justify-center rounded-full border border-white/15 bg-black/30 shadow-lg backdrop-blur-xl transition group-hover:scale-110">
+                        {downloadBusy ? <LoaderCircle className="size-5 animate-spin" /> : <ArrowDownToLine className="size-5" />}
+                      </span>
+                      <span className="text-[9px] font-bold drop-shadow">{isSwahili ? 'Pakua' : 'Download'}</span>
+                    </button>
                   </div>
-                  <div className="space-y-1">
-                    <p className="line-clamp-2 text-lg font-black leading-tight">{reel.listingTitle}</p>
-                    <p className="line-clamp-2 text-xs leading-5 text-white/85">{reel.caption || (isSwahili ? 'Fungua wasifu wa muuzaji kupata taarifa kamili za bidhaa.' : 'Open the seller profile for full product details.')}</p>
-                    <p className="pt-1 text-base font-black text-amber-300">{formatPrice(reel.priceTsh)}</p>
+
+                  <div className="absolute bottom-0 left-0 right-[82px] z-10 space-y-3 p-4 pb-5 sm:p-5 sm:pb-6">
+                    <div className="flex items-center gap-2">
+                      <span className="inline-flex items-center gap-1 rounded-full border border-lime-200/25 bg-lime-300/15 px-2.5 py-1 text-[8px] font-black uppercase tracking-[0.15em] text-lime-200 backdrop-blur">
+                        <Sparkles className="size-3" /> {isSwahili ? 'Bidhaa ya chuo' : 'Campus find'}
+                      </span>
+                      {reel.universityName && (
+                        <span className="max-w-[46%] truncate rounded-full border border-white/15 bg-black/30 px-2.5 py-1 text-[8px] font-bold text-white/85 backdrop-blur">{reel.universityName}</span>
+                      )}
+                    </div>
+                    <div className="flex min-w-0 items-center gap-2">
+                      <Link className="min-w-0 text-sm font-black text-white drop-shadow-lg hover:underline" href={`/seller/${encodeURIComponent(reel.sellerUsername)}`}>@{reel.sellerUsername}</Link>
+                      <span className="text-[9px] text-white/65">· {relativeTime(reel.createdAt, isSwahili)}</span>
+                    </div>
+                    <div>
+                      <h2 className="line-clamp-2 text-xl font-black leading-tight tracking-tight text-white drop-shadow-[0_2px_10px_rgba(0,0,0,.65)] sm:text-2xl">{reel.listingTitle}</h2>
+                      {reel.caption && <p className="mt-1.5 line-clamp-2 text-xs font-medium leading-5 text-white/90 drop-shadow">{reel.caption}</p>}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="rounded-full border border-lime-200/25 bg-lime-300/15 px-3 py-1.5 text-sm font-black text-lime-200 shadow-lg backdrop-blur-xl">{formatPrice(reel.priceTsh)}</span>
+                      <Link className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-[10px] font-black text-slate-950 shadow-xl transition hover:-translate-y-0.5 hover:bg-lime-200" href={`/listing/${reel.listingId}`}>
+                        <ShoppingBag className="size-3.5" /> {isSwahili ? 'Angalia bidhaa' : 'View product'}
+                      </Link>
+                    </div>
+                    <div className="flex items-center gap-3 text-[9px] font-semibold text-white/75">
+                      <span className="inline-flex items-center gap-1"><span className="size-1.5 animate-pulse rounded-full bg-rose-400" /> {compactCount(stats.viewCount)} {isSwahili ? 'watazamaji' : 'views'}</span>
+                      <span>{compactCount(stats.followerCount)} {isSwahili ? 'followers' : 'followers'}</span>
+                      <span>{isSwahili ? 'Live · husasishwa kila sekunde chache' : 'Live · refreshes every few seconds'}</span>
+                    </div>
                   </div>
-                </div>
-              </article>
-            ))}
+                </article>
+              );
+            })}
           </div>
         )}
+
+        {shareMessage && <div className="mt-3 rounded-xl border border-divider bg-surface px-4 py-2.5 text-center text-xs font-bold text-ink shadow-sm">{shareMessage}</div>}
       </section>
 
       <aside className="hidden space-y-3 lg:block">
-        <div className="rounded-3xl border border-divider bg-surface p-5 shadow-sm">
-          <div className="flex size-11 items-center justify-center rounded-2xl bg-brand-50 text-brand-700"><ShieldCheck className="size-6" /></div>
-          <h2 className="mt-4 text-sm font-black text-ink">{isSwahili ? 'Video za bidhaa halisi' : 'Real product videos'}</h2>
-          <p className="mt-2 text-xs leading-6 text-ink-muted">
-            {isSwahili ? 'Kila Reel inaunganishwa na bidhaa iliyochapishwa na profile ya muuzaji. Taarifa zaidi zinapatikana kwenye profile yake.' : 'Every Reel is linked to a published product and its seller profile. Full details are available on the seller profile.'}
-          </p>
+        <div className="overflow-hidden rounded-[28px] bg-slate-950 p-5 text-white shadow-xl">
+          <div className="flex size-11 items-center justify-center rounded-2xl bg-lime-300 text-slate-950"><Clapperboard className="size-6" /></div>
+          <p className="mt-4 text-[9px] font-black uppercase tracking-[0.2em] text-lime-300">CHUOBASKET REELS</p>
+          <h2 className="mt-1 text-lg font-black leading-tight">{isSwahili ? 'Bidhaa za wanachuo. Kwa mtindo wako.' : 'Campus products. Your style.'}</h2>
+          <p className="mt-2 text-xs leading-6 text-white/65">{isSwahili ? 'Gundua, pendekeza, fuatilia wauzaji na hifadhi video unazopenda.' : 'Discover products, show love, follow sellers and save videos you like.'}</p>
+          <div className="mt-4 flex items-center gap-2 text-[9px] font-bold text-lime-200"><span className="size-2 animate-pulse rounded-full bg-lime-300" /> LIVE ENGAGEMENT</div>
         </div>
-        <div className="rounded-3xl border border-divider bg-surface p-5 shadow-sm">
-          <h2 className="text-sm font-black text-ink">{isSwahili ? 'Masharti ya video' : 'Video guidelines'}</h2>
-          <ul className="mt-3 space-y-2 text-xs leading-5 text-ink-muted">
-            <li>• MP4 only</li>
-            <li>• {isSwahili ? 'Hadi sekunde 60' : 'Up to 60 seconds'}</li>
-            <li>• {isSwahili ? 'Ukubwa wa juu MB 15' : 'Maximum size 15 MB'}</li>
-            <li>• {isSwahili ? 'Chagua bidhaa iliyochapishwa' : 'Choose a published product'}</li>
+        <div className="rounded-[28px] border border-divider bg-surface p-5 shadow-sm">
+          <div className="flex items-center gap-2"><ShieldCheck className="size-5 text-brand-700" /><h2 className="text-sm font-black text-ink">{isSwahili ? 'Video bora' : 'Post quality videos'}</h2></div>
+          <ul className="mt-3 space-y-2 text-[11px] leading-5 text-ink-muted">
+            <li>• MP4 · {isSwahili ? 'hadi sekunde 60' : 'up to 60 seconds'}</li>
+            <li>• {isSwahili ? 'Ukubwa wa juu MB 15' : 'Maximum 15 MB'}</li>
+            <li>• {isSwahili ? 'Lazima uunganishe bidhaa iliyochapishwa' : 'Link to a published product'}</li>
+            <li>• {isSwahili ? 'Video 2 kwa siku kwa kila muuzaji' : '2 videos per seller each day'}</li>
           </ul>
         </div>
       </aside>
+
+      {commentOpen && activeReel && (
+        <div className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-950/55 p-0 backdrop-blur-sm sm:items-center sm:p-4" onClick={() => setCommentOpen(false)}>
+          <section
+            aria-label={isSwahili ? 'Maoni ya Reel' : 'Reel comments'}
+            aria-modal="true"
+            className="flex max-h-[82svh] w-full max-w-lg flex-col overflow-hidden rounded-t-[28px] border border-divider bg-white shadow-2xl sm:rounded-[28px]"
+            onClick={(event) => event.stopPropagation()}
+            role="dialog"
+          >
+            <div className="flex items-center justify-between border-b border-divider px-5 py-4">
+              <div>
+                <h2 className="text-sm font-black text-ink">{isSwahili ? 'Maoni' : 'Comments'} · {compactCount(activeStats.commentCount)}</h2>
+                <p className="mt-0.5 text-[10px] text-ink-muted">{isSwahili ? 'Maoni husasishwa moja kwa moja.' : 'Comments update live.'}</p>
+              </div>
+              <button aria-label={isSwahili ? 'Funga' : 'Close'} className="flex size-9 items-center justify-center rounded-full bg-canvas text-ink-muted" onClick={() => setCommentOpen(false)} type="button"><X className="size-5" /></button>
+            </div>
+            <div className="min-h-[180px] flex-1 space-y-4 overflow-y-auto px-5 py-4">
+              {(activeStats.comments ?? []).length ? (activeStats.comments ?? []).map((comment) => (
+                <article className="flex items-start gap-3" key={comment.id}>
+                  <div className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-slate-100 text-slate-500">
+                    {comment.profileImageUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img alt="" className="size-full object-cover" src={comment.profileImageUrl} />
+                    ) : <UserRound className="size-4" />}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2"><p className="text-[11px] font-black text-ink">@{comment.username}</p><span className="text-[9px] text-ink-muted">{relativeTime(comment.createdAt, isSwahili)}</span></div>
+                    <p className="mt-1 break-words text-xs leading-5 text-slate-700">{comment.body}</p>
+                  </div>
+                </article>
+              )) : (
+                <div className="flex h-full min-h-[180px] flex-col items-center justify-center text-center">
+                  <MessageCircle className="size-8 text-slate-300" />
+                  <p className="mt-3 text-xs font-bold text-ink">{isSwahili ? 'Anza mazungumzo' : 'Start the conversation'}</p>
+                  <p className="mt-1 text-[10px] text-ink-muted">{isSwahili ? 'Kuwa wa kwanza kutoa maoni kwenye video hii.' : 'Be the first to comment on this video.'}</p>
+                </div>
+              )}
+            </div>
+            <form className="flex items-center gap-2 border-t border-divider bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))]" onSubmit={postComment}>
+              <input
+                className="h-11 min-w-0 flex-1 rounded-full border border-divider bg-canvas px-4 text-xs text-ink outline-none transition focus:border-brand-600 focus:bg-white"
+                maxLength={500}
+                onChange={(event) => setCommentDraft(event.target.value)}
+                placeholder={isSwahili ? 'Andika maoni…' : 'Add a comment…'}
+                value={commentDraft}
+              />
+              <button className="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-700 text-white shadow-md transition hover:bg-brand-800 disabled:opacity-40" disabled={!commentDraft.trim() || postingComment} type="submit">
+                {postingComment ? <LoaderCircle className="size-4 animate-spin" /> : <Send className="size-4" />}
+              </button>
+            </form>
+          </section>
+        </div>
+      )}
 
       {uploadOpen && (
         <div className="fixed inset-0 z-[90] flex items-end justify-center bg-slate-950/65 p-0 backdrop-blur-sm sm:items-center sm:p-4">
@@ -427,12 +810,11 @@ export function ReelsFeed({ canUpload, locale }: Props) {
               </label>
 
               {uploadError && <p className="rounded-xl bg-rose-50 p-3 text-xs font-semibold text-rose-700">{uploadError}</p>}
-              {uploadSuccess && <p className="rounded-xl bg-emerald-50 p-3 text-xs font-semibold text-emerald-700">{uploadSuccess}</p>}
 
               <div className="flex gap-2 pt-1">
                 <button className="flex-1 rounded-xl border border-divider px-4 py-3 text-sm font-bold text-ink" onClick={() => setUploadOpen(false)} type="button">{isSwahili ? 'Ghairi' : 'Cancel'}</button>
                 <button className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-brand-700 px-4 py-3 text-sm font-extrabold text-white disabled:cursor-not-allowed disabled:opacity-50" disabled={!videoFile || !listingId || uploading || Boolean(durationError) || ownedListings.length === 0} type="submit">
-                  {uploading ? <><LoaderCircle className="size-4 animate-spin" />{isSwahili ? 'Inapakia…' : 'Uploading…'}</> : <><Upload className="size-4" />{isSwahili ? 'Chapisha Reel' : 'Publish Reel'}</>}
+                  {uploading ? <><LoaderCircle className="size-4 animate-spin" />{isSwahili ? 'Inapakia…' : 'Uploading…'}</> : <><Plus className="size-4" />{isSwahili ? 'Chapisha Reel' : 'Publish Reel'}</>}
                 </button>
               </div>
             </form>
