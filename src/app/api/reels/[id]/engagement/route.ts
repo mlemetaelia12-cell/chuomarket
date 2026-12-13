@@ -9,6 +9,7 @@ import {
   productReelComments,
   productReelCommentLikes,
   productReelFavorites,
+  productReelFeedback,
   productReelLikes,
   productReels,
   productReelViews,
@@ -30,6 +31,7 @@ const actionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('watch'), sessionId: z.string().uuid(), watchDurationMs: z.number().int().min(0).max(60000), completion: z.boolean(), skipped: z.boolean() }),
   z.object({ action: z.literal('like') }),
   z.object({ action: z.literal('favorite') }),
+  z.object({ action: z.literal('not-interested') }),
   z.object({ action: z.literal('follow') }),
   z.object({ action: z.literal('comment'), body: z.string().trim().min(1).max(500), parentCommentId: z.string().uuid().nullable().optional() }),
   z.object({ action: z.literal('comment-like'), commentId: z.string().uuid() }),
@@ -216,6 +218,8 @@ export async function POST(request: Request, context: RouteContext) {
       ? { userLimit: 120, ipLimit: 240 }
       : parsed.data.action === 'follow'
       ? { userLimit: 30, ipLimit: 60 }
+      : parsed.data.action === 'not-interested'
+        ? { userLimit: 60, ipLimit: 120 }
       : { userLimit: 120, ipLimit: 240 };
   if (!(await enforceUserRateLimit(request, `reel-${parsed.data.action}`, viewer.id, rateLimit.userLimit, rateLimit.ipLimit, 60))) {
     return NextResponse.json({ error: 'rate_limited' }, { status: 429 });
@@ -232,6 +236,14 @@ export async function POST(request: Request, context: RouteContext) {
       } else {
         await db.insert(productReelLikes).values({ reelId: id, userId: viewer.id }).onConflictDoNothing();
       }
+      break;
+    }
+    case 'not-interested': {
+      await db.insert(productReelFeedback).values({
+        reelId: id,
+        userId: viewer.id,
+        feedbackType: 'not_interested',
+      }).onConflictDoNothing();
       break;
     }
     case 'favorite': {
