@@ -148,6 +148,11 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
   const videoRefs = useRef(new Map<string, HTMLVideoElement>());
   const feedRef = useRef<HTMLDivElement>(null);
   const viewedRef = useRef(new Map<string, number>());
+  const watchRef = useRef(new Map<string, {
+    sessionId: string;
+    lastTime: number;
+    watchDurationMs: number;
+  }>());
   const localVideoUrl = useMemo(
     () => (videoFile ? URL.createObjectURL(videoFile) : ''),
     [videoFile],
@@ -508,6 +513,45 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
     }
   }
 
+  function trackWatchProgress(reelId: string, video: HTMLVideoElement) {
+    let session = watchRef.current.get(reelId);
+    if (!session) {
+      session = { sessionId: crypto.randomUUID(), lastTime: video.currentTime, watchDurationMs: 0 };
+      watchRef.current.set(reelId, session);
+      return;
+    }
+    const delta = video.currentTime - session.lastTime;
+    // Ignore seeks and large timer gaps; count only plausible playback progress.
+    if (delta > 0 && delta <= 2 && !video.paused) {
+      session.watchDurationMs = Math.min(60000, session.watchDurationMs + Math.round(delta * 1000));
+    }
+    session.lastTime = video.currentTime;
+  }
+
+  function flushWatch(reelId: string, completed = false) {
+    const session = watchRef.current.get(reelId);
+    if (!session) return;
+    watchRef.current.delete(reelId);
+    if (session.watchDurationMs < 500 && !completed) return;
+    const video = videoRefs.current.get(reelId);
+    const durationMs = video && Number.isFinite(video.duration)
+      ? Math.round(video.duration * 1000)
+      : 0;
+    const completion = completed || (durationMs > 0 && session.watchDurationMs >= durationMs * 0.9);
+    void fetch(`/api/reels/${reelId}/engagement`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      keepalive: true,
+      body: JSON.stringify({
+        action: 'watch',
+        sessionId: session.sessionId,
+        watchDurationMs: session.watchDurationMs,
+        completion,
+        skipped: !completion && session.watchDurationMs < 3000,
+      }),
+    }).catch(() => undefined);
+  }
+
   function registerView(reelId: string) {
     const now = Date.now();
     const lastViewedAt = viewedRef.current.get(reelId) ?? 0;
@@ -769,7 +813,20 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
                     playsInline
                     preload={Math.abs(index - activeIndex) <= 1 ? 'auto' : 'none'}
                     onClick={() => togglePause(reel.id)}
-                    onPlay={() => registerView(reel.id)}
+                    onPlay={() => {
+                      if (!watchRef.current.has(reel.id)) {
+                        const video = videoRefs.current.get(reel.id);
+                        watchRef.current.set(reel.id, {
+                          sessionId: crypto.randomUUID(),
+                          lastTime: video?.currentTime ?? 0,
+                          watchDurationMs: 0,
+                        });
+                      }
+                      registerView(reel.id);
+                    }}
+                    onTimeUpdate={(event) => trackWatchProgress(reel.id, event.currentTarget)}
+                    onPause={() => flushWatch(reel.id)}
+                    onEnded={() => flushWatch(reel.id, true)}
                     ref={(node) => {
                       if (node) videoRefs.current.set(reel.id, node);
                       else videoRefs.current.delete(reel.id);
