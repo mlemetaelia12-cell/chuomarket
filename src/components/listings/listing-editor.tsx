@@ -29,8 +29,7 @@ type ListingDraft = {
   images: string[];
 };
 
-type SignedUpload = {
-  uploadUrl?: string;
+type ListingImageUpload = {
   fileUrl?: string;
   error?: string;
 };
@@ -217,63 +216,38 @@ export function ListingEditor({ initial }: Props) {
 
         const blob = await compressImage(file);
 
-        // Step 1: Request a signed R2 upload URL.
-        const signedResponse = await fetch('/api/uploads/sign', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            contentType: 'image/webp',
-            size: blob.size,
-          }),
-        });
+        // Upload through ChuoBasket's same-origin API. The server writes to
+        // R2, so the browser never needs a cross-origin PUT or R2 CORS access.
+        const formData = new FormData();
+        formData.append('file', blob, 'listing.webp');
 
-        const signed = (await signedResponse
-          .json()
-          .catch(() => ({}))) as SignedUpload;
-
-        if (!signedResponse.ok) {
-          throw new Error(
-            `SIGN_FAILED: HTTP ${signedResponse.status}: ${signed.error ?? 'Unknown server error'}`,
-          );
-        }
-
-        if (!signed.uploadUrl || !signed.fileUrl) {
-          throw new Error('SIGN_RESPONSE_MISSING_URL');
-        }
-
-        // Step 2: Upload directly to Cloudflare R2.
-        let putResponse: Response;
+        let uploadResponse: Response;
 
         try {
-          putResponse = await fetch(signed.uploadUrl, {
-            method: 'PUT',
-            headers: {
-              'Content-Type': 'image/webp',
-            },
-            body: blob,
+          uploadResponse = await fetch('/api/uploads/listing-image', {
+            method: 'POST',
+            body: formData,
           });
         } catch (uploadError) {
-          console.error(
-            'Cloudflare R2 network/CORS error:',
-            uploadError,
-          );
-
-          throw new Error('R2_FETCH_FAILED');
+          console.error('LISTING_IMAGE_API_NETWORK_ERROR:', uploadError);
+          throw new Error('UPLOAD_API_UNREACHABLE');
         }
 
-        if (!putResponse.ok) {
-          const responseBody = await putResponse
-            .text()
-            .catch(() => '');
+        const result = (await uploadResponse
+          .json()
+          .catch(() => ({}))) as ListingImageUpload;
 
+        if (!uploadResponse.ok) {
           throw new Error(
-            `R2_UPLOAD_FAILED: HTTP ${putResponse.status}: ${responseBody.slice(0, 300)}`,
+            `UPLOAD_FAILED: HTTP ${uploadResponse.status}: ${result.error ?? 'unknown_upload_error'}`,
           );
         }
 
-        uploaded.push(signed.fileUrl);
+        if (!result.fileUrl) {
+          throw new Error('UPLOAD_RESPONSE_MISSING_URL');
+        }
+
+        uploaded.push(result.fileUrl);
       }
 
       setImages((current) => [...current, ...uploaded]);
@@ -293,38 +267,38 @@ export function ListingEditor({ initial }: Props) {
         setError(locale === 'sw'
           ? 'Simu au browser haikuweza kuchakata picha hii. Jaribu picha nyingine.'
           : 'Your browser could not process this photo. Try another image.');
-      } else if (code === 'R2_FETCH_FAILED') {
+      } else if (code === 'UPLOAD_API_UNREACHABLE') {
         setError(locale === 'sw'
-          ? 'Muunganisho wa kuhifadhi picha umekataliwa. Hakikisha umetumia link mpya ya Preview, kisha pakia tena.'
-          : 'The browser could not connect to image storage. Make sure you are using the latest Preview link, then try again.');
-      } else if (code.startsWith('R2_UPLOAD_FAILED: HTTP 403')) {
+          ? 'Imeshindikana kufikia huduma ya kupakia picha ya ChuoBasket. Hakikisha mtandao upo kisha ujaribu tena.'
+          : 'ChuoBasket could not reach its image upload service. Check your connection and try again.');
+      } else if (code === 'UPLOAD_RESPONSE_MISSING_URL') {
         setError(locale === 'sw'
-          ? 'R2 imekataa ruhusa ya kuhifadhi picha (403). Mipangilio ya ruhusa za Preview inahitaji kukaguliwa.'
-          : 'R2 denied permission to store the photo (403). Preview storage permissions need to be checked.');
-      } else if (code.startsWith('R2_UPLOAD_FAILED: HTTP')) {
-        setError(locale === 'sw'
-          ? `R2 imeshindwa kuhifadhi picha (${code.match(/HTTP [0-9]+/)?.[0] ?? 'hitilafu'}). Jaribu tena.`
-          : `R2 could not store the photo (${code.match(/HTTP [0-9]+/)?.[0] ?? 'upload error'}). Please retry.`);
-      } else if (code.startsWith('SIGN_FAILED: HTTP 403')) {
-        setError(locale === 'sw'
-          ? 'Ombi la kupakia limezuiwa na ulinzi wa Preview (403). Fungua link ya Preview ya hivi karibuni kisha ujaribu tena.'
-          : 'The upload request was blocked by Preview origin protection (403). Open the latest Preview link and retry.');
-      } else if (code.startsWith('SIGN_FAILED: HTTP 401')) {
+          ? 'Server imepokea picha lakini haikurudisha anwani yake. Tafadhali jaribu tena.'
+          : 'The server received the photo but did not return its URL. Please retry.');
+      } else if (code.startsWith('UPLOAD_FAILED: HTTP 401')) {
         setError(locale === 'sw'
           ? 'Kikao chako kimeisha. Ingia tena kisha ujaribu kupakia picha.'
           : 'Your session has expired. Sign in again and retry the upload.');
-      } else if (code.startsWith('SIGN_FAILED: HTTP 429')) {
+      } else if (code.startsWith('UPLOAD_FAILED: HTTP 429')) {
         setError(locale === 'sw'
-          ? 'Umefikia kikomo cha majaribio ya kupakia picha. Subiri kidogo kisha ujaribu tena.'
-          : 'You have reached the image upload rate limit. Wait a little and try again.');
-      } else if (code.startsWith('SIGN_FAILED: HTTP 503')) {
+          ? 'Umefikia kikomo cha kupakia picha kwa sasa. Subiri kidogo kisha ujaribu tena.'
+          : 'You have reached the image upload rate limit. Wait a little and retry.');
+      } else if (code.startsWith('UPLOAD_FAILED: HTTP 503')) {
         setError(locale === 'sw'
-          ? `Hifadhi ya picha haijasanidiwa ipasavyo kwenye Preview. Taarifa ya hitilafu: ${code.split(': ').slice(-1)[0]}.`
-          : `Image storage is not configured correctly in Preview. Error: ${code.split(': ').slice(-1)[0]}.`);
-      } else if (code.startsWith('SIGN_FAILED: HTTP')) {
+          ? 'Hifadhi ya picha haijasanidiwa ipasavyo kwenye Preview. Tafadhali mjulishe msimamizi.'
+          : 'Image storage is not configured correctly in Preview. Please contact the administrator.');
+      } else if (code.startsWith('UPLOAD_FAILED: HTTP 502')) {
         setError(locale === 'sw'
-          ? `Server imeshindwa kuandaa upakiaji wa picha (${code.match(/HTTP [0-9]+/)?.[0] ?? 'hitilafu'}).`
-          : `The server could not prepare the image upload (${code.match(/HTTP [0-9]+/)?.[0] ?? 'server error'}).`);
+          ? 'Server imeshindwa kuhifadhi picha kwenye R2. Sasa tunaweza kutambua hitilafu ya upande wa server; jaribu tena baada ya muda mfupi.'
+          : 'The server could not save the photo to R2. The storage error is now being captured server-side; please retry shortly.');
+      } else if (code.startsWith('UPLOAD_FAILED: HTTP 400')) {
+        setError(locale === 'sw'
+          ? 'Picha hii haikukubalika. Jaribu picha nyingine ya JPG au PNG.'
+          : 'This photo was rejected. Try another JPG or PNG image.');
+      } else if (code.startsWith('UPLOAD_FAILED: HTTP')) {
+        setError(locale === 'sw'
+          ? `Upakiaji wa picha umeshindwa (${code.match(/HTTP [0-9]+/)?.[0] ?? 'hitilafu'}). Jaribu tena.`
+          : `The image upload failed (${code.match(/HTTP [0-9]+/)?.[0] ?? 'server error'}). Please retry.`);
       } else {
         setError(t('uploadError'));
       }
