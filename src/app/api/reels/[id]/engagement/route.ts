@@ -12,6 +12,7 @@ import {
   productReelLikes,
   productReels,
   productReelViews,
+  productReelWatchEvents,
   userFollows,
   users,
   listings,
@@ -26,6 +27,7 @@ type RouteContext = { params: Promise<{ id: string }> };
 
 const actionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('view'), viewId: z.string().uuid().optional() }),
+  z.object({ action: z.literal('watch'), sessionId: z.string().uuid(), watchDurationMs: z.number().int().min(0).max(60000), completion: z.boolean(), skipped: z.boolean() }),
   z.object({ action: z.literal('like') }),
   z.object({ action: z.literal('favorite') }),
   z.object({ action: z.literal('follow') }),
@@ -180,7 +182,25 @@ export async function POST(request: Request, context: RouteContext) {
       { ...engagement, counted: true },
       { headers: { 'Cache-Control': 'no-store, max-age=0' } },
     );
-  }  const viewer = await requireMarketplaceUser();
+  }
+
+  if (parsed.data.action === 'watch') {
+    if (!(await enforceRateLimit(request, 'reel-watch', 240, 60))) {
+      return NextResponse.json({ error: 'rate_limited' }, { status: 429 });
+    }
+    const viewer = await requireMarketplaceUser();
+    await db.insert(productReelWatchEvents).values({
+      sessionId: parsed.data.sessionId,
+      reelId: id,
+      userId: viewer?.id ?? null,
+      watchDurationMs: parsed.data.watchDurationMs,
+      completion: parsed.data.completion,
+      skipped: parsed.data.skipped,
+    }).onConflictDoNothing();
+    return NextResponse.json({ recorded: true }, { headers: { 'Cache-Control': 'no-store' } });
+  }
+
+  const viewer = await requireMarketplaceUser();
   if (!viewer) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   if (!(await hasAcceptedCurrentLegalTerms(viewer.id))) {
     return NextResponse.json({ error: 'terms_required' }, { status: 428 });
