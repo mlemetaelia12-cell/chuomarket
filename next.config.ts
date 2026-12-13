@@ -49,7 +49,9 @@ const nextConfig: NextConfig = {
       { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
       {
         key: 'Permissions-Policy',
-        value: 'camera=(), microphone=(), geolocation=()',
+        // Allow this same-origin app to request microphone access for chat voice notes.
+        // Keep camera and geolocation disabled unless a feature explicitly needs them.
+        value: 'camera=(), microphone=(self), geolocation=()',
       },
       { key: 'Content-Security-Policy', value: contentSecurityPolicy },
     ];
