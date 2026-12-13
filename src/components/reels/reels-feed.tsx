@@ -148,7 +148,6 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
   const videoRefs = useRef(new Map<string, HTMLVideoElement>());
   const feedRef = useRef<HTMLDivElement>(null);
   const viewedRef = useRef(new Map<string, number>());
-  const commentInputRef = useRef<HTMLInputElement>(null);
   const localVideoUrl = useMemo(
     () => (videoFile ? URL.createObjectURL(videoFile) : ''),
     [videoFile],
@@ -587,13 +586,12 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
                 type="button"
               >
                 <Heart className={`size-3.5 ${comment.liked ? 'fill-current' : ''}`} />
-                {comment.likeCount > 0 ? compactCount(comment.likeCount) : 'Like'}
+                {comment.likeCount > 0 ? compactCount(comment.likeCount) : (isSwahili ? 'Penda' : 'Like')}
               </button>
               <button
                 className={`inline-flex items-center gap-1 text-[10px] font-semibold ${dark ? 'text-white/55 hover:text-white' : 'text-slate-500 hover:text-ink'}`}
                 onClick={() => {
                   setReplyingTo(comment);
-                  commentInputRef.current?.focus();
                 }}
                 type="button"
               >
@@ -908,7 +906,10 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
             </div>
             <div className="mt-5 flex items-center justify-between">
               <h3 className="text-xs font-black text-white">{isSwahili ? 'Mazungumzo' : 'Discussion'}</h3>
-              <span className="text-[10px] text-white/45">{isSwahili ? 'Husasishwa moja kwa moja' : 'Live updates'}</span>
+              <div className="flex items-center gap-3">
+                <button className={`text-[10px] font-bold ${commentSort === 'popular' ? 'text-[#f7d94c]' : 'text-white/45'}`} onClick={() => setCommentSort('popular')} type="button">{isSwahili ? 'Maarufu' : 'Top'}</button>
+                <button className={`text-[10px] font-bold ${commentSort === 'newest' ? 'text-[#f7d94c]' : 'text-white/45'}`} onClick={() => setCommentSort('newest')} type="button">{isSwahili ? 'Mpya' : 'Newest'}</button>
+              </div>
             </div>
             <div className="mt-3 min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
               {commentTree.length ? commentTree.map((comment) => renderComment(comment, 'dark')) : (
@@ -927,7 +928,7 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
                 </div>
               )}
               <div className="flex items-center gap-2">
-                <input ref={commentInputRef} className="h-10 min-w-0 flex-1 rounded-full border border-white/10 bg-white/[0.06] px-4 text-xs text-white outline-none placeholder:text-white/35 focus:border-[#f7d94c]" maxLength={500} onChange={(event) => setCommentDraft(event.target.value)} placeholder={replyingTo ? (isSwahili ? 'Andika jibu…' : 'Write a reply…') : (isSwahili ? 'Andika maoni…' : 'Add a comment…')} value={commentDraft} />
+                <input className="h-10 min-w-0 flex-1 rounded-full border border-white/10 bg-white/[0.06] px-4 text-xs text-white outline-none placeholder:text-white/35 focus:border-[#f7d94c]" maxLength={500} onChange={(event) => setCommentDraft(event.target.value)} placeholder={replyingTo ? (isSwahili ? 'Andika jibu…' : 'Write a reply…') : (isSwahili ? 'Andika maoni…' : 'Add a comment…')} value={commentDraft} />
                 <button className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#f7d94c] text-slate-950 transition hover:bg-[#ffe879] disabled:opacity-40" disabled={!commentDraft.trim() || postingComment} type="submit">{postingComment ? <LoaderCircle className="size-4 animate-spin" /> : <Send className="size-4" />}</button>
               </div>
             </form>
@@ -980,7 +981,7 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
               )}
               <div className="flex items-center gap-2">
                 <input
-                  ref={commentInputRef}
+                 
                   className="h-10 min-w-0 flex-1 rounded-full border border-divider bg-canvas px-4 text-xs text-ink outline-none transition focus:border-brand-600 focus:bg-white"
                   maxLength={500}
                   onChange={(event) => setCommentDraft(event.target.value)}
