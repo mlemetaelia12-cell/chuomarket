@@ -203,7 +203,7 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
     } finally {
       setLoading(false);
     }
-  }, [isSwahili]);
+  }, [initialReelId, isSwahili]);
 
   useEffect(() => {
     void loadFeed();
