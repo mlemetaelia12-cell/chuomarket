@@ -171,8 +171,8 @@ export async function POST(request: Request, context: RouteContext) {
     // add another view without inflating counts from duplicate requests.
     await db.insert(productReelViews).values({
       reelId: id,
-      userId: null,
-      visitorId: viewId,
+      userId: viewer?.id ?? null,
+      visitorId: viewer ? null : viewId,
     }).onConflictDoNothing();
 
     const engagement = await readEngagement(id, reel.ownerId, viewer?.id ?? null, false);
