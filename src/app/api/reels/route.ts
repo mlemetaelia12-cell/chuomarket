@@ -59,7 +59,6 @@ export async function GET() {
       createdAt: row.createdAt.toISOString(),
       listingId: row.listingId,
       listingTitle: row.listingTitle,
-      listingDescription: row.listingDescription,
       priceTsh: row.priceTsh,
       sellerUsername: row.sellerUsername,
       sellerProfileImageUrl: row.sellerProfileImageUrl,
