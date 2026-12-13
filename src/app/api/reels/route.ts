@@ -18,7 +18,11 @@ const uploadSchema = z.object({
   caption: z.string().trim().max(180).default(''),
 });
 
-export async function GET() {
+export async function GET(request: Request) {
+  const requestedReelId = new URL(request.url).searchParams.get('id');
+  if (requestedReelId && !z.string().uuid().safeParse(requestedReelId).success) {
+    return NextResponse.json({ error: 'invalid_reel_id' }, { status: 400 });
+  }
   if (!r2Bucket) {
     return NextResponse.json(
       { error: 'reels_storage_not_configured' },
@@ -49,10 +53,11 @@ export async function GET() {
           eq(productReels.status, 'published'),
           eq(listings.status, 'published'),
           eq(users.banned, false),
+          ...(requestedReelId ? [eq(productReels.id, requestedReelId)] : []),
         ),
       )
       .orderBy(desc(productReels.createdAt))
-      .limit(12);
+      .limit(requestedReelId ? 1 : 12);
 
     const client = getR2Client();
     const reels = await Promise.all(rows.map(async (row) => ({
