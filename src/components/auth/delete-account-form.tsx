@@ -1,11 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocale } from 'next-intl';
 import { AlertTriangle, X } from 'lucide-react';
 
 import { authClient } from '@/lib/auth-client';
 import { useRouter } from '@/i18n/navigation';
+
+type DeletionMethod = 'loading' | 'password' | 'google' | 'unsupported';
 
 export function DeleteAccountForm() {
   const locale = useLocale();
@@ -13,9 +15,30 @@ export function DeleteAccountForm() {
   const router = useRouter();
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
+  const [method, setMethod] = useState<DeletionMethod>('loading');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+
+    fetch('/api/account/deletion-method', { credentials: 'same-origin', cache: 'no-store' })
+      .then(async (response) => {
+        if (!response.ok) throw new Error('Could not inspect account login method.');
+        return response.json() as Promise<{ method?: DeletionMethod }>;
+      })
+      .then((data) => {
+        if (active) setMethod(data.method ?? 'unsupported');
+      })
+      .catch(() => {
+        if (active) setMethod('unsupported');
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   async function deleteAccount() {
     if (confirmation.trim() !== 'DELETE') {
@@ -23,16 +46,28 @@ export function DeleteAccountForm() {
       return;
     }
 
+    if (method === 'loading' || method === 'unsupported') {
+      setError(sw ? 'Imeshindikana kuthibitisha njia ya kuingia. Jaribu tena.' : 'Could not verify your sign-in method. Please try again.');
+      return;
+    }
+
+    if (method === 'password' && !password.trim()) {
+      setError(sw ? 'Weka nenosiri lako ili kuendelea.' : 'Enter your password to continue.');
+      return;
+    }
+
     setSubmitting(true);
     setError('');
 
     try {
-      const result = password.trim()
+      const result = method === 'password'
         ? await authClient.deleteUser({ password })
         : await authClient.deleteUser();
 
       if (result.error) {
-        setError(sw ? 'Imeshindikana kufuta akaunti. Hakiki nenosiri au uthibitisho kisha ujaribu tena.' : 'Account deletion failed. Check your password or confirmation and try again.');
+        setError(method === 'google'
+          ? (sw ? 'Login yako ya Google imepitwa na muda wa uthibitisho. Toka kwenye akaunti, ingia tena kwa Google, kisha ujaribu kufuta tena.' : 'Your Google sign-in is no longer recent enough. Sign out, sign in again with Google, then retry account deletion.')
+          : (sw ? 'Imeshindikana kufuta akaunti. Hakiki nenosiri kisha ujaribu tena.' : 'Account deletion failed. Check your password and try again.'));
         return;
       }
 
@@ -50,6 +85,11 @@ export function DeleteAccountForm() {
     setConfirmOpen(false);
     setError('');
   }
+
+  const methodReady = method !== 'loading' && method !== 'unsupported';
+  const canSubmit = methodReady
+    && confirmation.trim() === 'DELETE'
+    && (method !== 'password' || Boolean(password.trim()));
 
   return (
     <>
@@ -83,18 +123,37 @@ export function DeleteAccountForm() {
             </p>
 
             <div className="mt-3 space-y-2.5 sm:mt-5 sm:space-y-3">
-              <div>
-                <label className="text-xs font-bold text-slate-700" htmlFor="delete-account-password">{sw ? 'Nenosiri (kama limeombwa)' : 'Password (when required)'}</label>
-                <input
-                  autoComplete="current-password"
-                  className="mt-1 min-h-10 w-full rounded-lg border border-slate-200 bg-[#f7f8fa] px-3 text-xs outline-none transition focus:border-[#31588a] focus:bg-white focus:ring-4 focus:ring-[#102d5b]/5 sm:mt-1.5 sm:min-h-11 sm:rounded-xl sm:text-sm"
-                  id="delete-account-password"
-                  onChange={(event) => setPassword(event.target.value)}
-                  placeholder={sw ? 'Weka nenosiri lako' : 'Enter your password'}
-                  type="password"
-                  value={password}
-                />
-              </div>
+              {method === 'loading' && (
+                <p className="rounded-xl bg-slate-50 p-3 text-xs text-slate-600">{sw ? 'Inakagua njia ya kuingia…' : 'Checking your sign-in method…'}</p>
+              )}
+
+              {method === 'password' && (
+                <div>
+                  <label className="text-xs font-bold text-slate-700" htmlFor="delete-account-password">{sw ? 'Nenosiri la akaunti yako' : 'Your account password'}</label>
+                  <input
+                    autoComplete="current-password"
+                    className="mt-1 min-h-10 w-full rounded-lg border border-slate-200 bg-[#f7f8fa] px-3 text-xs outline-none transition focus:border-[#31588a] focus:bg-white focus:ring-4 focus:ring-[#102d5b]/5 sm:mt-1.5 sm:min-h-11 sm:rounded-xl sm:text-sm"
+                    id="delete-account-password"
+                    onChange={(event) => setPassword(event.target.value)}
+                    placeholder={sw ? 'Weka nenosiri lako' : 'Enter your password'}
+                    type="password"
+                    value={password}
+                  />
+                </div>
+              )}
+
+              {method === 'google' && (
+                <div className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-xs leading-5 text-sky-900">
+                  {sw ? 'Akaunti hii hutumia Google, kwa hiyo haina password ya ChuoBasket. Huhitaji kuandika password ya Google hapa. Mfumo utahitaji uwe umeingia Google hivi karibuni; ikiwa login imepitwa na muda, toka kisha ingia tena kwa Google na ujaribu tena.' : 'This account uses Google and has no ChuoBasket password. Never enter your Google password here. The system requires a recent Google sign-in; if your session is too old, sign out, sign in again with Google, and retry.'}
+                </div>
+              )}
+
+              {method === 'unsupported' && (
+                <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs leading-5 text-rose-800">
+                  {sw ? 'Hatukuweza kutambua njia ya kuingia ya akaunti hii. Kwa usalama, kufuta kumezuiwa.' : 'We could not identify this account’s sign-in method. Deletion is blocked for safety.'}
+                </p>
+              )}
+
               <div>
                 <label className="text-xs font-bold text-slate-700" htmlFor="delete-account-confirmation">
                   {sw ? 'Andika DELETE kuthibitisha' : 'Type DELETE to confirm'}
@@ -114,8 +173,10 @@ export function DeleteAccountForm() {
 
             <div className="mt-4 grid grid-cols-2 gap-2 sm:mt-5">
               <button className="min-h-10 rounded-lg bg-slate-100 px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-200 disabled:opacity-50 sm:min-h-11 sm:rounded-xl sm:px-4 sm:text-sm" disabled={submitting} onClick={closeConfirmation} type="button">{sw ? 'Ghairi' : 'Cancel'}</button>
-              <button className="min-h-10 rounded-lg bg-[#c62845] px-3 text-xs font-extrabold text-white transition hover:bg-[#a91e38] disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-11 sm:rounded-xl sm:px-4 sm:text-sm" disabled={submitting || confirmation.trim() !== 'DELETE'} onClick={() => void deleteAccount()} type="button">
-                {submitting ? (sw ? 'Inafuta…' : 'Deleting…') : (sw ? 'Futa akaunti' : 'Delete account')}
+              <button className="min-h-10 rounded-lg bg-[#c62845] px-3 text-xs font-extrabold text-white transition hover:bg-[#a91e38] disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-11 sm:rounded-xl sm:px-4 sm:text-sm" disabled={submitting || !canSubmit} onClick={() => void deleteAccount()} type="button">
+                {submitting
+                  ? (sw ? 'Inathibitisha…' : 'Verifying…')
+                  : (sw ? 'Futa akaunti' : 'Delete account')}
               </button>
             </div>
           </section>
