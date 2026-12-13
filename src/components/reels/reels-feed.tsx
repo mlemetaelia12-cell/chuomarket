@@ -401,7 +401,8 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
         r2_upload_failed: ['Video haikuweza kuhifadhiwa kwenye R2. Kagua muunganisho kisha ujaribu tena.', 'The video could not be uploaded to R2. Check your connection and try again.'],
         published_listing_required: ['Chagua bidhaa yako iliyochapishwa.', 'Choose one of your published products.'],
         storage_not_configured: ['R2 haijaunganishwa kwenye mazingira haya.', 'R2 is not configured in this environment.'],
-        rate_limited: ['Umefikia kikomo cha video 2 kwa siku.', 'You have reached the limit of 2 videos per day.'],
+        rate_limited: ['Umefikia kikomo cha video 2 ndani ya saa 24. Video isiyofanikiwa haipaswi kuhesabiwa.', 'You have reached the limit of 2 published videos within 24 hours. Failed uploads do not count.'],
+        upload_attempts_limited: ['Umefanya majaribio mengi ya kupakia video. Jaribu tena baada ya muda.', 'Too many upload attempts. Please try again later.'],
         reels_storage_limit_reached: ['Nafasi ya bure ya Shorts imejaa. Ondoa video za zamani au panua nafasi ya R2 kabla ya kuongeza nyingine.', 'The free Shorts storage budget is full. Remove older videos or increase R2 storage before adding more.'],
         invalid_upload: ['Video haikidhi masharti ya kupakia.', 'The video does not meet the upload requirements.'],
       };
