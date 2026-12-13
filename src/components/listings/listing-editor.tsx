@@ -46,36 +46,47 @@ const categories = [
 const conditions = ['new', 'like_new', 'used', 'refurbished'] as const;
 
 async function compressImage(file: File): Promise<Blob> {
-  const bitmap = await createImageBitmap(file);
+  let bitmap: ImageBitmap;
 
   try {
-    const scale = Math.min(1, 1080 / bitmap.width);
-    const canvas = document.createElement('canvas');
+    bitmap = await createImageBitmap(file);
+  } catch {
+    throw new Error('image_processing_failed');
+  }
 
-    canvas.width = Math.round(bitmap.width * scale);
-    canvas.height = Math.round(bitmap.height * scale);
-
-    const context = canvas.getContext('2d');
+  try {
+    const contextCanvas = document.createElement('canvas');
+    const context = contextCanvas.getContext('2d');
 
     if (!context) {
       throw new Error('image_processing_failed');
     }
 
-    context.drawImage(
-      bitmap,
-      0,
-      0,
-      canvas.width,
-      canvas.height,
-    );
+    // Try a few sensible maximum dimensions before rejecting the photo.
+    // This also handles tall portrait photos whose height was previously
+    // left unbounded by a width-only resize.
+    for (const maxDimension of [1080, 960, 840, 720]) {
+      const scale = Math.min(
+        1,
+        maxDimension / bitmap.width,
+        maxDimension / bitmap.height,
+      );
+      const width = Math.max(1, Math.round(bitmap.width * scale));
+      const height = Math.max(1, Math.round(bitmap.height * scale));
 
-    for (const quality of [0.82, 0.72, 0.62, 0.52, 0.42]) {
-      const blob = await new Promise<Blob | null>((resolve) => {
-        canvas.toBlob(resolve, 'image/webp', quality);
-      });
+      contextCanvas.width = width;
+      contextCanvas.height = height;
+      context.clearRect(0, 0, width, height);
+      context.drawImage(bitmap, 0, 0, width, height);
 
-      if (blob && blob.size <= 200 * 1024) {
-        return blob;
+      for (const quality of [0.82, 0.68, 0.54, 0.42, 0.32]) {
+        const blob = await new Promise<Blob | null>((resolve) => {
+          contextCanvas.toBlob(resolve, 'image/webp', quality);
+        });
+
+        if (blob && blob.size > 0 && blob.size <= 200 * 1024) {
+          return blob;
+        }
       }
     }
 
@@ -267,8 +278,52 @@ export function ListingEditor({ initial }: Props) {
 
       setImages((current) => [...current, ...uploaded]);
     } catch (uploadError) {
-      console.error('LISTING IMAGE UPLOAD FAILED:', uploadError);
-      setError(t('uploadError'));
+      const code = uploadError instanceof Error ? uploadError.message : 'unknown_upload_error';
+      console.error('LISTING IMAGE UPLOAD FAILED:', code, uploadError);
+
+      if (code === 'image_too_large') {
+        setError(locale === 'sw'
+          ? 'Picha bado ni kubwa baada ya kubanwa. Jaribu picha nyingine yenye mwonekano wa chini kidogo.'
+          : 'This photo is still too large after compression. Try another photo with a slightly lower resolution.');
+      } else if (code === 'unsupported_image_type') {
+        setError(locale === 'sw'
+          ? 'Faili hili si picha inayoungwa mkono. Chagua JPG, PNG au WebP.'
+          : 'This file type is not supported. Choose a JPG, PNG or WebP image.');
+      } else if (code === 'image_processing_failed') {
+        setError(locale === 'sw'
+          ? 'Simu au browser haikuweza kuchakata picha hii. Jaribu picha nyingine.'
+          : 'Your browser could not process this photo. Try another image.');
+      } else if (code === 'R2_FETCH_FAILED') {
+        setError(locale === 'sw'
+          ? 'Muunganisho wa kuhifadhi picha umekataliwa. Hakikisha umetumia link mpya ya Preview, kisha pakia tena.'
+          : 'The browser could not connect to image storage. Make sure you are using the latest Preview link, then try again.');
+      } else if (code.startsWith('R2_UPLOAD_FAILED: HTTP 403')) {
+        setError(locale === 'sw'
+          ? 'R2 imekataa ruhusa ya kuhifadhi picha (403). Mipangilio ya ruhusa za Preview inahitaji kukaguliwa.'
+          : 'R2 denied permission to store the photo (403). Preview storage permissions need to be checked.');
+      } else if (code.startsWith('R2_UPLOAD_FAILED: HTTP')) {
+        setError(locale === 'sw'
+          ? `R2 imeshindwa kuhifadhi picha (${code.match(/HTTP \\d+/)?.[0] ?? 'hitilafu'}). Jaribu tena.`
+          : `R2 could not store the photo (${code.match(/HTTP \\d+/)?.[0] ?? 'upload error'}). Please retry.`);
+      } else if (code.startsWith('SIGN_FAILED: HTTP 401')) {
+        setError(locale === 'sw'
+          ? 'Kikao chako kimeisha. Ingia tena kisha ujaribu kupakia picha.'
+          : 'Your session has expired. Sign in again and retry the upload.');
+      } else if (code.startsWith('SIGN_FAILED: HTTP 429')) {
+        setError(locale === 'sw'
+          ? 'Umefikia kikomo cha majaribio ya kupakia picha. Subiri kidogo kisha ujaribu tena.'
+          : 'You have reached the image upload rate limit. Wait a little and try again.');
+      } else if (code.startsWith('SIGN_FAILED: HTTP 503')) {
+        setError(locale === 'sw'
+          ? 'Hifadhi ya picha haijasanidiwa ipasavyo kwenye Preview. Taarifa ya hitilafu: ${code.split(': ').slice(-1)[0]}.'
+          : 'Image storage is not configured correctly in Preview. Error: ${code.split(': ').slice(-1)[0]}.');
+      } else if (code.startsWith('SIGN_FAILED: HTTP')) {
+        setError(locale === 'sw'
+          ? `Server imeshindwa kuandaa upakiaji wa picha (${code.match(/HTTP \\d+/)?.[0] ?? 'hitilafu'}).`
+          : `The server could not prepare the image upload (${code.match(/HTTP \\d+/)?.[0] ?? 'server error'}).`);
+      } else {
+        setError(t('uploadError'));
+      }
     } finally {
       setBusy(false);
     }
