@@ -22,7 +22,6 @@ import {
   Plus,
   Send,
   Share2,
-  ShieldCheck,
   ShoppingBag,
   Sparkles,
   UserRound,
@@ -375,7 +374,7 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
         published_listing_required: ['Chagua bidhaa yako iliyochapishwa.', 'Choose one of your published products.'],
         storage_not_configured: ['R2 haijaunganishwa kwenye mazingira haya.', 'R2 is not configured in this environment.'],
         rate_limited: ['Umefikia kikomo cha video 2 kwa siku.', 'You have reached the limit of 2 videos per day.'],
-        reels_storage_limit_reached: ['Nafasi ya bure ya Reels imejaa. Ondoa video za zamani au panua nafasi ya R2 kabla ya kuongeza nyingine.', 'The free Reels storage budget is full. Remove older videos or increase R2 storage before adding more.'],
+        reels_storage_limit_reached: ['Nafasi ya bure ya Shorts imejaa. Ondoa video za zamani au panua nafasi ya R2 kabla ya kuongeza nyingine.', 'The free Shorts storage budget is full. Remove older videos or increase R2 storage before adding more.'],
         invalid_upload: ['Video haikidhi masharti ya kupakia.', 'The video does not meet the upload requirements.'],
       };
       const pair = messages[code];
@@ -815,7 +814,7 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
       {commentOpen && activeReel && (
         <div className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-950/65 p-0 backdrop-blur-sm sm:items-center sm:p-4 lg:hidden" onClick={() => setCommentOpen(false)}>
           <section
-            aria-label={isSwahili ? 'Maoni ya Reel' : 'Reel comments'}
+            aria-label={isSwahili ? 'Maoni ya Shorts' : 'Shorts comments'}
             aria-modal="true"
             className="flex max-h-[82svh] w-full max-w-lg flex-col overflow-hidden rounded-t-[28px] border border-divider bg-white shadow-2xl sm:rounded-[28px]"
             onClick={(event) => event.stopPropagation()}
@@ -873,7 +872,7 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
               <div>
                 <p className="text-[10px] font-black uppercase tracking-[0.18em] text-brand-700">CHUOBASKET SHORTS</p>
                 <h2 className="mt-1 text-xl font-black text-ink" id="reel-upload-title">{isSwahili ? 'Tuma video ya bidhaa' : 'Post a product video'}</h2>
-                <p className="mt-1 text-xs text-ink-muted">{isSwahili ? 'Video itaonekana kwenye Reels na itaunganishwa na profile yako.' : 'Your video will appear in Reels and link to your seller profile.'}</p>
+                <p className="mt-1 text-xs text-ink-muted">{isSwahili ? 'Video itaonekana kwenye Shorts na itaunganishwa na profile yako.' : 'Your video will appear in Shorts and link to your seller profile.'}</p>
               </div>
               <button aria-label={isSwahili ? 'Funga' : 'Close'} className="flex size-9 shrink-0 items-center justify-center rounded-full bg-canvas text-ink-muted" onClick={() => setUploadOpen(false)} type="button"><X className="size-5" /></button>
             </div>
@@ -908,7 +907,7 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
               <div className="flex gap-2 pt-1">
                 <button className="flex-1 rounded-xl border border-divider px-4 py-3 text-sm font-bold text-ink" onClick={() => setUploadOpen(false)} type="button">{isSwahili ? 'Ghairi' : 'Cancel'}</button>
                 <button className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-brand-700 px-4 py-3 text-sm font-extrabold text-white disabled:cursor-not-allowed disabled:opacity-50" disabled={!videoFile || !listingId || uploading || Boolean(durationError) || ownedListings.length === 0} type="submit">
-                  {uploading ? <><LoaderCircle className="size-4 animate-spin" />{isSwahili ? 'Inapakia…' : 'Uploading…'}</> : <><Plus className="size-4" />{isSwahili ? 'Chapisha video' : 'Publish Reel'}</>}
+                  {uploading ? <><LoaderCircle className="size-4 animate-spin" />{isSwahili ? 'Inapakia…' : 'Uploading…'}</> : <><Plus className="size-4" />{isSwahili ? 'Chapisha video' : 'Publish video'}</>}
                 </button>
               </div>
             </form>
