@@ -108,7 +108,7 @@ export async function GET(request: Request) {
     // New-account discovery blend: 40% trending, 35% fresh, 25% exploration.
     // Each viewer gets a different shuffled exploration lane and no duplicate
     // reel IDs in a single response.
-    const lanes = [trending, trending, fresh, discovery, trending, fresh, discovery, trending, fresh, discovery, trending, fresh, discovery, trending, fresh, trending, discovery, fresh, trending, fresh];
+    const lanes = [trending, trending, fresh, discovery, trending, fresh, trending, discovery, fresh, trending, discovery, fresh];
     const used = new Set<string>();
     const selected: typeof pool = [];
     let cursor = 0;
