@@ -1,4 +1,5 @@
-import { DeleteObjectCommand, HeadObjectCommand } from '@aws-sdk/client-s3';
+import { DeleteObjectCommand, GetObjectCommand, HeadObjectCommand } from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { and, desc, eq } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
@@ -6,7 +7,7 @@ import { z } from 'zod';
 import { db } from '@/db';
 import { listings, productReels, universities, users } from '@/db/schema';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
-import { getR2Client, r2Bucket, r2PublicUrl } from '@/lib/r2';
+import { getR2Client, r2Bucket } from '@/lib/r2';
 import { hasAcceptedCurrentLegalTerms } from '@/lib/legal';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
 
@@ -18,7 +19,7 @@ const uploadSchema = z.object({
 });
 
 export async function GET() {
-  if (!r2Bucket || !r2PublicUrl) {
+  if (!r2Bucket) {
     return NextResponse.json(
       { error: 'reels_storage_not_configured' },
       { status: 503, headers: { 'Cache-Control': 'no-store' } },
@@ -53,7 +54,8 @@ export async function GET() {
       .orderBy(desc(productReels.createdAt))
       .limit(12);
 
-    const reels = rows.map((row) => ({
+    const client = getR2Client();
+    const reels = await Promise.all(rows.map(async (row) => ({
       id: row.id,
       caption: row.caption,
       createdAt: row.createdAt.toISOString(),
@@ -63,8 +65,12 @@ export async function GET() {
       sellerUsername: row.sellerUsername,
       sellerProfileImageUrl: row.sellerProfileImageUrl,
       universityName: row.universityName,
-      videoUrl: `${r2PublicUrl}/${row.objectKey}`,
-    }));
+      videoUrl: await getSignedUrl(
+        client,
+        new GetObjectCommand({ Bucket: r2Bucket, Key: row.objectKey }),
+        { expiresIn: 60 * 60 * 6 },
+      ),
+    })));
 
     return NextResponse.json(
       { reels },
