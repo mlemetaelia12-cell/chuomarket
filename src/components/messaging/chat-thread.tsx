@@ -10,7 +10,7 @@ import styles from './messages-workspace.module.css';
 import { TransactionPanel } from '@/components/transactions/transaction-panel';
 import { SellerReviewForm } from '@/components/sellers/seller-review-form';
 import { VoiceNotePlayer } from '@/components/messaging/voice-note-player';
-import { ArrowLeft, AudioLines, Ban, Flag, Forward, House, ImagePlus, LoaderCircle, Mic, MoreHorizontal, Package, Paperclip, Reply, Search, Send, ShieldCheck, Smile, Trash2, X } from 'lucide-react';
+import { ArrowLeft, AudioLines, Ban, Flag, Forward, House, ImagePlus, LoaderCircle, Mic, MoreHorizontal, Package, Paperclip, Reply, Search, Send, Smile, Trash2, X } from 'lucide-react';
 
 type ChatMessage = {
   id: string;
