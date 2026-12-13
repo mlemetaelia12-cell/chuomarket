@@ -10,7 +10,6 @@ type Reel = {
   createdAt: string;
   listingId: string;
   listingTitle: string;
-  listingDescription: string;
   priceTsh: number;
   sellerUsername: string;
   sellerProfileImageUrl: string | null;
@@ -361,7 +360,7 @@ export function ReelsFeed({ canUpload, locale }: Props) {
                   </div>
                   <div className="space-y-1">
                     <p className="line-clamp-2 text-lg font-black leading-tight">{reel.listingTitle}</p>
-                    <p className="line-clamp-2 text-xs leading-5 text-white/85">{reel.caption || reel.listingDescription}</p>
+                    <p className="line-clamp-2 text-xs leading-5 text-white/85">{reel.caption || (isSwahili ? 'Fungua wasifu wa muuzaji kupata taarifa kamili za bidhaa.' : 'Open the seller profile for full product details.')}</p>
                     <p className="pt-1 text-base font-black text-amber-300">{formatPrice(reel.priceTsh)}</p>
                   </div>
                 </div>
