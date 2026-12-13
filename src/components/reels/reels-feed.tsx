@@ -1,9 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import { useRouter } from '@/i18n/navigation';
-import { Link } from '@/i18n/navigation';
-import { Bookmark, Clapperboard, LoaderCircle, Play, Plus, ShieldCheck, Upload, UserRound, Volume2, VolumeX, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type SyntheticEvent } from 'react';
+import { Link, useRouter } from '@/i18n/navigation';
+import { Clapperboard, LoaderCircle, Plus, ShieldCheck, Upload, UserRound, Volume2, VolumeX, X } from 'lucide-react';
 
 type Reel = {
   id: string;
@@ -170,7 +169,7 @@ export function ReelsFeed({ canUpload, locale }: Props) {
     setVideoFile(selected);
   }
 
-  function handleVideoMetadata(event: React.SyntheticEvent<HTMLVideoElement>) {
+  function handleVideoMetadata(event: SyntheticEvent<HTMLVideoElement>) {
     const duration = event.currentTarget.duration;
     if (Number.isFinite(duration) && duration > MAX_DURATION_SECONDS) {
       setVideoFile(null);
