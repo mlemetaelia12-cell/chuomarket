@@ -521,9 +521,9 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
           <Link className="flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-bold text-white/65 transition hover:bg-white/10 hover:text-white" href="/">
             <ShoppingBag className="size-5" /> {isSwahili ? 'Soko' : 'Marketplace'}
           </Link>
-          <div className="flex items-center gap-3 rounded-2xl bg-white/10 px-4 py-3 text-sm font-black text-white ring-1 ring-white/10">
+          <button className={`flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left text-sm font-black transition ${activeTab === 'for-you' ? 'bg-white/10 text-white ring-1 ring-white/10' : 'text-white/60 hover:bg-white/10 hover:text-white'}`} onClick={() => setActiveTab('for-you')} type="button">
             <Clapperboard className="size-5 text-[#f7d94c]" /> Shorts
-          </div>
+          </button>
           <button className={`flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left text-sm font-bold transition ${activeTab === 'saved' ? 'bg-white/10 text-white' : 'text-white/60 hover:bg-white/10 hover:text-white'}`} onClick={() => setActiveTab('saved')} type="button">
             <Bookmark className="size-5" /> {isSwahili ? 'Zilizohifadhiwa' : 'Saved videos'}
           </button>
