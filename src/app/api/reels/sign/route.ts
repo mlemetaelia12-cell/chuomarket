@@ -1,0 +1,76 @@
+import { randomUUID } from 'node:crypto';
+import { PutObjectCommand } from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import { and, eq } from 'drizzle-orm';
+import { NextResponse } from 'next/server';
+import { z } from 'zod';
+
+import { db } from '@/db';
+import { listings } from '@/db/schema';
+import { enforceUserRateLimit } from '@/lib/rate-limit';
+import { getR2Client, r2Bucket } from '@/lib/r2';
+import { hasAcceptedCurrentLegalTerms } from '@/lib/legal';
+import { requireMarketplaceUser } from '@/lib/marketplace-user';
+
+const MAX_VIDEO_BYTES = 15 * 1024 * 1024;
+const schema = z.object({
+  listingId: z.string().uuid(),
+  contentType: z.literal('video/mp4'),
+  size: z.number().int().positive().max(MAX_VIDEO_BYTES),
+});
+
+export async function POST(request: Request) {
+  const user = await requireMarketplaceUser();
+  if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+
+  if (!(await hasAcceptedCurrentLegalTerms(user.id))) {
+    return NextResponse.json({ error: 'terms_required' }, { status: 428 });
+  }
+
+  if (!(await enforceUserRateLimit(request, 'reel-upload-sign', user.id, 5, 15, 86400))) {
+    return NextResponse.json({ error: 'rate_limited' }, { status: 429 });
+  }
+
+  if (!r2Bucket) {
+    return NextResponse.json({ error: 'storage_not_configured' }, { status: 503 });
+  }
+
+  const parsed = schema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
+    return NextResponse.json({ error: 'invalid_upload' }, { status: 400 });
+  }
+
+  const listing = await db.query.listings.findFirst({
+    where: and(
+      eq(listings.id, parsed.data.listingId),
+      eq(listings.ownerId, user.id),
+      eq(listings.status, 'published'),
+    ),
+    columns: { id: true },
+  });
+
+  if (!listing) {
+    return NextResponse.json({ error: 'published_listing_required' }, { status: 400 });
+  }
+
+  try {
+    const objectKey = `reels/${user.id}/${randomUUID()}.mp4`;
+    const command = new PutObjectCommand({
+      Bucket: r2Bucket,
+      Key: objectKey,
+      ContentType: 'video/mp4',
+    });
+    const uploadUrl = await getSignedUrl(getR2Client(), command, {
+      expiresIn: 300,
+      signableHeaders: new Set(['content-type']),
+    });
+
+    return NextResponse.json(
+      { uploadUrl, objectKey, expiresIn: 300, maxBytes: MAX_VIDEO_BYTES },
+      { headers: { 'Cache-Control': 'no-store' } },
+    );
+  } catch (error) {
+    console.error('Reel upload signing failed.', error);
+    return NextResponse.json({ error: 'upload_signing_failed' }, { status: 503 });
+  }
+}
