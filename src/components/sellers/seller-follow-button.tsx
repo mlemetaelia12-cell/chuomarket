@@ -44,6 +44,8 @@ export function SellerFollowButton({
       }
       setFollowing(Boolean(data.isFollowing));
       setFollowerCount(Number(data.followerCount ?? 0));
+    } catch {
+      // Keep the current state so the user can retry after a network interruption.
     } finally {
       setBusy(false);
     }
