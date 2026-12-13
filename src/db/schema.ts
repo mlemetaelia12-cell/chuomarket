@@ -1958,3 +1958,36 @@ export const userListingEvents = pgTable(
 // ============================================================
 // EXPORTS
 // ============================================================
+
+// ============================================================
+// PRODUCT REELS (SHORT PRODUCT VIDEOS)
+// ============================================================
+
+export const productReels = pgTable(
+  'product_reels',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+
+    ownerId: uuid('owner_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+
+    listingId: uuid('listing_id')
+      .notNull()
+      .references(() => listings.id, { onDelete: 'cascade' }),
+
+    objectKey: varchar('object_key', { length: 500 }).notNull().unique(),
+
+    caption: varchar('caption', { length: 180 }).notNull().default(''),
+
+    status: varchar('status', { length: 16 }).notNull().default('published'),
+
+    ...timestamps(),
+  },
+  (t) => [
+    check('product_reels_status_check', sql`${t.status} IN ('published', 'hidden', 'removed')`),
+    index('product_reels_feed_idx').on(t.status, t.createdAt),
+    index('product_reels_owner_created_idx').on(t.ownerId, t.createdAt),
+    index('product_reels_listing_idx').on(t.listingId),
+  ],
+);
