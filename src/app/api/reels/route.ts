@@ -5,7 +5,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 
 import { db } from '@/db';
-import { listings, productReelLikes, productReelViews, productReels, universities, userFollows, users } from '@/db/schema';
+import { listings, productReelLikes, productReelViews, productReelWatchEvents, productReels, universities, userFollows, users } from '@/db/schema';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
 import { getR2Client, r2Bucket } from '@/lib/r2';
 import { hasAcceptedCurrentLegalTerms } from '@/lib/legal';
@@ -38,7 +38,7 @@ export async function GET(request: Request) {
           .from(productReelViews)
           .where(eq(productReelViews.userId, viewer.id))
       : Promise.resolve([]);
-    const [seenRows, interestRows, followingRows] = await Promise.all([
+    const [seenRows, interestRows, watchInterestRows, followingRows] = await Promise.all([
       seenIdsPromise,
       viewer && !requestedReelId
         ? db.select({ category: listings.category })
@@ -48,13 +48,23 @@ export async function GET(request: Request) {
             .where(eq(productReelLikes.userId, viewer.id))
         : Promise.resolve([]),
       viewer && !requestedReelId
+        ? db.select({ category: listings.category })
+            .from(productReelWatchEvents)
+            .innerJoin(productReels, eq(productReelWatchEvents.reelId, productReels.id))
+            .innerJoin(listings, eq(productReels.listingId, listings.id))
+            .where(and(
+              eq(productReelWatchEvents.userId, viewer.id),
+              sql`(${productReelWatchEvents.watchDurationMs} >= 5000 OR ${productReelWatchEvents.completion} = true)`,
+            ))
+        : Promise.resolve([]),
+      viewer && !requestedReelId
         ? db.select({ ownerId: userFollows.followingId })
             .from(userFollows)
             .where(eq(userFollows.followerId, viewer.id))
         : Promise.resolve([]),
     ]);
     const seenIds = new Set(seenRows.map((row) => row.reelId));
-    const likedCategories = new Set(interestRows.map((row) => row.category));
+    const likedCategories = new Set([...interestRows, ...watchInterestRows].map((row) => row.category));
     const followedOwners = new Set(followingRows.map((row) => row.ownerId));
 
     const candidates = await db
@@ -73,6 +83,8 @@ export async function GET(request: Request) {
         universityName: universities.name,
         likeCount: sql<number>`(SELECT count(*)::int FROM ${productReelLikes} WHERE ${productReelLikes.reelId} = ${productReels.id})`,
         viewCount: sql<number>`(SELECT count(*)::int FROM ${productReelViews} WHERE ${productReelViews.reelId} = ${productReels.id})`,
+        watchTimeMs: sql<number>`(SELECT COALESCE(sum(${productReelWatchEvents.watchDurationMs}), 0)::int FROM ${productReelWatchEvents} WHERE ${productReelWatchEvents.reelId} = ${productReels.id})`,
+        skipCount: sql<number>`(SELECT count(*)::int FROM ${productReelWatchEvents} WHERE ${productReelWatchEvents.reelId} = ${productReels.id} AND ${productReelWatchEvents.skipped} = true)`,
       })
       .from(productReels)
       .innerJoin(listings, eq(productReels.listingId, listings.id))
@@ -98,7 +110,7 @@ export async function GET(request: Request) {
       return categoryBoost * creatorBoost;
     };
     const trending = [...pool].sort((a, b) => {
-      const scoreA = (Number(a.likeCount) * 4 + Number(a.viewCount)) * personalizedBoost(a);
+      const scoreA = (Number(a.likeCount) * 4 + Number(a.viewCount) + Number(a.watchTimeMs) / 1000 - Number(a.skipCount) * 2) * personalizedBoost(a);
       const scoreB = (Number(b.likeCount) * 4 + Number(b.viewCount)) * personalizedBoost(b);
       return scoreB - scoreA || b.createdAt.getTime() - a.createdAt.getTime();
     });
