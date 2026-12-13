@@ -27,7 +27,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'terms_required' }, { status: 428 });
   }
 
-  if (!(await enforceUserRateLimit(request, 'reel-upload-sign', user.id, 5, 15, 86400))) {
+  if (!(await enforceUserRateLimit(request, 'reel-upload-sign', user.id, 2, 8, 86400))) {
     return NextResponse.json({ error: 'rate_limited' }, { status: 429 });
   }
 
