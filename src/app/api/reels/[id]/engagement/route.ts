@@ -24,7 +24,7 @@ export const dynamic = 'force-dynamic';
 type RouteContext = { params: Promise<{ id: string }> };
 
 const actionSchema = z.discriminatedUnion('action', [
-  z.object({ action: z.literal('view') }),
+  z.object({ action: z.literal('view'), viewId: z.string().uuid().optional() }),
   z.object({ action: z.literal('like') }),
   z.object({ action: z.literal('favorite') }),
   z.object({ action: z.literal('follow') }),
@@ -156,38 +156,24 @@ export async function POST(request: Request, context: RouteContext) {
     if (!(await enforceRateLimit(request, 'reel-view', 120, 60))) {
       return NextResponse.json({ error: 'rate_limited' }, { status: 429 });
     }
-    const viewer = await requireMarketplaceUser();
-    const cookieValue = request.headers.get('cookie')?.split(';')
-      .map((part) => part.trim())
-      .find((part) => part.startsWith('cb_reels_visitor='))
-      ?.slice('cb_reels_visitor='.length);
-    const validVisitor = uuidSchema.safeParse(cookieValue);
-    const visitorId = validVisitor.success ? validVisitor.data : randomUUID();
 
+    const viewer = await requireMarketplaceUser();
+    const viewId = parsed.data.viewId ?? randomUUID();
+
+    // Store one event per actual playback session. This lets a returning viewer
+    // add another view without inflating counts from duplicate requests.
     await db.insert(productReelViews).values({
       reelId: id,
-      userId: viewer?.id ?? null,
-      visitorId: viewer ? null : visitorId,
+      userId: null,
+      visitorId: viewId,
     }).onConflictDoNothing();
 
     const engagement = await readEngagement(id, reel.ownerId, viewer?.id ?? null, false);
-    const response = NextResponse.json(
+    return NextResponse.json(
       { ...engagement, counted: true },
       { headers: { 'Cache-Control': 'no-store, max-age=0' } },
     );
-    if (!viewer && !validVisitor.success) {
-      response.cookies.set('cb_reels_visitor', visitorId, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'lax',
-        path: '/',
-        maxAge: 60 * 60 * 24 * 365,
-      });
-    }
-    return response;
-  }
-
-  const viewer = await requireMarketplaceUser();
+  }  const viewer = await requireMarketplaceUser();
   if (!viewer) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   if (!(await hasAcceptedCurrentLegalTerms(viewer.id))) {
     return NextResponse.json({ error: 'terms_required' }, { status: 428 });
