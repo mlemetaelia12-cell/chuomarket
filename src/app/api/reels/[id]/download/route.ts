@@ -1,11 +1,11 @@
 import { GetObjectCommand } from '@aws-sdk/client-s3';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { z } from 'zod';
 
 import { db } from '@/db';
-import { productReels } from '@/db/schema';
+import { listings, productReels, users } from '@/db/schema';
 import { getR2Client, r2Bucket } from '@/lib/r2';
 
 type RouteContext = { params: Promise<{ id: string }> };
@@ -22,7 +22,14 @@ export async function GET(_request: Request, context: RouteContext) {
   const [reel] = await db
     .select({ id: productReels.id, objectKey: productReels.objectKey })
     .from(productReels)
-    .where(eq(productReels.id, id))
+    .innerJoin(listings, eq(productReels.listingId, listings.id))
+    .innerJoin(users, eq(productReels.ownerId, users.id))
+    .where(and(
+      eq(productReels.id, id),
+      eq(productReels.status, 'published'),
+      eq(listings.status, 'published'),
+      eq(users.banned, false),
+    ))
     .limit(1);
 
   if (!reel) return NextResponse.json({ error: 'not_found' }, { status: 404 });
