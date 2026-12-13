@@ -9,10 +9,12 @@ import {
   type ChangeEvent,
   type FormEvent,
   type SyntheticEvent,
+  type ReactNode,
 } from 'react';
 import { Link, useRouter } from '@/i18n/navigation';
 import {
   ArrowDownToLine,
+  ArrowLeft,
   Bookmark,
   Check,
   Clapperboard,
@@ -46,10 +48,15 @@ type Reel = {
 type ReelComment = {
   id: string;
   body: string;
+  parentCommentId: string | null;
   createdAt: string;
   username: string;
   profileImageUrl: string | null;
+  likeCount: number;
+  liked: boolean;
 };
+
+type ReelCommentNode = ReelComment & { replies: ReelCommentNode[] };
 
 type Engagement = {
   likeCount: number;
@@ -117,9 +124,11 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
   const [feedError, setFeedError] = useState('');
   const [activeId, setActiveId] = useState<string | null>(null);
   const [muted, setMuted] = useState(true);
-  const [activeTab, setActiveTab] = useState<'for-you' | 'saved'>('for-you');
+  const [activeTab, setActiveTab] = useState<'for-you' | 'following' | 'saved'>('for-you');
   const [commentOpen, setCommentOpen] = useState(false);
   const [commentDraft, setCommentDraft] = useState('');
+  const [replyingTo, setReplyingTo] = useState<ReelComment | null>(null);
+  const [commentSort, setCommentSort] = useState<'newest' | 'popular'>('newest');
   const [postingComment, setPostingComment] = useState(false);
   const [interactionBusy, setInteractionBusy] = useState<string | null>(null);
   const [downloadBusy, setDownloadBusy] = useState(false);
@@ -140,6 +149,7 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
   const videoRefs = useRef(new Map<string, HTMLVideoElement>());
   const feedRef = useRef<HTMLDivElement>(null);
   const viewedRef = useRef(new Map<string, number>());
+  const commentInputRef = useRef<HTMLInputElement>(null);
   const localVideoUrl = useMemo(
     () => (videoFile ? URL.createObjectURL(videoFile) : ''),
     [videoFile],
@@ -148,12 +158,33 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
   const activeReel = reels.find((reel) => reel.id === activeId) ?? null;
   const activeStats = activeId ? engagement[activeId] ?? EMPTY_ENGAGEMENT : EMPTY_ENGAGEMENT;
 
-  const visibleReels = useMemo(
-    () => activeTab === 'saved'
-      ? reels.filter((reel) => engagement[reel.id]?.favorited)
-      : reels,
-    [activeTab, engagement, reels],
-  );
+  const visibleReels = useMemo(() => {
+    if (activeTab === 'saved') return reels.filter((reel) => engagement[reel.id]?.favorited);
+    if (activeTab === 'following') return reels.filter((reel) => engagement[reel.id]?.following);
+    return reels;
+  }, [activeTab, engagement, reels]);
+
+  const commentTree = useMemo(() => {
+    const rows = activeStats.comments ?? [];
+    const nodes = new Map<string, ReelCommentNode>();
+    rows.forEach((comment) => nodes.set(comment.id, { ...comment, replies: [] }));
+
+    const roots: ReelCommentNode[] = [];
+    nodes.forEach((node) => {
+      const parent = node.parentCommentId ? nodes.get(node.parentCommentId) : undefined;
+      if (parent) parent.replies.push(node);
+      else roots.push(node);
+    });
+
+    const sortRows = (items: ReelCommentNode[]) => items.sort((a, b) => (
+      commentSort === 'popular'
+        ? b.likeCount - a.likeCount || new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+        : new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    ));
+    sortRows(roots);
+    nodes.forEach((node) => sortRows(node.replies));
+    return roots;
+  }, [activeStats.comments, commentSort]);
 
   const refreshEngagement = useCallback(async (id: string, includeComments = false) => {
     try {
@@ -421,12 +452,17 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
       const response = await fetch(`/api/reels/${activeReel.id}/engagement`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'comment', body: commentDraft.trim() }),
+        body: JSON.stringify({
+          action: 'comment',
+          body: commentDraft.trim(),
+          parentCommentId: replyingTo?.id ?? null,
+        }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'comment_failed');
       setEngagement((current) => ({ ...current, [activeReel.id]: data as Engagement }));
       setCommentDraft('');
+      setReplyingTo(null);
     } catch {
       // Retain the draft so the user can retry.
     } finally {
@@ -498,6 +534,84 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
     }, 1600);
   }
 
+  async function toggleCommentLike(comment: ReelComment) {
+    if (!activeReel || interactionBusy) return;
+    if (!canUpload) {
+      router.push('/login');
+      return;
+    }
+
+    setInteractionBusy(`comment-like:${comment.id}`);
+    try {
+      const response = await fetch(`/api/reels/${activeReel.id}/engagement`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'comment-like', commentId: comment.id }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        if (response.status === 401 || response.status === 428) router.push('/login');
+        throw new Error(data.error || 'comment_like_failed');
+      }
+      setEngagement((current) => ({ ...current, [activeReel.id]: data as Engagement }));
+    } catch {
+      void refreshEngagement(activeReel.id, true);
+    } finally {
+      setInteractionBusy(null);
+    }
+  }
+
+  function renderComment(comment: ReelCommentNode, tone: 'dark' | 'light', depth = 0): ReactNode {
+    const dark = tone === 'dark';
+    const busy = interactionBusy === `comment-like:${comment.id}`;
+    return (
+      <article className={depth > 0 ? (dark ? 'ml-5 border-l border-white/10 pl-3' : 'ml-5 border-l border-slate-200 pl-3') : ''} key={comment.id}>
+        <div className="flex items-start gap-2.5">
+          <div className={`flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full ${dark ? 'bg-white/10 text-white/60' : 'bg-slate-100 text-slate-500'}`}>
+            {comment.profileImageUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img alt="" className="size-full object-cover" src={comment.profileImageUrl} />
+            ) : <UserRound className="size-4" />}
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <p className={`text-[11px] font-black ${dark ? 'text-white' : 'text-ink'}`}>@{comment.username}</p>
+              <span className={`text-[9px] ${dark ? 'text-white/40' : 'text-ink-muted'}`}>{relativeTime(comment.createdAt, isSwahili)}</span>
+            </div>
+            <p className={`mt-1 break-words text-xs leading-5 ${dark ? 'text-white/80' : 'text-slate-700'}`}>{comment.body}</p>
+            <div className="mt-1.5 flex items-center gap-4">
+              <button
+                aria-label={comment.liked ? (isSwahili ? 'Ondoa like' : 'Unlike comment') : (isSwahili ? 'Like maoni' : 'Like comment')}
+                className={`inline-flex items-center gap-1 text-[10px] font-semibold transition ${comment.liked ? 'text-rose-500' : (dark ? 'text-white/55 hover:text-white' : 'text-slate-500 hover:text-ink')}`}
+                disabled={busy}
+                onClick={() => void toggleCommentLike(comment)}
+                type="button"
+              >
+                <Heart className={`size-3.5 ${comment.liked ? 'fill-current' : ''}`} />
+                {comment.likeCount > 0 ? compactCount(comment.likeCount) : 'Like'}
+              </button>
+              <button
+                className={`inline-flex items-center gap-1 text-[10px] font-semibold ${dark ? 'text-white/55 hover:text-white' : 'text-slate-500 hover:text-ink'}`}
+                onClick={() => {
+                  setReplyingTo(comment);
+                  commentInputRef.current?.focus();
+                }}
+                type="button"
+              >
+                <MessageCircle className="size-3.5" /> {isSwahili ? 'Jibu' : 'Reply'}
+              </button>
+            </div>
+          </div>
+        </div>
+        {comment.replies.length > 0 && (
+          <div className="mt-3 space-y-3">
+            {comment.replies.map((reply) => renderComment(reply, tone, depth + 1))}
+          </div>
+        )}
+      </article>
+    );
+  }
+
   function togglePause(reelId: string) {
     setPausedIds((current) => {
       const next = new Set(current);
@@ -518,6 +632,7 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
   }
 
   const savedCount = reels.filter((reel) => engagement[reel.id]?.favorited).length;
+  const followingCount = reels.filter((reel) => engagement[reel.id]?.following).length;
 
   return (
     <div className="fixed inset-0 z-[70] grid h-[100svh] w-full grid-cols-1 overflow-hidden bg-[#08090e] text-white lg:grid-cols-[220px_minmax(0,1fr)_360px]">
@@ -545,44 +660,65 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
       </aside>
 
       <section className="relative flex h-full min-w-0 items-center justify-center">
-        <header className="absolute left-4 right-4 top-4 z-20 flex items-center justify-between gap-3 lg:hidden">
-          <div className="min-w-0">
-            <p className="text-[9px] font-black uppercase tracking-[0.23em] text-white/65">CHUOBASKET™ · CAMPUS STORIES</p>
-            <h1 className="mt-1 flex items-center gap-2 text-2xl font-black tracking-tight text-white">
-              <Clapperboard className="size-6 text-[#f7d94c]" /> Shorts
-              <span className="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2 py-1 text-[8px] font-extrabold uppercase tracking-wider text-emerald-700">
-                <span className="mr-1 inline-block size-1.5 animate-pulse rounded-full bg-emerald-500" /> LIVE
-              </span>
-            </h1>
-          </div>
+        <header className="absolute left-0 right-0 top-0 z-30 flex h-[calc(env(safe-area-inset-top)+46px)] items-center gap-2 px-3 pt-[env(safe-area-inset-top)] lg:hidden">
+          <Link
+            aria-label={isSwahili ? 'Rudi Home' : 'Back to home'}
+            className="flex size-8 shrink-0 items-center justify-center rounded-full border border-white/15 bg-black/30 text-white backdrop-blur"
+            href="/"
+          >
+            <ArrowLeft className="size-4" />
+          </Link>
+          <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-[#f7d94c] text-slate-950">
+            <ShoppingBag className="size-4" />
+          </span>
+          <span className="text-[11px] font-black tracking-[0.12em] text-white">CHUOBASKET</span>
+          <span className="rounded-full border border-white/15 px-1.5 py-0.5 text-[8px] font-bold tracking-wider text-white/70">SHORTS</span>
+          <span className="flex-1" />
           <button
-            className="inline-flex shrink-0 items-center gap-2 rounded-full border border-white/20 bg-black/35 px-4 py-2.5 text-[11px] font-extrabold text-white shadow-lg backdrop-blur-xl transition hover:bg-black/60"
+            aria-label={isSwahili ? 'Tuma video' : 'Post a video'}
+            className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#f7d94c] text-slate-950 shadow-lg"
             onClick={() => void openUpload()}
             type="button"
           >
-            <Plus className="size-4" /> {isSwahili ? 'Tuma video' : 'Post video'}
+            <Plus className="size-4" />
           </button>
         </header>
 
-        <div className="absolute left-4 right-4 top-[76px] z-20 flex max-w-[340px] items-center gap-2 rounded-full border border-white/15 bg-black/35 p-1 backdrop-blur-xl lg:hidden">
+        <nav
+          aria-label={isSwahili ? 'Urambazaji wa Shorts' : 'Shorts navigation'}
+          className="absolute left-0 right-0 z-30 flex items-center gap-4 overflow-x-auto px-4 py-2 lg:hidden"
+          style={{ top: 'calc(env(safe-area-inset-top) + 46px)' }}
+        >
+          <Link className="shrink-0 text-[10px] font-black tracking-wider text-white/65" href="/">SOKO</Link>
+          <Link className="shrink-0 text-[10px] font-black tracking-wider text-white/65" href="/community">JAMII</Link>
+          <button
+            aria-pressed={activeTab === 'following'}
+            className={`relative shrink-0 py-1 text-[10px] font-black tracking-wider ${activeTab === 'following' ? 'text-[#f7d94c]' : 'text-white/65'}`}
+            onClick={() => setActiveTab('following')}
+            type="button"
+          >
+            FOLLOWING
+            {activeTab === 'following' && <span className="absolute -bottom-1 left-0 right-0 h-0.5 rounded-full bg-[#f7d94c]" />}
+          </button>
           <button
             aria-pressed={activeTab === 'for-you'}
-            className={`flex-1 rounded-xl px-3 py-2.5 text-xs font-extrabold transition ${activeTab === 'for-you' ? 'bg-slate-950 text-white shadow-md' : 'text-ink-muted hover:bg-canvas'}`}
+            className={`relative shrink-0 py-1 text-[10px] font-black tracking-wider ${activeTab === 'for-you' ? 'text-[#f7d94c]' : 'text-white/65'}`}
             onClick={() => setActiveTab('for-you')}
             type="button"
           >
-            {isSwahili ? 'Kwa ajili yako' : 'For you'}
+            FOR YOU
+            {activeTab === 'for-you' && <span className="absolute -bottom-1 left-0 right-0 h-0.5 rounded-full bg-[#f7d94c]" />}
           </button>
           <button
+            aria-label={isSwahili ? 'Video ulizohifadhi' : 'Saved videos'}
             aria-pressed={activeTab === 'saved'}
-            className={`flex-1 inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-extrabold transition ${activeTab === 'saved' ? 'bg-slate-950 text-white shadow-md' : 'text-ink-muted hover:bg-canvas'}`}
+            className={`ml-auto flex size-7 shrink-0 items-center justify-center rounded-full ${activeTab === 'saved' ? 'text-[#f7d94c]' : 'text-white/65'}`}
             onClick={() => setActiveTab('saved')}
             type="button"
           >
-            <Bookmark className="size-3.5" /> {isSwahili ? 'Zilizohifadhiwa' : 'Saved'}
-            <span className={`rounded-full px-1.5 py-0.5 text-[9px] ${activeTab === 'saved' ? 'bg-white/15 text-white' : 'bg-canvas text-ink-muted'}`}>{savedCount}</span>
+            <Bookmark className="size-4" />
           </button>
-        </div>
+        </nav>
 
         {loading ? (
           <div className="flex h-full min-h-0 w-full items-center justify-center bg-[#08090e] text-white">
@@ -597,8 +733,16 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
         ) : visibleReels.length === 0 ? (
           <div className="flex h-full min-h-0 w-full flex-col items-center justify-center gap-4 bg-[#08090e] px-7 text-center">
             <div className="flex size-16 items-center justify-center rounded-[24px] bg-brand-50 text-brand-700"><Bookmark className="size-8" /></div>
-            <h2 className="text-lg font-black text-ink">{activeTab === 'saved' ? (isSwahili ? 'Bado hujahifadhi video' : 'No saved videos yet') : (isSwahili ? 'Bado hakuna video' : 'No videos yet')}</h2>
-            <p className="max-w-sm text-sm leading-6 text-ink-muted">{activeTab === 'saved' ? (isSwahili ? 'Gusa alama ya bookmark kwenye video ili kuihifadhi hapa.' : 'Tap the bookmark icon on a video to save it here.') : (isSwahili ? 'Video za kwanza za bidhaa zitaonekana hapa. Kuwa wa kwanza kushare bidhaa yako.' : 'The first product videos will appear here. Be the first to share your product.')}</p>
+            <h2 className="text-lg font-black text-ink">{activeTab === 'saved'
+              ? (isSwahili ? 'Bado hujahifadhi video' : 'No saved videos yet')
+              : activeTab === 'following'
+                ? (isSwahili ? 'Bado hujafollow muuzaji' : 'No followed sellers yet')
+                : (isSwahili ? 'Bado hakuna video' : 'No videos yet')}</h2>
+            <p className="max-w-sm text-sm leading-6 text-ink-muted">{activeTab === 'saved'
+              ? (isSwahili ? 'Gusa alama ya bookmark kwenye video ili kuihifadhi hapa.' : 'Tap the bookmark icon on a video to save it here.')
+              : activeTab === 'following'
+                ? (isSwahili ? 'Ukifollow wauzaji, video zao zitaonekana hapa.' : 'Videos from sellers you follow will appear here.')
+                : (isSwahili ? 'Video za kwanza za bidhaa zitaonekana hapa. Kuwa wa kwanza kushare bidhaa yako.' : 'The first product videos will appear here. Be the first to share your product.')}</p>
             {activeTab === 'for-you' && (
               <button className="inline-flex items-center gap-2 rounded-full bg-brand-700 px-5 py-3 text-sm font-bold text-white" onClick={() => void openUpload()} type="button"><Plus className="size-4" />{isSwahili ? 'Tuma video ya kwanza' : 'Post the first video'}</button>
             )}
@@ -637,14 +781,10 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
                   <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(2,6,23,.62)_0%,rgba(2,6,23,.08)_23%,rgba(2,6,23,.02)_48%,rgba(2,6,23,.86)_100%)]" />
                   <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-slate-950/25 via-transparent to-slate-950/25" />
 
-                  <div className="absolute left-4 right-4 top-4 flex items-center justify-between">
-                    <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-black/30 px-3 py-1.5 backdrop-blur-xl">
-                      <span className="size-2 animate-pulse rounded-full bg-lime-300 shadow-[0_0_12px_rgba(190,242,100,.9)]" />
-                      <span className="text-[9px] font-black uppercase tracking-[0.2em] text-white">ChuoBasket Shorts</span>
-                    </div>
+                  <div className="absolute right-4 top-[92px] z-10 lg:top-4">
                     <button
                       aria-label={muted ? (isSwahili ? 'Washa sauti' : 'Unmute') : (isSwahili ? 'Zima sauti' : 'Mute')}
-                      className="flex size-10 items-center justify-center rounded-full border border-white/20 bg-black/35 text-white shadow-lg backdrop-blur-xl transition hover:scale-105 hover:bg-black/55"
+                      className="flex size-9 items-center justify-center rounded-full border border-white/20 bg-black/35 text-white shadow-lg backdrop-blur-xl transition hover:scale-105 hover:bg-black/55"
                       onClick={(event) => {
                         event.stopPropagation();
                         toggleMute(reel.id);
@@ -725,33 +865,20 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
                     </button>
                   </div>
 
-                  <div className="absolute bottom-0 left-0 right-[82px] z-10 space-y-3 p-4 pb-5 sm:p-5 sm:pb-6">
-                    <div className="flex items-center gap-2">
-                      <span className="inline-flex items-center gap-1 rounded-full border border-lime-200/25 bg-lime-300/15 px-2.5 py-1 text-[8px] font-black uppercase tracking-[0.15em] text-lime-200 backdrop-blur">
-                        <Sparkles className="size-3" /> {isSwahili ? 'Bidhaa ya chuo' : 'Campus find'}
-                      </span>
-                      {reel.universityName && (
-                        <span className="max-w-[46%] truncate rounded-full border border-white/15 bg-black/30 px-2.5 py-1 text-[8px] font-bold text-white/85 backdrop-blur">{reel.universityName}</span>
-                      )}
-                    </div>
+                  <div className="absolute bottom-0 left-0 right-[76px] z-10 space-y-1.5 p-3 pb-5 sm:p-4 sm:pb-6">
                     <div className="flex min-w-0 items-center gap-2">
-                      <Link className="min-w-0 text-sm font-black text-white drop-shadow-lg hover:underline" href={`/seller/${encodeURIComponent(reel.sellerUsername)}`}>@{reel.sellerUsername}</Link>
-                      <span className="text-[9px] text-white/65">· {relativeTime(reel.createdAt, isSwahili)}</span>
+                      <Link className="min-w-0 truncate text-xs font-black text-white drop-shadow-lg hover:underline" href={`/seller/${encodeURIComponent(reel.sellerUsername)}`}>@{reel.sellerUsername}</Link>
+                      <span className="shrink-0 text-[9px] text-white/65">· {relativeTime(reel.createdAt, isSwahili)}</span>
+                      {reel.universityName && <span className="max-w-[42%] truncate text-[9px] text-white/65">· {reel.universityName}</span>}
                     </div>
-                    <div>
-                      <h2 className="line-clamp-2 text-xl font-black leading-tight tracking-tight text-white drop-shadow-[0_2px_10px_rgba(0,0,0,.65)] sm:text-2xl">{reel.listingTitle}</h2>
-                      {reel.caption && <p className="mt-1.5 line-clamp-2 text-xs font-medium leading-5 text-white/90 drop-shadow">{reel.caption}</p>}
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-full border border-lime-200/25 bg-lime-300/15 px-3 py-1.5 text-sm font-black text-lime-200 shadow-lg backdrop-blur-xl">{formatPrice(reel.priceTsh)}</span>
-                      <Link className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-[10px] font-black text-slate-950 shadow-xl transition hover:-translate-y-0.5 hover:bg-lime-200" href={`/listing/${reel.listingId}`}>
-                        <ShoppingBag className="size-3.5" /> {isSwahili ? 'Angalia bidhaa' : 'View product'}
+                    <h2 className="line-clamp-1 text-base font-black leading-tight tracking-tight text-white drop-shadow-[0_2px_10px_rgba(0,0,0,.65)]">{reel.listingTitle}</h2>
+                    {reel.caption && <p className="line-clamp-1 text-[11px] font-medium leading-4 text-white/85 drop-shadow">{reel.caption}</p>}
+                    <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                      <span className="rounded-full border border-lime-200/25 bg-lime-300/15 px-2.5 py-1 text-xs font-black text-lime-200 shadow-lg backdrop-blur-xl">{formatPrice(reel.priceTsh)}</span>
+                      <Link className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1.5 text-[9px] font-black text-slate-950 shadow-xl transition hover:bg-lime-200" href={`/listing/${reel.listingId}`}>
+                        <ShoppingBag className="size-3" /> {isSwahili ? 'Angalia bidhaa' : 'View product'}
                       </Link>
-                    </div>
-                    <div className="flex items-center gap-3 text-[9px] font-semibold text-white/75">
-                      <span className="inline-flex items-center gap-1"><span className="size-1.5 animate-pulse rounded-full bg-rose-400" /> {compactCount(stats.viewCount)} {isSwahili ? 'watazamaji' : 'views'}</span>
-                      <span>{compactCount(stats.followerCount)} {isSwahili ? 'followers' : 'followers'}</span>
-                      <span>{isSwahili ? 'Live · husasishwa kila sekunde chache' : 'Live · refreshes every few seconds'}</span>
+                      <span className="text-[9px] font-semibold text-white/70">{compactCount(stats.viewCount)} views</span>
                     </div>
                   </div>
                 </article>
@@ -787,20 +914,7 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
               <span className="text-[10px] text-white/45">{isSwahili ? 'Husasishwa moja kwa moja' : 'Live updates'}</span>
             </div>
             <div className="mt-3 min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
-              {(activeStats.comments ?? []).length ? (activeStats.comments ?? []).map((comment) => (
-                <article className="flex items-start gap-3" key={comment.id}>
-                  <div className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white/10 text-white/60">
-                    {comment.profileImageUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img alt="" className="size-full object-cover" src={comment.profileImageUrl} />
-                    ) : <UserRound className="size-4" />}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2"><p className="text-[11px] font-black text-white">@{comment.username}</p><span className="text-[9px] text-white/40">{relativeTime(comment.createdAt, isSwahili)}</span></div>
-                    <p className="mt-1 break-words text-xs leading-5 text-white/75">{comment.body}</p>
-                  </div>
-                </article>
-              )) : (
+              {commentTree.length ? commentTree.map((comment) => renderComment(comment, 'dark')) : (
                 <div className="flex h-full min-h-[180px] flex-col items-center justify-center text-center">
                   <MessageCircle className="size-8 text-white/25" />
                   <p className="mt-3 text-xs font-bold text-white">{isSwahili ? 'Anza mazungumzo' : 'Start the conversation'}</p>
@@ -808,9 +922,17 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
                 </div>
               )}
             </div>
-            <form className="mt-4 flex items-center gap-2 border-t border-white/10 pt-4" onSubmit={postComment}>
-              <input className="h-11 min-w-0 flex-1 rounded-full border border-white/10 bg-white/[0.06] px-4 text-xs text-white outline-none placeholder:text-white/35 focus:border-[#f7d94c]" maxLength={500} onChange={(event) => setCommentDraft(event.target.value)} placeholder={isSwahili ? 'Andika maoni…' : 'Add a comment…'} value={commentDraft} />
-              <button className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[#f7d94c] text-slate-950 transition hover:bg-[#ffe879] disabled:opacity-40" disabled={!commentDraft.trim() || postingComment} type="submit">{postingComment ? <LoaderCircle className="size-4 animate-spin" /> : <Send className="size-4" />}</button>
+            <form className="mt-4 border-t border-white/10 pt-3" onSubmit={postComment}>
+              {replyingTo && (
+                <div className="mb-2 flex items-center justify-between rounded-lg bg-white/[0.06] px-3 py-2 text-[10px] text-white/70">
+                  <span>{isSwahili ? 'Unamjibu' : 'Replying to'} <strong className="text-white">@{replyingTo.username}</strong></span>
+                  <button aria-label={isSwahili ? 'Futa jibu' : 'Cancel reply'} className="text-white/60" onClick={() => setReplyingTo(null)} type="button"><X className="size-3.5" /></button>
+                </div>
+              )}
+              <div className="flex items-center gap-2">
+                <input ref={commentInputRef} className="h-10 min-w-0 flex-1 rounded-full border border-white/10 bg-white/[0.06] px-4 text-xs text-white outline-none placeholder:text-white/35 focus:border-[#f7d94c]" maxLength={500} onChange={(event) => setCommentDraft(event.target.value)} placeholder={replyingTo ? (isSwahili ? 'Andika jibu…' : 'Write a reply…') : (isSwahili ? 'Andika maoni…' : 'Add a comment…')} value={commentDraft} />
+                <button className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#f7d94c] text-slate-950 transition hover:bg-[#ffe879] disabled:opacity-40" disabled={!commentDraft.trim() || postingComment} type="submit">{postingComment ? <LoaderCircle className="size-4 animate-spin" /> : <Send className="size-4" />}</button>
+              </div>
             </form>
           </>
         ) : (
@@ -824,54 +946,54 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
 
 
       {commentOpen && activeReel && (
-        <div className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-950/65 p-0 backdrop-blur-sm sm:items-center sm:p-4 lg:hidden" onClick={() => setCommentOpen(false)}>
+        <div className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-950/35 p-0 sm:items-center sm:p-4 lg:hidden" onClick={() => setCommentOpen(false)}>
           <section
             aria-label={isSwahili ? 'Maoni ya Shorts' : 'Shorts comments'}
             aria-modal="true"
-            className="flex max-h-[82svh] w-full max-w-lg flex-col overflow-hidden rounded-t-[28px] border border-divider bg-white shadow-2xl sm:rounded-[28px]"
+            className="flex max-h-[76svh] w-full max-w-lg flex-col overflow-hidden rounded-t-[24px] border border-divider bg-white shadow-2xl sm:rounded-[28px]"
             onClick={(event) => event.stopPropagation()}
             role="dialog"
           >
-            <div className="flex items-center justify-between border-b border-divider px-5 py-4">
+            <div className="flex items-center justify-between border-b border-divider px-4 py-3">
               <div>
                 <h2 className="text-sm font-black text-ink">{isSwahili ? 'Maoni' : 'Comments'} · {compactCount(activeStats.commentCount)}</h2>
-                <p className="mt-0.5 text-[10px] text-ink-muted">{isSwahili ? 'Maoni husasishwa moja kwa moja.' : 'Comments update live.'}</p>
+                <p className="mt-0.5 text-[10px] text-ink-muted">{isSwahili ? 'Shiriki maoni yako kuhusu video.' : 'Join the conversation.'}</p>
               </div>
-              <button aria-label={isSwahili ? 'Funga' : 'Close'} className="flex size-9 items-center justify-center rounded-full bg-canvas text-ink-muted" onClick={() => setCommentOpen(false)} type="button"><X className="size-5" /></button>
+              <button aria-label={isSwahili ? 'Funga' : 'Close'} className="flex size-8 items-center justify-center rounded-full bg-canvas text-ink-muted" onClick={() => setCommentOpen(false)} type="button"><X className="size-4" /></button>
             </div>
-            <div className="min-h-[180px] flex-1 space-y-4 overflow-y-auto px-5 py-4">
-              {(activeStats.comments ?? []).length ? (activeStats.comments ?? []).map((comment) => (
-                <article className="flex items-start gap-3" key={comment.id}>
-                  <div className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-slate-100 text-slate-500">
-                    {comment.profileImageUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img alt="" className="size-full object-cover" src={comment.profileImageUrl} />
-                    ) : <UserRound className="size-4" />}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2"><p className="text-[11px] font-black text-ink">@{comment.username}</p><span className="text-[9px] text-ink-muted">{relativeTime(comment.createdAt, isSwahili)}</span></div>
-                    <p className="mt-1 break-words text-xs leading-5 text-slate-700">{comment.body}</p>
-                  </div>
-                </article>
-              )) : (
-                <div className="flex h-full min-h-[180px] flex-col items-center justify-center text-center">
+            <div className="flex items-center gap-4 border-b border-divider px-4 py-2">
+              <button className={`text-[11px] font-bold ${commentSort === 'popular' ? 'text-ink' : 'text-ink-muted'}`} onClick={() => setCommentSort('popular')} type="button">{isSwahili ? 'Maarufu' : 'Top comments'}</button>
+              <button className={`text-[11px] font-bold ${commentSort === 'newest' ? 'text-ink' : 'text-ink-muted'}`} onClick={() => setCommentSort('newest')} type="button">{isSwahili ? 'Mpya' : 'Newest'}</button>
+            </div>
+            <div className="min-h-[160px] flex-1 space-y-4 overflow-y-auto px-4 py-3">
+              {commentTree.length ? commentTree.map((comment) => renderComment(comment, 'light')) : (
+                <div className="flex h-full min-h-[160px] flex-col items-center justify-center text-center">
                   <MessageCircle className="size-8 text-slate-300" />
                   <p className="mt-3 text-xs font-bold text-ink">{isSwahili ? 'Anza mazungumzo' : 'Start the conversation'}</p>
                   <p className="mt-1 text-[10px] text-ink-muted">{isSwahili ? 'Kuwa wa kwanza kutoa maoni kwenye video hii.' : 'Be the first to comment on this video.'}</p>
                 </div>
               )}
             </div>
-            <form className="flex items-center gap-2 border-t border-divider bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))]" onSubmit={postComment}>
-              <input
-                className="h-11 min-w-0 flex-1 rounded-full border border-divider bg-canvas px-4 text-xs text-ink outline-none transition focus:border-brand-600 focus:bg-white"
-                maxLength={500}
-                onChange={(event) => setCommentDraft(event.target.value)}
-                placeholder={isSwahili ? 'Andika maoni…' : 'Add a comment…'}
-                value={commentDraft}
-              />
-              <button className="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-700 text-white shadow-md transition hover:bg-brand-800 disabled:opacity-40" disabled={!commentDraft.trim() || postingComment} type="submit">
-                {postingComment ? <LoaderCircle className="size-4 animate-spin" /> : <Send className="size-4" />}
-              </button>
+            <form className="border-t border-divider bg-white p-3 pb-[max(.75rem,env(safe-area-inset-bottom))]" onSubmit={postComment}>
+              {replyingTo && (
+                <div className="mb-2 flex items-center justify-between rounded-lg bg-canvas px-3 py-2 text-[10px] text-ink-muted">
+                  <span>{isSwahili ? 'Unamjibu' : 'Replying to'} <strong className="text-ink">@{replyingTo.username}</strong></span>
+                  <button aria-label={isSwahili ? 'Futa jibu' : 'Cancel reply'} className="text-ink-muted" onClick={() => setReplyingTo(null)} type="button"><X className="size-3.5" /></button>
+                </div>
+              )}
+              <div className="flex items-center gap-2">
+                <input
+                  ref={commentInputRef}
+                  className="h-10 min-w-0 flex-1 rounded-full border border-divider bg-canvas px-4 text-xs text-ink outline-none transition focus:border-brand-600 focus:bg-white"
+                  maxLength={500}
+                  onChange={(event) => setCommentDraft(event.target.value)}
+                  placeholder={replyingTo ? (isSwahili ? 'Andika jibu…' : 'Write a reply…') : (isSwahili ? 'Ongeza maoni…' : 'Add a comment…')}
+                  value={commentDraft}
+                />
+                <button className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-700 text-white shadow-md transition hover:bg-brand-800 disabled:opacity-40" disabled={!commentDraft.trim() || postingComment} type="submit">
+                  {postingComment ? <LoaderCircle className="size-4 animate-spin" /> : <Send className="size-4" />}
+                </button>
+              </div>
             </form>
           </section>
         </div>
