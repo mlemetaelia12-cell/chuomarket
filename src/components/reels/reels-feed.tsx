@@ -173,7 +173,8 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
     setLoading(true);
     setFeedError('');
     try {
-      const response = await fetch('/api/reels', { cache: 'no-store' });
+      const feedUrl = initialReelId ? `/api/reels?id=${encodeURIComponent(initialReelId)}` : '/api/reels';
+      const response = await fetch(feedUrl, { cache: 'no-store' });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'feed_unavailable');
       const rows: Reel[] = Array.isArray(data.reels) ? data.reels : [];
@@ -554,7 +555,7 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
           </div>
         ) : (
           <div
-            className="h-[min(70svh,780px)] min-h-[520px] snap-y snap-mandatory overflow-y-auto overscroll-contain rounded-[30px] bg-slate-950 shadow-[0_28px_80px_rgba(2,6,23,0.28)] ring-1 ring-black/10"
+            className="relative h-[min(70svh,780px)] min-h-[520px] snap-y snap-mandatory overflow-y-auto overscroll-contain rounded-[30px] bg-slate-950 shadow-[0_28px_80px_rgba(2,6,23,0.28)] ring-1 ring-black/10"
             ref={feedRef}
           >
             {visibleReels.map((reel, index) => {
