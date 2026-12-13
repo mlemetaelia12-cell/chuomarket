@@ -232,7 +232,7 @@ export function ReelsFeed({ canUpload, locale }: Props) {
         r2_upload_failed: ['Video haikuweza kuhifadhiwa kwenye R2. Kagua muunganisho kisha ujaribu tena.', 'The video could not be uploaded to R2. Check your connection and try again.'],
         published_listing_required: ['Chagua bidhaa yako iliyochapishwa.', 'Choose one of your published products.'],
         storage_not_configured: ['R2 haijaunganishwa kwenye mazingira haya.', 'R2 is not configured in this environment.'],
-        rate_limited: ['Umefikia kikomo cha video 5 kwa siku.', 'You have reached the limit of 5 videos per day.'],
+        rate_limited: ['Umefikia kikomo cha video 2 kwa siku.', 'You have reached the limit of 2 videos per day.'],
         invalid_upload: ['Video haikidhi masharti ya kupakia.', 'The video does not meet the upload requirements.'],
       };
       const pair = messages[code];
