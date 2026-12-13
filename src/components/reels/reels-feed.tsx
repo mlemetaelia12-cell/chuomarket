@@ -849,7 +849,14 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
                       }
                       registerView(reel.id);
                     }}
-                    onTimeUpdate={(event) => trackWatchProgress(reel.id, event.currentTarget)}
+                    onTimeUpdate={(event) => {
+                      const video = event.currentTarget;
+                      trackWatchProgress(reel.id, video);
+                      // Reels loop continuously, so detect the end before the browser resets currentTime.
+                      if (Number.isFinite(video.duration) && video.duration > 0 && video.currentTime >= video.duration - 0.25) {
+                        flushWatch(reel.id, true);
+                      }
+                    }}
                     onPause={(event) => flushWatch(reel.id, event.currentTarget.ended)}
                     onEnded={() => flushWatch(reel.id, true)}
                     ref={(node) => {
