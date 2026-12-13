@@ -198,11 +198,11 @@ export async function POST(request: Request, context: RouteContext) {
   }
 
   const rateLimit = parsed.data.action === 'comment'
-    ? { limit: 4, window: 10 }
+    ? { userLimit: 15, ipLimit: 45 }
     : parsed.data.action === 'follow'
-      ? { limit: 30, window: 10 }
-      : { limit: 60, window: 10 };
-  if (!(await enforceUserRateLimit(request, `reel-${parsed.data.action}`, viewer.id, rateLimit.limit, rateLimit.window, 86400))) {
+      ? { userLimit: 30, ipLimit: 60 }
+      : { userLimit: 120, ipLimit: 240 };
+  if (!(await enforceUserRateLimit(request, `reel-${parsed.data.action}`, viewer.id, rateLimit.userLimit, rateLimit.ipLimit, 60))) {
     return NextResponse.json({ error: 'rate_limited' }, { status: 429 });
   }
 
