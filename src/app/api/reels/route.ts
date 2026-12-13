@@ -162,6 +162,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ id: created.id }, { status: 201 });
   } catch (error) {
     console.error('Reel upload verification failed.', error);
+    await getR2Client().send(
+      new DeleteObjectCommand({ Bucket: r2Bucket, Key: parsed.data.objectKey }),
+    ).catch(() => undefined);
     return NextResponse.json({ error: 'video_verification_failed' }, { status: 422 });
   }
 }
