@@ -305,6 +305,10 @@ export function ListingEditor({ initial }: Props) {
         setError(locale === 'sw'
           ? `R2 imeshindwa kuhifadhi picha (${code.match(/HTTP [0-9]+/)?.[0] ?? 'hitilafu'}). Jaribu tena.`
           : `R2 could not store the photo (${code.match(/HTTP [0-9]+/)?.[0] ?? 'upload error'}). Please retry.`);
+      } else if (code.startsWith('SIGN_FAILED: HTTP 403')) {
+        setError(locale === 'sw'
+          ? 'Ombi la kupakia limezuiwa na ulinzi wa Preview (403). Fungua link ya Preview ya hivi karibuni kisha ujaribu tena.'
+          : 'The upload request was blocked by Preview origin protection (403). Open the latest Preview link and retry.');
       } else if (code.startsWith('SIGN_FAILED: HTTP 401')) {
         setError(locale === 'sw'
           ? 'Kikao chako kimeisha. Ingia tena kisha ujaribu kupakia picha.'
