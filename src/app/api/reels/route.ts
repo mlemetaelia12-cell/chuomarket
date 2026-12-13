@@ -5,7 +5,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 
 import { db } from '@/db';
-import { listings, productReelFavorites, productReelLikes, productReelViews, productReels, universities, userFollows, users } from '@/db/schema';
+import { listings, productReelLikes, productReelViews, productReels, universities, userFollows, users } from '@/db/schema';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
 import { getR2Client, r2Bucket } from '@/lib/r2';
 import { hasAcceptedCurrentLegalTerms } from '@/lib/legal';
