@@ -7,6 +7,7 @@ import { db } from '@/db';
 import {
   appNotifications,
   productReelComments,
+  productReelCommentLikes,
   productReelFavorites,
   productReelLikes,
   productReels,
@@ -28,7 +29,8 @@ const actionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('like') }),
   z.object({ action: z.literal('favorite') }),
   z.object({ action: z.literal('follow') }),
-  z.object({ action: z.literal('comment'), body: z.string().trim().min(1).max(500) }),
+  z.object({ action: z.literal('comment'), body: z.string().trim().min(1).max(500), parentCommentId: z.string().uuid().nullable().optional() }),
+  z.object({ action: z.literal('comment-like'), commentId: z.string().uuid() }),
 ]);
 
 const uuidSchema = z.string().uuid();
@@ -86,7 +88,12 @@ async function readEngagement(reelId: string, ownerId: string, viewerId: string 
         .select({
           id: productReelComments.id,
           body: productReelComments.body,
+          parentCommentId: productReelComments.parentCommentId,
           createdAt: productReelComments.createdAt,
+          likeCount: sql<number>`(SELECT count(*)::int FROM ${productReelCommentLikes} WHERE ${productReelCommentLikes.commentId} = ${productReelComments.id})`,
+          liked: viewerId
+            ? sql<boolean>`EXISTS (SELECT 1 FROM ${productReelCommentLikes} WHERE ${productReelCommentLikes.commentId} = ${productReelComments.id} AND ${productReelCommentLikes.userId} = ${viewerId}::uuid)`
+            : sql<boolean>`false`,
           username: users.username,
           profileImageUrl: users.profileImageUrl,
         })
@@ -185,7 +192,9 @@ export async function POST(request: Request, context: RouteContext) {
 
   const rateLimit = parsed.data.action === 'comment'
     ? { userLimit: 15, ipLimit: 45 }
-    : parsed.data.action === 'follow'
+    : parsed.data.action === 'comment-like'
+      ? { userLimit: 120, ipLimit: 240 }
+      : parsed.data.action === 'follow'
       ? { userLimit: 30, ipLimit: 60 }
       : { userLimit: 120, ipLimit: 240 };
   if (!(await enforceUserRateLimit(request, `reel-${parsed.data.action}`, viewer.id, rateLimit.userLimit, rateLimit.ipLimit, 60))) {
@@ -237,26 +246,82 @@ export async function POST(request: Request, context: RouteContext) {
       break;
     }
     case 'comment': {
+      const parentCommentId = parsed.data.parentCommentId ?? null;
+      let parentComment: { id: string; userId: string } | null = null;
+
+      if (parentCommentId) {
+        const [parent] = await db
+          .select({ id: productReelComments.id, userId: productReelComments.userId })
+          .from(productReelComments)
+          .innerJoin(users, eq(productReelComments.userId, users.id))
+          .where(and(
+            eq(productReelComments.id, parentCommentId),
+            eq(productReelComments.reelId, id),
+            eq(productReelComments.status, 'published'),
+            eq(users.banned, false),
+          ))
+          .limit(1);
+        if (!parent) return NextResponse.json({ error: 'comment_not_found' }, { status: 404 });
+        parentComment = parent;
+      }
+
       await db.insert(productReelComments).values({
         reelId: id,
         userId: viewer.id,
+        parentCommentId,
         body: parsed.data.body,
       });
 
-      if (reel.ownerId !== viewer.id) {
+      const notificationRecipient = parentComment?.userId ?? reel.ownerId;
+      const notificationKind = parentComment ? 'reel_comment_reply' : 'reel_comment';
+      const notificationTitle = parentComment ? 'New reply to your comment' : 'New comment on your Reel';
+      if (notificationRecipient !== viewer.id) {
         await db.insert(appNotifications).values({
-          userId: reel.ownerId,
-          kind: 'reel_comment',
-          title: 'New comment on your Reel',
+          userId: notificationRecipient,
+          kind: notificationKind,
+          title: notificationTitle,
           message: `@${viewer.username}: ${parsed.data.body.slice(0, 180)}`,
           href: '/reels',
         }).catch(() => undefined);
       }
       break;
     }
+    case 'comment-like': {
+      const [comment] = await db
+        .select({ id: productReelComments.id })
+        .from(productReelComments)
+        .innerJoin(users, eq(productReelComments.userId, users.id))
+        .where(and(
+          eq(productReelComments.id, parsed.data.commentId),
+          eq(productReelComments.reelId, id),
+          eq(productReelComments.status, 'published'),
+          eq(users.banned, false),
+        ))
+        .limit(1);
+      if (!comment) return NextResponse.json({ error: 'comment_not_found' }, { status: 404 });
+
+      const [existingLike] = await db
+        .select({ id: productReelCommentLikes.id })
+        .from(productReelCommentLikes)
+        .where(and(
+          eq(productReelCommentLikes.commentId, comment.id),
+          eq(productReelCommentLikes.userId, viewer.id),
+        ))
+        .limit(1);
+
+      if (existingLike) {
+        await db.delete(productReelCommentLikes).where(eq(productReelCommentLikes.id, existingLike.id));
+      } else {
+        await db.insert(productReelCommentLikes).values({
+          commentId: comment.id,
+          userId: viewer.id,
+        }).onConflictDoNothing();
+      }
+      break;
+    }
   }
 
-  const includeComments = parsed.data.action === 'comment';
+  const includeComments = parsed.data.action === 'comment' || parsed.data.action === 'comment-like';
   const engagement = await readEngagement(id, reel.ownerId, viewer.id, includeComments);
   return NextResponse.json(
     { ...engagement, action: parsed.data.action },
