@@ -15,6 +15,7 @@ import { Link, useRouter } from '@/i18n/navigation';
 import {
   ArrowDownToLine,
   ArrowLeft,
+  EyeOff,
   Bookmark,
   Check,
   Clapperboard,
@@ -148,6 +149,11 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
   const videoRefs = useRef(new Map<string, HTMLVideoElement>());
   const feedRef = useRef<HTMLDivElement>(null);
   const viewedRef = useRef(new Map<string, number>());
+  const watchRef = useRef(new Map<string, {
+    sessionId: string;
+    lastTime: number;
+    watchDurationMs: number;
+  }>());
   const localVideoUrl = useMemo(
     () => (videoFile ? URL.createObjectURL(videoFile) : ''),
     [videoFile],
@@ -472,6 +478,30 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
     }
   }
 
+  async function markNotInterested(reel: Reel) {
+    if (!canUpload) {
+      router.push('/login');
+      return;
+    }
+    try {
+      const response = await fetch(`/api/reels/${reel.id}/engagement`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'not-interested' }),
+      });
+      if (!response.ok) throw new Error('feedback_failed');
+      const currentIndex = visibleReels.findIndex((item) => item.id === reel.id);
+      const nextReel = visibleReels[currentIndex + 1];
+      setReels((current) => current.filter((item) => item.id !== reel.id));
+      setActiveId(nextReel?.id ?? null);
+      setShareMessage(isSwahili ? 'Tutaonyesha video chache zinazofanana.' : 'We will show fewer videos like this.');
+      window.setTimeout(() => setShareMessage(''), 2400);
+    } catch {
+      setShareMessage(isSwahili ? 'Imeshindikana kuhifadhi chaguo lako.' : 'Could not save your preference.');
+      window.setTimeout(() => setShareMessage(''), 2400);
+    }
+  }
+
   async function shareReel(reel: Reel) {
     const url = `${window.location.origin}/${locale}/reels?reel=${reel.id}`;
     const shareData = {
@@ -506,6 +536,45 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
     } finally {
       setDownloadBusy(false);
     }
+  }
+
+  function trackWatchProgress(reelId: string, video: HTMLVideoElement) {
+    let session = watchRef.current.get(reelId);
+    if (!session) {
+      session = { sessionId: crypto.randomUUID(), lastTime: video.currentTime, watchDurationMs: 0 };
+      watchRef.current.set(reelId, session);
+      return;
+    }
+    const delta = video.currentTime - session.lastTime;
+    // Ignore seeks and large timer gaps; count only plausible playback progress.
+    if (delta > 0 && delta <= 2 && !video.paused) {
+      session.watchDurationMs = Math.min(60000, session.watchDurationMs + Math.round(delta * 1000));
+    }
+    session.lastTime = video.currentTime;
+  }
+
+  function flushWatch(reelId: string, completed = false) {
+    const session = watchRef.current.get(reelId);
+    if (!session) return;
+    watchRef.current.delete(reelId);
+    if (session.watchDurationMs < 500 && !completed) return;
+    const video = videoRefs.current.get(reelId);
+    const durationMs = video && Number.isFinite(video.duration)
+      ? Math.round(video.duration * 1000)
+      : 0;
+    const completion = completed || (durationMs > 0 && session.watchDurationMs >= durationMs * 0.9);
+    void fetch(`/api/reels/${reelId}/engagement`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      keepalive: true,
+      body: JSON.stringify({
+        action: 'watch',
+        sessionId: session.sessionId,
+        watchDurationMs: session.watchDurationMs,
+        completion,
+        skipped: !completion && session.watchDurationMs < 3000,
+      }),
+    }).catch(() => undefined);
   }
 
   function registerView(reelId: string) {
@@ -769,7 +838,27 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
                     playsInline
                     preload={Math.abs(index - activeIndex) <= 1 ? 'auto' : 'none'}
                     onClick={() => togglePause(reel.id)}
-                    onPlay={() => registerView(reel.id)}
+                    onPlay={() => {
+                      if (!watchRef.current.has(reel.id)) {
+                        const video = videoRefs.current.get(reel.id);
+                        watchRef.current.set(reel.id, {
+                          sessionId: crypto.randomUUID(),
+                          lastTime: video?.currentTime ?? 0,
+                          watchDurationMs: 0,
+                        });
+                      }
+                      registerView(reel.id);
+                    }}
+                    onTimeUpdate={(event) => {
+                      const video = event.currentTarget;
+                      trackWatchProgress(reel.id, video);
+                      // Reels loop continuously, so detect the end before the browser resets currentTime.
+                      if (Number.isFinite(video.duration) && video.duration > 0 && video.currentTime >= video.duration - 0.25) {
+                        flushWatch(reel.id, true);
+                      }
+                    }}
+                    onPause={(event) => flushWatch(reel.id, event.currentTarget.ended)}
+                    onEnded={() => flushWatch(reel.id, true)}
                     ref={(node) => {
                       if (node) videoRefs.current.set(reel.id, node);
                       else videoRefs.current.delete(reel.id);
@@ -847,6 +936,18 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
                         <Bookmark className={`size-5 ${stats.favorited ? 'fill-lime-300' : ''}`} />
                       </span>
                       <span className="text-[9px] font-bold drop-shadow">{isSwahili ? 'Hifadhi' : 'Save'}</span>
+                    </button>
+
+                    <button
+                      aria-label={isSwahili ? 'Sionyeshe video kama hii' : 'Not interested'}
+                      className="group flex flex-col items-center gap-1 text-white"
+                      onClick={() => void markNotInterested(reel)}
+                      type="button"
+                    >
+                      <span className="flex size-11 items-center justify-center rounded-full border border-white/15 bg-black/30 shadow-lg backdrop-blur-xl transition group-hover:scale-110">
+                        <EyeOff className="size-5" />
+                      </span>
+                      <span className="text-[9px] font-bold drop-shadow">{isSwahili ? 'Sivutiwi' : 'Not interested'}</span>
                     </button>
 
                     <button className="group flex flex-col items-center gap-1 text-white" onClick={() => void shareReel(reel)} type="button">
