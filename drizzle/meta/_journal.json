@@ -211,6 +211,13 @@
       "when": 1796981600000,
       "tag": "0029_chuo_intelligence_usage",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1797190200000,
+      "tag": "0030_product_reels",
+      "breakpoints": true
     }
   ]
 }
