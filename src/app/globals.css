@@ -1401,3 +1401,23 @@ html[data-theme="dark"] body.messages-inbox-open .messages-inbox-name {
 html[data-theme="dark"] body.messages-inbox-open .messages-inbox-preview {
   color: #b8c6d8 !important;
 }
+
+
+/* Shorts feed: native accelerated vertical paging with one-reel snap per gesture. */
+.shorts-feed-scroll {
+  scroll-snap-type: y mandatory;
+  scroll-padding-block: 0;
+  scroll-behavior: auto;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  scrollbar-width: none;
+  overflow-anchor: none;
+}
+.shorts-feed-scroll::-webkit-scrollbar {
+  display: none;
+}
+.shorts-feed-slide {
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
