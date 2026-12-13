@@ -825,7 +825,7 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
                       registerView(reel.id);
                     }}
                     onTimeUpdate={(event) => trackWatchProgress(reel.id, event.currentTarget)}
-                    onPause={() => flushWatch(reel.id)}
+                    onPause={(event) => flushWatch(reel.id, event.currentTarget.ended)}
                     onEnded={() => flushWatch(reel.id, true)}
                     ref={(node) => {
                       if (node) videoRefs.current.set(reel.id, node);
