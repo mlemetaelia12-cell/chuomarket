@@ -98,10 +98,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'terms_required' }, { status: 428 });
   }
 
-  if (!(await enforceUserRateLimit(request, 'reel-upload-complete', user.id, 2, 10, 86400))) {
-    return NextResponse.json({ error: 'rate_limited' }, { status: 429 });
-  }
-
   if (!r2Bucket) {
     return NextResponse.json({ error: 'storage_not_configured' }, { status: 503 });
   }
@@ -147,6 +143,15 @@ export async function POST(request: Request) {
         new DeleteObjectCommand({ Bucket: r2Bucket, Key: parsed.data.objectKey }),
       ).catch(() => undefined);
       return NextResponse.json({ error: 'invalid_video_file' }, { status: 422 });
+    }
+
+    // Apply the two-published-videos-per-24-hours quota only after R2 confirms
+    // that a real MP4 object was uploaded. Failed sign/PUT attempts do not count.
+    if (!(await enforceUserRateLimit(request, 'reel-upload-publish', user.id, 2, 10, 86400))) {
+      await getR2Client().send(
+        new DeleteObjectCommand({ Bucket: r2Bucket, Key: parsed.data.objectKey }),
+      ).catch(() => undefined);
+      return NextResponse.json({ error: 'rate_limited' }, { status: 429 });
     }
 
     const [created] = await db
