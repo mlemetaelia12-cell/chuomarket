@@ -13,7 +13,7 @@ import { hasAcceptedCurrentLegalTerms } from '@/lib/legal';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
 
 const MAX_VIDEO_BYTES = 15 * 1024 * 1024;
-// Keep a 2 GB account-wide R2 buffer for the existing marketplace media and other buckets.
+// Limit Reels objects to 8 GB in this bucket. Cloudflare's free R2 allowance is account-wide; this prefix limit does not reserve or measure space used by other buckets.
 const MAX_REELS_STORAGE_BYTES = 8 * 1024 * 1024 * 1024;
 const schema = z.object({
   listingId: z.string().uuid(),
