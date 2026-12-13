@@ -15,6 +15,7 @@ import { Link, useRouter } from '@/i18n/navigation';
 import {
   ArrowDownToLine,
   ArrowLeft,
+  EyeOff,
   Bookmark,
   Check,
   Clapperboard,
@@ -477,6 +478,30 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
     }
   }
 
+  async function markNotInterested(reel: Reel) {
+    if (!canUpload) {
+      router.push('/login');
+      return;
+    }
+    try {
+      const response = await fetch(`/api/reels/${reel.id}/engagement`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'not-interested' }),
+      });
+      if (!response.ok) throw new Error('feedback_failed');
+      const currentIndex = visibleReels.findIndex((item) => item.id === reel.id);
+      const nextReel = visibleReels[currentIndex + 1];
+      setReels((current) => current.filter((item) => item.id !== reel.id));
+      setActiveId(nextReel?.id ?? null);
+      setShareMessage(isSwahili ? 'Tutaonyesha video chache zinazofanana.' : 'We will show fewer videos like this.');
+      window.setTimeout(() => setShareMessage(''), 2400);
+    } catch {
+      setShareMessage(isSwahili ? 'Imeshindikana kuhifadhi chaguo lako.' : 'Could not save your preference.');
+      window.setTimeout(() => setShareMessage(''), 2400);
+    }
+  }
+
   async function shareReel(reel: Reel) {
     const url = `${window.location.origin}/${locale}/reels?reel=${reel.id}`;
     const shareData = {
@@ -904,6 +929,18 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
                         <Bookmark className={`size-5 ${stats.favorited ? 'fill-lime-300' : ''}`} />
                       </span>
                       <span className="text-[9px] font-bold drop-shadow">{isSwahili ? 'Hifadhi' : 'Save'}</span>
+                    </button>
+
+                    <button
+                      aria-label={isSwahili ? 'Sionyeshe video kama hii' : 'Not interested'}
+                      className="group flex flex-col items-center gap-1 text-white"
+                      onClick={() => void markNotInterested(reel)}
+                      type="button"
+                    >
+                      <span className="flex size-11 items-center justify-center rounded-full border border-white/15 bg-black/30 shadow-lg backdrop-blur-xl transition group-hover:scale-110">
+                        <EyeOff className="size-5" />
+                      </span>
+                      <span className="text-[9px] font-bold drop-shadow">{isSwahili ? 'Sivutiwi' : 'Not interested'}</span>
                     </button>
 
                     <button className="group flex flex-col items-center gap-1 text-white" onClick={() => void shareReel(reel)} type="button">
