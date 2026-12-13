@@ -19,7 +19,6 @@ import {
   Heart,
   LoaderCircle,
   MessageCircle,
-  MoreHorizontal,
   Plus,
   Send,
   Share2,
@@ -549,7 +548,6 @@ export function ReelsFeed({ canUpload, locale }: Props) {
           >
             {visibleReels.map((reel, index) => {
               const stats = engagement[reel.id] ?? EMPTY_ENGAGEMENT;
-              const isActive = activeId === reel.id;
               const isPaused = pausedIds.has(reel.id);
               const isFollowingBusy = interactionBusy === `${reel.id}:follow`;
               return (
