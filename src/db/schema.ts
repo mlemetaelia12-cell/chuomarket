@@ -2048,6 +2048,7 @@ export const productReelComments = pgTable(
     id: uuid('id').defaultRandom().primaryKey(),
     reelId: uuid('reel_id').notNull().references(() => productReels.id, { onDelete: 'cascade' }),
     userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    parentCommentId: uuid('parent_comment_id').references((): AnyPgColumn => productReelComments.id, { onDelete: 'cascade' }),
     body: varchar('body', { length: 500 }).notNull(),
     status: varchar('status', { length: 16 }).notNull().default('published'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -2056,6 +2057,20 @@ export const productReelComments = pgTable(
     index('product_reel_comments_reel_created_idx').on(t.reelId, t.createdAt),
     index('product_reel_comments_user_created_idx').on(t.userId, t.createdAt),
     check('product_reel_comments_status_check', sql`${t.status} IN ('published', 'removed')`),
+  ],
+);
+
+export const productReelCommentLikes = pgTable(
+  'product_reel_comment_likes',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    commentId: uuid('comment_id').notNull().references(() => productReelComments.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('product_reel_comment_likes_comment_user_unique').on(t.commentId, t.userId),
+    index('product_reel_comment_likes_user_created_idx').on(t.userId, t.createdAt),
   ],
 );
 
