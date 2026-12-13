@@ -72,6 +72,7 @@ type OwnedListing = {
 
 type Props = {
   canUpload: boolean;
+  initialReelId?: string | null;
   locale: string;
 };
 
@@ -108,7 +109,7 @@ function relativeTime(value: string, sw: boolean) {
   return sw ? `siku ${Math.floor(seconds / 86400)} zilizopita` : `${Math.floor(seconds / 86400)}d ago`;
 }
 
-export function ReelsFeed({ canUpload, locale }: Props) {
+export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
   const router = useRouter();
   const isSwahili = locale === 'sw';
   const [reels, setReels] = useState<Reel[]>([]);
@@ -223,6 +224,16 @@ export function ReelsFeed({ canUpload, locale }: Props) {
     root.querySelectorAll<HTMLElement>('[data-reel-id]').forEach((element) => observer.observe(element));
     return () => observer.disconnect();
   }, [visibleReels]);
+
+  useEffect(() => {
+    if (!initialReelId || !feedRef.current || visibleReels.length === 0) return;
+    const root = feedRef.current;
+    const target = Array.from(root.querySelectorAll<HTMLElement>('[data-reel-id]'))
+      .find((element) => element.dataset.reelId === initialReelId);
+    if (!target) return;
+    root.scrollTo({ top: target.offsetTop, behavior: 'smooth' });
+    setActiveId(initialReelId);
+  }, [initialReelId, visibleReels]);
 
   useEffect(() => {
     videoRefs.current.forEach((video, id) => {
