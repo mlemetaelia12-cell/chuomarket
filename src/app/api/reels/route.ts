@@ -1,5 +1,4 @@
-import { GetObjectCommand, HeadObjectCommand } from '@aws-sdk/client-s3';
-import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import { DeleteObjectCommand, HeadObjectCommand } from '@aws-sdk/client-s3';
 import { and, desc, eq } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
@@ -7,7 +6,7 @@ import { z } from 'zod';
 import { db } from '@/db';
 import { listings, productReels, universities, users } from '@/db/schema';
 import { enforceUserRateLimit } from '@/lib/rate-limit';
-import { getR2Client, r2Bucket } from '@/lib/r2';
+import { getR2Client, r2Bucket, r2PublicUrl } from '@/lib/r2';
 import { hasAcceptedCurrentLegalTerms } from '@/lib/legal';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
 
@@ -19,7 +18,7 @@ const uploadSchema = z.object({
 });
 
 export async function GET() {
-  if (!r2Bucket) {
+  if (!r2Bucket || !r2PublicUrl) {
     return NextResponse.json(
       { error: 'reels_storage_not_configured' },
       { status: 503, headers: { 'Cache-Control': 'no-store' } },
@@ -49,31 +48,25 @@ export async function GET() {
         and(
           eq(productReels.status, 'published'),
           eq(listings.status, 'published'),
+          eq(users.banned, false),
         ),
       )
       .orderBy(desc(productReels.createdAt))
       .limit(12);
 
-    const client = getR2Client();
-    const reels = await Promise.all(
-      rows.map(async (row) => ({
-        id: row.id,
-        caption: row.caption,
-        createdAt: row.createdAt.toISOString(),
-        listingId: row.listingId,
-        listingTitle: row.listingTitle,
-        listingDescription: row.listingDescription,
-        priceTsh: row.priceTsh,
-        sellerUsername: row.sellerUsername,
-        sellerProfileImageUrl: row.sellerProfileImageUrl,
-        universityName: row.universityName,
-        videoUrl: await getSignedUrl(
-          client,
-          new GetObjectCommand({ Bucket: r2Bucket, Key: row.objectKey }),
-          { expiresIn: 3600 },
-        ),
-      })),
-    );
+    const reels = rows.map((row) => ({
+      id: row.id,
+      caption: row.caption,
+      createdAt: row.createdAt.toISOString(),
+      listingId: row.listingId,
+      listingTitle: row.listingTitle,
+      listingDescription: row.listingDescription,
+      priceTsh: row.priceTsh,
+      sellerUsername: row.sellerUsername,
+      sellerProfileImageUrl: row.sellerProfileImageUrl,
+      universityName: row.universityName,
+      videoUrl: `${r2PublicUrl}/${row.objectKey}`,
+    }));
 
     return NextResponse.json(
       { reels },
@@ -135,11 +128,15 @@ export async function POST(request: Request) {
       new HeadObjectCommand({ Bucket: r2Bucket, Key: parsed.data.objectKey }),
     );
 
+    const contentType = object.ContentType?.split(';')[0].trim().toLowerCase();
     if (
       !object.ContentLength ||
       object.ContentLength > MAX_VIDEO_BYTES ||
-      object.ContentType !== 'video/mp4'
+      contentType !== 'video/mp4'
     ) {
+      await getR2Client().send(
+        new DeleteObjectCommand({ Bucket: r2Bucket, Key: parsed.data.objectKey }),
+      ).catch(() => undefined);
       return NextResponse.json({ error: 'invalid_video_file' }, { status: 422 });
     }
 
