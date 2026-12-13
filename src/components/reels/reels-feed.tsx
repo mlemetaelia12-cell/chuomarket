@@ -161,6 +161,7 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
     if (activeTab === 'following') return reels.filter((reel) => engagement[reel.id]?.following);
     return reels;
   }, [activeTab, engagement, reels]);
+  const activeIndex = Math.max(0, visibleReels.findIndex((reel) => reel.id === activeId));
 
   const commentTree = useMemo(() => {
     const rows = activeStats.comments ?? [];
@@ -255,9 +256,11 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
           .filter((entry) => entry.isIntersecting)
           .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
         const id = visible?.target.getAttribute('data-reel-id');
-        if (id) setActiveId(id);
+        if (id && (visible?.intersectionRatio ?? 0) >= 0.5) {
+          setActiveId((current) => (current === id ? current : id));
+        }
       },
-      { root, threshold: [0.35, 0.6, 0.8] },
+      { root, threshold: [0.5, 0.75] },
     );
     root.querySelectorAll<HTMLElement>('[data-reel-id]').forEach((element) => observer.observe(element));
     return () => observer.disconnect();
@@ -269,7 +272,7 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
     const target = Array.from(root.querySelectorAll<HTMLElement>('[data-reel-id]'))
       .find((element) => element.dataset.reelId === initialReelId);
     if (!target) return;
-    root.scrollTo({ top: target.offsetTop, behavior: 'smooth' });
+    root.scrollTo({ top: target.offsetTop, behavior: 'auto' });
     setActiveId(initialReelId);
   }, [initialReelId, visibleReels]);
 
@@ -394,7 +397,7 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
       setUploadOpen(false);
       setActiveTab('for-you');
       await loadFeed();
-      feedRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+      feedRef.current?.scrollTo({ top: 0, behavior: 'auto' });
     } catch (error) {
       const code = error instanceof Error ? error.message : 'upload_failed';
       const messages: Record<string, [string, string]> = {
@@ -745,7 +748,7 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
           </div>
         ) : (
           <div
-            className="relative h-full min-h-0 w-full snap-y snap-mandatory overflow-y-auto overscroll-contain bg-slate-950 lg:rounded-[24px] lg:shadow-[0_24px_90px_rgba(0,0,0,0.45)] lg:ring-1 lg:ring-white/10" style={{ width: 'min(100%, 56.25svh)' }}
+            className="shorts-feed-scroll relative h-full min-h-0 w-full overflow-y-auto overscroll-contain bg-slate-950 lg:rounded-[24px] lg:shadow-[0_24px_90px_rgba(0,0,0,0.45)] lg:ring-1 lg:ring-white/10" style={{ width: 'min(100%, 56.25svh)' }}
             ref={feedRef}
           >
             {visibleReels.map((reel, index) => {
@@ -754,7 +757,7 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
               const isFollowingBusy = interactionBusy === `${reel.id}:follow`;
               return (
                 <article
-                  className="relative isolate h-full min-h-0 w-full snap-start snap-always overflow-hidden bg-slate-950 text-white"
+                  className="shorts-feed-slide relative isolate h-full min-h-0 w-full overflow-hidden bg-slate-950 text-white"
                   data-reel-id={reel.id}
                   key={reel.id}
                 >
@@ -764,7 +767,7 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
                     loop
                     muted={muted}
                     playsInline
-                    preload={index < 2 ? 'metadata' : 'none'}
+                    preload={Math.abs(index - activeIndex) <= 1 ? 'auto' : 'none'}
                     onClick={() => togglePause(reel.id)}
                     onPlay={() => registerView(reel.id)}
                     ref={(node) => {
