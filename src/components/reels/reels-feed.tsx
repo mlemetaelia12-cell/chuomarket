@@ -457,8 +457,9 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
       }
     };
     const resetSpeed = () => {
-      if (activeId) {
-        const video = videoRefs.current.get(activeId);
+      const currentId = keyboardStateRef.current.activeId;
+      if (currentId) {
+        const video = videoRefs.current.get(currentId);
         if (video) video.playbackRate = 1;
       }
       setHolding2x(false);
