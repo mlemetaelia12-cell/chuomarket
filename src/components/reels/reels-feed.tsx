@@ -195,6 +195,9 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
     lastTime: number;
     watchDurationMs: number;
   }>());
+  const keyboardActionsRef = useRef({ togglePause, toggleMute, moveToReel, triggerHeartBurst });
+  const keyboardStateRef = useRef({ activeId, activeIndex: 0 });
+
   const localVideoUrl = useMemo(
     () => (videoFile ? URL.createObjectURL(videoFile) : ''),
     [videoFile],
@@ -210,6 +213,8 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
     return reels;
   }, [activeTab, engagement, reels]);
   const activeIndex = Math.max(0, visibleReels.findIndex((reel) => reel.id === activeId));
+  keyboardActionsRef.current = { togglePause, toggleMute, moveToReel, triggerHeartBurst };
+  keyboardStateRef.current = { activeId, activeIndex };
 
   // Keep the active playback decision independent from React render/effect timing.
   // A delayed play() completion must never restart a reel the viewer has swiped away from.
@@ -420,9 +425,11 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
     const onKeyDown = (event: KeyboardEvent) => {
       if (isTyping(event.target) || event.altKey || event.ctrlKey || event.metaKey) return;
       const key = event.key.toLowerCase();
+      const state = keyboardStateRef.current;
+      const actions = keyboardActionsRef.current;
       if (event.key === 'ArrowRight') {
-        if (!event.repeat && activeId) {
-          const video = videoRefs.current.get(activeId);
+        if (!event.repeat && state.activeId) {
+          const video = videoRefs.current.get(state.activeId);
           if (video) video.playbackRate = 2;
           setHolding2x(true);
         }
@@ -431,16 +438,16 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
       }
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         event.preventDefault();
-        moveToReel(activeIndex + (event.key === 'ArrowDown' ? 1 : -1));
+        actions.moveToReel(state.activeIndex + (event.key === 'ArrowDown' ? 1 : -1));
         return;
       }
       if (event.code === 'Space') {
         event.preventDefault();
-        if (activeId) togglePause(activeId);
+        if (state.activeId) actions.togglePause(state.activeId);
       } else if (key === 'm') {
-        if (activeId) toggleMute(activeId);
+        if (state.activeId) actions.toggleMute(state.activeId);
       } else if (key === 'l') {
-        if (activeId) triggerHeartBurst(activeId, window.innerWidth / 2, window.innerHeight / 2);
+        if (state.activeId) actions.triggerHeartBurst(state.activeId, window.innerWidth / 2, window.innerHeight / 2);
       } else if (key === 'c') {
         if (window.matchMedia('(min-width: 1024px)').matches) {
           setDesktopCommentsOpen((current) => !current);
@@ -467,7 +474,7 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', resetSpeed);
     };
-  }, [activeId, activeIndex, visibleReels, togglePause, toggleMute, moveToReel, triggerHeartBurst]);
+  }, []);
 
   useEffect(() => {
     return () => {
