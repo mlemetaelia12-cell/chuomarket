@@ -243,12 +243,9 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
   }
 
   function toggleCleanMode() {
-    setCleanMode((current) => {
-      const next = !current;
-      if (next) setCommentOpen(false);
-      pulseHaptic();
-      return next;
-    });
+    setCleanMode((current) => !current);
+    setCommentOpen(false);
+    pulseHaptic();
   }
 
   function triggerHeartBurst(reelId: string, clientX: number, clientY: number) {
@@ -464,7 +461,7 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', resetSpeed);
     };
-  }, [activeId, activeIndex, visibleReels]);
+  }, [activeId, activeIndex, visibleReels, togglePause, toggleMute, moveToReel, triggerHeartBurst]);
 
   useEffect(() => {
     return () => {
@@ -1168,7 +1165,7 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
           </div>
         ) : (
           <div
-            className="shorts-feed-scroll relative min-h-0 w-full overflow-hidden overscroll-contain bg-slate-950 transition-[height,width,margin] duration-300 ease-out lg:rounded-[24px] lg:shadow-[0_24px_90px_rgba(0,0,0,0.45)] lg:ring-1 lg:ring-white/10"
+            className="shorts-feed-scroll relative z-10 min-h-0 w-full overflow-hidden overscroll-contain bg-slate-950 transition-[height,width,margin] duration-300 ease-out lg:rounded-[24px] lg:shadow-[0_24px_90px_rgba(0,0,0,0.45)] lg:ring-1 lg:ring-white/10"
             onPointerDown={handleFeedPointerDown}
             onPointerMove={handleFeedPointerMove}
             onPointerUp={handleFeedPointerUp}
@@ -1426,12 +1423,12 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
                   </div>
 
                   {heartBursts.filter((burst) => burst.reelId === reel.id).map((burst) => (
-                    <span aria-hidden="true" className="shorts-heart-burst" key={burst.id} onAnimationEnd={() => setHeartBursts((current) => current.filter((item) => item.id !== burst.id))} style={{ left: `${burst.x}%`, top: `${burst.y}%` }}>
+                    <span aria-hidden="true" className="shorts-clean-hide shorts-heart-burst" key={burst.id} onAnimationEnd={() => setHeartBursts((current) => current.filter((item) => item.id !== burst.id))} style={{ left: `${burst.x}%`, top: `${burst.y}%` }}>
                       <Heart className="size-20 fill-rose-500 text-rose-500 drop-shadow-[0_8px_24px_rgba(244,63,94,.55)]" strokeWidth={1.5} />
                     </span>
                   ))}
 
-                  {holding2x && reel.id === activeId && <div className="shorts-speed-pill">2x Speed <span aria-hidden="true">»</span></div>}
+                  {holding2x && reel.id === activeId && <div className="shorts-clean-hide shorts-speed-pill">2x Speed <span aria-hidden="true">»</span></div>}
 
                   <div className="shorts-clean-hide shorts-scrubber" onPointerDown={(event) => event.stopPropagation()} onPointerMove={(event) => {
                     const bounds = event.currentTarget.getBoundingClientRect();
