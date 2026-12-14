@@ -1403,22 +1403,31 @@ html[data-theme="dark"] body.messages-inbox-open .messages-inbox-preview {
 }
 
 
-/* Shorts feed: native accelerated vertical paging with one-reel snap per gesture. */
+/* ChuoBasket Shorts: GPU-composited one-card paging with TikTok-like easing. */
 .shorts-feed-scroll {
-  scroll-snap-type: y mandatory;
-  scroll-padding-block: 0;
-  scroll-behavior: auto;
-  overscroll-behavior-y: contain;
-  -webkit-overflow-scrolling: touch;
-  touch-action: pan-y;
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: pan-x;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
   scrollbar-width: none;
   overflow-anchor: none;
 }
 .shorts-feed-scroll::-webkit-scrollbar {
   display: none;
 }
+.shorts-feed-track {
+  position: relative;
+  width: 100%;
+  will-change: transform;
+  transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
+}
 .shorts-feed-slide {
-  scroll-snap-align: start;
-  /* Let native touch momentum finish quickly; do not force an extra stop animation. */
-  scroll-snap-stop: normal;
+  height: 100dvh;
+  min-height: 100dvh;
+  scroll-snap-align: none;
 }
