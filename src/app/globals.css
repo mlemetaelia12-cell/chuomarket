@@ -1419,5 +1419,6 @@ html[data-theme="dark"] body.messages-inbox-open .messages-inbox-preview {
 }
 .shorts-feed-slide {
   scroll-snap-align: start;
-  scroll-snap-stop: always;
+  /* Let native touch momentum finish quickly; do not force an extra stop animation. */
+  scroll-snap-stop: normal;
 }
