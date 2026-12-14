@@ -369,12 +369,13 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
         tryPlayReel(id, video);
       } else {
         video.pause();
+        video.playbackRate = 1;
       }
     });
   }, [activeId, pausedIds, visibleReels, tryPlayReel]);
 
   useEffect(() => {
-    if (!isDesktop || !activeId) return;
+    if (!isDesktop || dataSaver || !activeId) return;
     const activeVideo = videoRefs.current.get(activeId);
     const ambient = ambientVideoRef.current;
     if (!activeVideo || !ambient) return;
@@ -398,7 +399,7 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
       activeVideo.removeEventListener('seeked', syncAmbient);
       ambient.pause();
     };
-  }, [activeId, isDesktop]);
+  }, [activeId, isDesktop, dataSaver]);
 
   useEffect(() => {
     if (!activeId) return;
@@ -1071,7 +1072,7 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
       </aside>
 
       <section className={`relative flex h-full min-w-0 justify-center ${commentOpen && !isDesktop ? 'items-start' : 'items-center'}`}>
-        {isDesktop && activeReel && (
+        {isDesktop && activeReel && !dataSaver && (
           <div aria-hidden="true" className="shorts-ambient-glow pointer-events-none absolute left-1/2 top-1/2 hidden -z-0 h-[min(82vh,920px)] w-[min(46vw,560px)] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-[36px] lg:block">
             <video autoPlay className="size-full object-cover" loop muted playsInline preload="metadata" ref={ambientVideoRef} src={activeReel.videoUrl} />
           </div>
@@ -1352,21 +1353,21 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
                       </button>
                     </div>
 
-                    <button className="group flex flex-col items-center gap-1 text-white" onClick={() => void sendInteraction('like', reel)} type="button">
+                    <button aria-label={stats.liked ? (isSwahili ? 'Ondoa like' : 'Unlike video') : (isSwahili ? 'Penda video' : 'Like video')} aria-pressed={stats.liked} className="group flex flex-col items-center gap-1 text-white" onClick={() => void sendInteraction('like', reel)} type="button">
                       <span className={`flex size-11 items-center justify-center rounded-full border border-white/15 bg-black/30 shadow-lg backdrop-blur-xl transition group-hover:scale-110 ${stats.liked ? 'text-rose-400' : 'text-white'}`}>
                         <Heart className={`size-6 ${stats.liked ? 'fill-rose-400' : ''}`} />
                       </span>
                       <span className="text-[10px] font-black drop-shadow">{compactCount(stats.likeCount)}</span>
                     </button>
 
-                    <button className="group flex flex-col items-center gap-1 text-white" onClick={() => { setActiveId(reel.id); if (window.matchMedia('(max-width: 1023px)').matches) setCommentOpen(true); }} type="button">
+                    <button aria-label={isSwahili ? 'Fungua maoni' : 'Open comments'} aria-expanded={commentOpen && activeId === reel.id} className="group flex flex-col items-center gap-1 text-white" onClick={() => { setActiveId(reel.id); if (window.matchMedia('(max-width: 1023px)').matches) setCommentOpen(true); }} type="button">
                       <span className="flex size-11 items-center justify-center rounded-full border border-white/15 bg-black/30 shadow-lg backdrop-blur-xl transition group-hover:scale-110">
                         <MessageCircle className="size-5" />
                       </span>
                       <span className="text-[10px] font-black drop-shadow">{compactCount(stats.commentCount)}</span>
                     </button>
 
-                    <button className="group flex flex-col items-center gap-1 text-white" onClick={() => void sendInteraction('favorite', reel)} type="button">
+                    <button aria-label={stats.favorited ? (isSwahili ? 'Ondoa hifadhi' : 'Remove bookmark') : (isSwahili ? 'Hifadhi video' : 'Bookmark video')} aria-pressed={stats.favorited} className="group flex flex-col items-center gap-1 text-white" onClick={() => void sendInteraction('favorite', reel)} type="button">
                       <span className={`flex size-11 items-center justify-center rounded-full border border-white/15 bg-black/30 shadow-lg backdrop-blur-xl transition group-hover:scale-110 ${stats.favorited ? 'text-lime-300' : 'text-white'}`}>
                         <Bookmark className={`size-5 ${stats.favorited ? 'fill-lime-300' : ''}`} />
                       </span>
@@ -1385,14 +1386,14 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
                       <span className="text-[9px] font-bold drop-shadow">{isSwahili ? 'Sivutiwi' : 'Not interested'}</span>
                     </button>
 
-                    <button className="group flex flex-col items-center gap-1 text-white" onClick={() => void shareReel(reel)} type="button">
+                    <button aria-label={isSwahili ? 'Shiriki video' : 'Share video'} className="group flex flex-col items-center gap-1 text-white" onClick={() => void shareReel(reel)} type="button">
                       <span className="flex size-11 items-center justify-center rounded-full border border-white/15 bg-black/30 shadow-lg backdrop-blur-xl transition group-hover:scale-110">
                         <Share2 className="size-5" />
                       </span>
                       <span className="text-[9px] font-bold drop-shadow">{isSwahili ? 'Shiriki' : 'Share'}</span>
                     </button>
 
-                    <button className="group flex flex-col items-center gap-1 text-white" disabled={downloadBusy} onClick={() => void downloadReel(reel)} type="button">
+                    <button aria-label={isSwahili ? 'Pakua video' : 'Download video'} className="group flex flex-col items-center gap-1 text-white" disabled={downloadBusy} onClick={() => void downloadReel(reel)} type="button">
                       <span className="flex size-11 items-center justify-center rounded-full border border-white/15 bg-black/30 shadow-lg backdrop-blur-xl transition group-hover:scale-110">
                         {downloadBusy ? <LoaderCircle className="size-5 animate-spin" /> : <ArrowDownToLine className="size-5" />}
                       </span>
@@ -1439,7 +1440,7 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
                     {scrubInfo?.reelId === reel.id && (
                       <span className="shorts-scrub-time" style={{ left: `${scrubInfo.ratio}%` }}>{formatVideoTime(scrubInfo.time)} / {formatVideoTime(timing.duration)}</span>
                     )}
-                    <input aria-label={isSwahili ? 'Tafuta muda wa video' : 'Seek video'} className="shorts-scrubber-input" max={Math.max(1, timing.duration)} min={0} onChange={(event) => {
+                    <input aria-label={isSwahili ? 'Tafuta muda wa video' : 'Seek video'} aria-valuetext={`${formatVideoTime(timing.currentTime)} / ${formatVideoTime(timing.duration)}`} className="shorts-scrubber-input" max={Math.max(1, timing.duration)} min={0} onChange={(event) => {
                       const nextTime = Number(event.target.value);
                       const video = videoRefs.current.get(reel.id);
                       if (video) video.currentTime = nextTime;
