@@ -136,6 +136,7 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
   const [muted, setMuted] = useState(true);
   const [activeTab, setActiveTab] = useState<'for-you' | 'following' | 'saved'>('for-you');
   const [commentOpen, setCommentOpen] = useState(false);
+  const [desktopCommentsOpen, setDesktopCommentsOpen] = useState(true);
   const [commentDraft, setCommentDraft] = useState('');
   const [replyingTo, setReplyingTo] = useState<ReelComment | null>(null);
   const [commentSort, setCommentSort] = useState<'newest' | 'popular'>('newest');
@@ -403,13 +404,13 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
 
   useEffect(() => {
     if (!activeId) return;
-    const includeComments = commentOpen || isDesktop;
+    const includeComments = commentOpen || (isDesktop && desktopCommentsOpen);
     void refreshEngagement(activeId, includeComments);
     const timer = window.setInterval(() => {
       void refreshEngagement(activeId, includeComments);
     }, includeComments ? 4500 : 3000);
     return () => window.clearInterval(timer);
-  }, [activeId, commentOpen, isDesktop, refreshEngagement]);
+  }, [activeId, commentOpen, desktopCommentsOpen, isDesktop, refreshEngagement]);
 
   useEffect(() => {
     const isTyping = (target: EventTarget | null) => {
@@ -441,7 +442,11 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
       } else if (key === 'l') {
         if (activeId) triggerHeartBurst(activeId, window.innerWidth / 2, window.innerHeight / 2);
       } else if (key === 'c') {
-        setCommentOpen((current) => !current);
+        if (window.matchMedia('(min-width: 1024px)').matches) {
+          setDesktopCommentsOpen((current) => !current);
+        } else {
+          setCommentOpen((current) => !current);
+        }
       }
     };
     const resetSpeed = () => {
@@ -1047,7 +1052,7 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
   }
 
   return (
-    <div className="fixed inset-0 z-[70] grid h-[100dvh] w-full grid-cols-1 overflow-hidden bg-[#08090e] text-white lg:grid-cols-[220px_minmax(0,1fr)_360px]">
+    <div className={`fixed inset-0 z-[70] grid h-[100dvh] w-full grid-cols-1 overflow-hidden bg-[#08090e] text-white ${desktopCommentsOpen ? "lg:grid-cols-[220px_minmax(0,1fr)_360px]" : "lg:grid-cols-[220px_minmax(0,1fr)]"}`}>
       <aside className="hidden h-full flex-col border-r border-white/10 px-5 py-7 lg:flex">
         <Link className="flex items-center gap-3" href="/">
           <span className="flex size-11 items-center justify-center rounded-2xl bg-white text-slate-950 shadow-lg"><ShoppingBag className="size-5" /></span>
@@ -1204,6 +1209,7 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
                     playsInline
                     preload={index === activeIndex ? 'auto' : dataSaver ? (index === activeIndex + 1 ? 'metadata' : 'none') : (index > activeIndex && index <= activeIndex + 2 ? 'auto' : 'none')}
                     data-reel-video
+                    onLoadStart={() => { if (reel.id === activeId) setBufferingIds((current) => new Set(current).add(reel.id)); }}
                     onLoadedMetadata={(event) => {
                       setPlaybackTimes((current) => ({ ...current, [reel.id]: { currentTime: event.currentTarget.currentTime, duration: event.currentTarget.duration || 0 } }));
                     }}
@@ -1360,7 +1366,7 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
                       <span className="text-[10px] font-black drop-shadow">{compactCount(stats.likeCount)}</span>
                     </button>
 
-                    <button aria-label={isSwahili ? 'Fungua maoni' : 'Open comments'} aria-expanded={commentOpen && activeId === reel.id} className="group flex flex-col items-center gap-1 text-white" onClick={() => { setActiveId(reel.id); if (window.matchMedia('(max-width: 1023px)').matches) setCommentOpen(true); }} type="button">
+                    <button aria-label={isSwahili ? 'Fungua maoni' : 'Open comments'} aria-expanded={commentOpen && activeId === reel.id} className="group flex flex-col items-center gap-1 text-white" onClick={() => { setActiveId(reel.id); if (window.matchMedia('(max-width: 1023px)').matches) setCommentOpen(true); else setDesktopCommentsOpen(true); }} type="button">
                       <span className="flex size-11 items-center justify-center rounded-full border border-white/15 bg-black/30 shadow-lg backdrop-blur-xl transition group-hover:scale-110">
                         <MessageCircle className="size-5" />
                       </span>
@@ -1459,13 +1465,13 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
         {shareMessage && <div className="mt-3 rounded-xl border border-divider bg-surface px-4 py-2.5 text-center text-xs font-bold text-ink shadow-sm">{shareMessage}</div>}
       </section>
 
-      <aside className="hidden h-full min-h-0 flex-col border-l border-white/10 bg-[#0d0e13] px-5 py-7 lg:flex">
+      <aside className={`hidden h-full min-h-0 flex-col border-l border-white/10 bg-[#0d0e13] px-5 py-7 ${desktopCommentsOpen ? "lg:flex" : "lg:hidden"}`}>
         <div className="flex items-center justify-between border-b border-white/10 pb-5">
           <div>
             <p className="text-[9px] font-black uppercase tracking-[0.2em] text-[#f7d94c]">SHORTS COMMUNITY</p>
             <h2 className="mt-1 text-lg font-black text-white">{isSwahili ? 'Maoni ya video' : 'Video comments'}</h2>
           </div>
-          <span className="rounded-full bg-white/10 px-3 py-1.5 text-[10px] font-bold text-white/70">{compactCount(activeStats.commentCount)}</span>
+          <div className="flex items-center gap-2"><span className="rounded-full bg-white/10 px-3 py-1.5 text-[10px] font-bold text-white/70">{compactCount(activeStats.commentCount)}</span><button aria-label={isSwahili ? "Funga maoni" : "Close comments panel"} className="flex size-8 items-center justify-center rounded-full text-white/55 transition hover:bg-white/10 hover:text-white" onClick={() => setDesktopCommentsOpen(false)} type="button"><X className="size-4" /></button></div>
         </div>
         {activeReel ? (
           <>
