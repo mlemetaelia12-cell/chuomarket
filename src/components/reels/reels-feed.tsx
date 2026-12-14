@@ -1219,7 +1219,16 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
                     data-reel-video
                     onLoadStart={() => { if (reel.id === activeId) setBufferingIds((current) => new Set(current).add(reel.id)); }}
                     onLoadedMetadata={(event) => {
-                      setPlaybackTimes((current) => ({ ...current, [reel.id]: { currentTime: event.currentTarget.currentTime, duration: event.currentTarget.duration || 0 } }));
+                      // React may defer functional state updaters until after the
+                      // SyntheticEvent has been released. Capture primitives now;
+                      // event.currentTarget becomes null after this handler returns.
+                      const video = event.currentTarget;
+                      const currentTime = video.currentTime;
+                      const duration = Number.isFinite(video.duration) ? video.duration : 0;
+                      setPlaybackTimes((current) => ({
+                        ...current,
+                        [reel.id]: { currentTime, duration },
+                      }));
                     }}
                     onLoadedData={(event) => {
                       setFailedVideoIds((current) => {
