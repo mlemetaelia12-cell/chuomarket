@@ -78,6 +78,8 @@ type OwnedListing = {
   status: string;
 };
 
+type HeartBurst = { id: number; reelId: string; x: number; y: number };
+
 type Props = {
   canUpload: boolean;
   initialReelId?: string | null;
@@ -107,6 +109,12 @@ function compactCount(value: number) {
   if (value >= 10_000) return `${(value / 1_000).toFixed(0)}K`;
   if (value >= 1_000) return `${(value / 1_000).toFixed(1)}K`;
   return String(value);
+}
+
+function formatVideoTime(value: number) {
+  if (!Number.isFinite(value) || value < 0) return '0:00';
+  const seconds = Math.floor(value);
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
 function relativeTime(value: string, sw: boolean) {
@@ -140,6 +148,14 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
   const [dragOffset, setDragOffset] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
   const [failedVideoIds, setFailedVideoIds] = useState<Set<string>>(() => new Set());
+  const [bufferingIds, setBufferingIds] = useState<Set<string>>(() => new Set());
+  const [playbackTimes, setPlaybackTimes] = useState<Record<string, { currentTime: number; duration: number }>>({});
+  const [heartBursts, setHeartBursts] = useState<HeartBurst[]>([]);
+  const [cleanMode, setCleanMode] = useState(false);
+  const [autoScroll, setAutoScroll] = useState(false);
+  const [dataSaver, setDataSaver] = useState(false);
+  const [holding2x, setHolding2x] = useState(false);
+  const [scrubInfo, setScrubInfo] = useState<{ reelId: string; time: number; ratio: number } | null>(null);
 
   const [uploadOpen, setUploadOpen] = useState(false);
   const [ownedListings, setOwnedListings] = useState<OwnedListing[]>([]);
@@ -152,6 +168,7 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
   const [listingsLoading, setListingsLoading] = useState(false);
 
   const videoRefs = useRef(new Map<string, HTMLVideoElement>());
+  const ambientVideoRef = useRef<HTMLVideoElement>(null);
   const activeIdRef = useRef<string | null>(null);
   const pausedIdsRef = useRef<Set<string>>(new Set());
   const swipeGestureRef = useRef<{
@@ -161,6 +178,13 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
     startAt: number;
   } | null>(null);
   const suppressVideoClickUntilRef = useRef(0);
+  const longPressTimerRef = useRef<number | null>(null);
+  const speedHoldTimerRef = useRef<number | null>(null);
+  const pendingTapTimerRef = useRef<number | null>(null);
+  const lastTapRef = useRef<{ reelId: string; at: number; x: number; y: number } | null>(null);
+  const longPressTriggeredRef = useRef(false);
+  const speedHoldTriggeredRef = useRef(false);
+  const heartSequenceRef = useRef(0);
   const wheelAccumulatorRef = useRef(0);
   const wheelLockUntilRef = useRef(0);
   const feedRef = useRef<HTMLDivElement>(null);
@@ -177,6 +201,7 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
 
   const activeReel = reels.find((reel) => reel.id === activeId) ?? null;
   const activeStats = activeId ? engagement[activeId] ?? EMPTY_ENGAGEMENT : EMPTY_ENGAGEMENT;
+  const activeVideoHeight = commentOpen && !isDesktop ? 45 : 100;
 
   const visibleReels = useMemo(() => {
     if (activeTab === 'saved') return reels.filter((reel) => engagement[reel.id]?.favorited);
@@ -210,6 +235,30 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
       setFailedVideoIds((current) => new Set(current).add(reelId));
     });
   }, [muted]);
+
+  function pulseHaptic() {
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate(10);
+    }
+  }
+
+  function toggleCleanMode() {
+    setCleanMode((current) => {
+      const next = !current;
+      if (next) setCommentOpen(false);
+      pulseHaptic();
+      return next;
+    });
+  }
+
+  function triggerHeartBurst(reelId: string, clientX: number, clientY: number) {
+    const bounds = feedRef.current?.getBoundingClientRect();
+    const x = bounds?.width ? Math.max(4, Math.min(96, ((clientX - bounds.left) / bounds.width) * 100)) : 50;
+    const y = bounds?.height ? Math.max(8, Math.min(90, ((clientY - bounds.top) / bounds.height) * 100)) : 50;
+    setHeartBursts((current) => [...current.slice(-7), { id: ++heartSequenceRef.current, reelId, x, y }]);
+    const reel = reels.find((item) => item.id === reelId);
+    if (reel && !engagement[reelId]?.liked) void sendInteraction('like', reel);
+  }
 
   const commentTree = useMemo(() => {
     const rows = activeStats.comments ?? [];
@@ -328,6 +377,33 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
   }, [activeId, pausedIds, visibleReels, tryPlayReel]);
 
   useEffect(() => {
+    if (!isDesktop || !activeId) return;
+    const activeVideo = videoRefs.current.get(activeId);
+    const ambient = ambientVideoRef.current;
+    if (!activeVideo || !ambient) return;
+    const syncAmbient = () => {
+      if (Math.abs(ambient.currentTime - activeVideo.currentTime) > 0.45 && !ambient.seeking) {
+        try { ambient.currentTime = activeVideo.currentTime; } catch { /* Wait for metadata. */ }
+      }
+      ambient.playbackRate = activeVideo.playbackRate;
+      if (activeVideo.paused) ambient.pause();
+      else void ambient.play().catch(() => undefined);
+    };
+    syncAmbient();
+    activeVideo.addEventListener('timeupdate', syncAmbient);
+    activeVideo.addEventListener('play', syncAmbient);
+    activeVideo.addEventListener('pause', syncAmbient);
+    activeVideo.addEventListener('seeked', syncAmbient);
+    return () => {
+      activeVideo.removeEventListener('timeupdate', syncAmbient);
+      activeVideo.removeEventListener('play', syncAmbient);
+      activeVideo.removeEventListener('pause', syncAmbient);
+      activeVideo.removeEventListener('seeked', syncAmbient);
+      ambient.pause();
+    };
+  }, [activeId, isDesktop]);
+
+  useEffect(() => {
     if (!activeId) return;
     const includeComments = commentOpen || isDesktop;
     void refreshEngagement(activeId, includeComments);
@@ -338,7 +414,63 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
   }, [activeId, commentOpen, isDesktop, refreshEngagement]);
 
   useEffect(() => {
+    const isTyping = (target: EventTarget | null) => {
+      if (!(target instanceof HTMLElement)) return false;
+      return target.isContentEditable || Boolean(target.closest('input, textarea, select, [contenteditable="true"]'));
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (isTyping(event.target) || event.altKey || event.ctrlKey || event.metaKey) return;
+      const key = event.key.toLowerCase();
+      if (event.key === 'ArrowRight') {
+        if (!event.repeat && activeId) {
+          const video = videoRefs.current.get(activeId);
+          if (video) video.playbackRate = 2;
+          setHolding2x(true);
+        }
+        event.preventDefault();
+        return;
+      }
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        moveToReel(activeIndex + (event.key === 'ArrowDown' ? 1 : -1));
+        return;
+      }
+      if (event.code === 'Space') {
+        event.preventDefault();
+        if (activeId) togglePause(activeId);
+      } else if (key === 'm') {
+        if (activeId) toggleMute(activeId);
+      } else if (key === 'l') {
+        if (activeId) triggerHeartBurst(activeId, window.innerWidth / 2, window.innerHeight / 2);
+      } else if (key === 'c') {
+        setCommentOpen((current) => !current);
+      }
+    };
+    const resetSpeed = () => {
+      if (activeId) {
+        const video = videoRefs.current.get(activeId);
+        if (video) video.playbackRate = 1;
+      }
+      setHolding2x(false);
+    };
+    const onKeyUp = (event: KeyboardEvent) => {
+      if (event.key === 'ArrowRight') resetSpeed();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', resetSpeed);
     return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', resetSpeed);
+    };
+  }, [activeId, activeIndex, visibleReels]);
+
+  useEffect(() => {
+    return () => {
+      if (pendingTapTimerRef.current !== null) window.clearTimeout(pendingTapTimerRef.current);
+      if (longPressTimerRef.current !== null) window.clearTimeout(longPressTimerRef.current);
+      if (speedHoldTimerRef.current !== null) window.clearTimeout(speedHoldTimerRef.current);
       if (localVideoUrl) URL.revokeObjectURL(localVideoUrl);
     };
   }, [localVideoUrl]);
@@ -475,6 +607,7 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
         throw new Error(data.error || 'interaction_failed');
       }
       setEngagement((current) => ({ ...current, [reel.id]: data as Engagement }));
+      if (action === 'like' || action === 'favorite') pulseHaptic();
     } catch {
       void refreshEngagement(reel.id, commentOpen && reel.id === activeId);
     } finally {
@@ -742,6 +875,13 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
     setIsDragging(false);
   }
 
+  function clearPressTimers() {
+    if (longPressTimerRef.current !== null) window.clearTimeout(longPressTimerRef.current);
+    if (speedHoldTimerRef.current !== null) window.clearTimeout(speedHoldTimerRef.current);
+    longPressTimerRef.current = null;
+    speedHoldTimerRef.current = null;
+  }
+
   function handleFeedPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
     if (!event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
     const target = event.target as HTMLElement;
@@ -754,6 +894,28 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
       startAt: event.timeStamp,
     };
     event.currentTarget.setPointerCapture(event.pointerId);
+    longPressTriggeredRef.current = false;
+    speedHoldTriggeredRef.current = false;
+
+    if (target.closest('[data-reel-video]')) {
+      const bounds = event.currentTarget.getBoundingClientRect();
+      const nearEdge = event.clientX - bounds.left < bounds.width * 0.22
+        || bounds.right - event.clientX < bounds.width * 0.22;
+      if (nearEdge) {
+        speedHoldTimerRef.current = window.setTimeout(() => {
+          speedHoldTriggeredRef.current = true;
+          const video = activeId ? videoRefs.current.get(activeId) : null;
+          if (video) video.playbackRate = 2;
+          setHolding2x(true);
+        }, 260);
+      } else {
+        longPressTimerRef.current = window.setTimeout(() => {
+          longPressTriggeredRef.current = true;
+          suppressVideoClickUntilRef.current = Date.now() + 700;
+          toggleCleanMode();
+        }, 560);
+      }
+    }
   }
 
   function handleFeedPointerMove(event: ReactPointerEvent<HTMLDivElement>) {
@@ -762,6 +924,7 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
 
     const deltaY = event.clientY - gesture.startY;
     const deltaX = event.clientX - gesture.startX;
+    if (Math.abs(deltaY) > 8 || Math.abs(deltaX) > 8) clearPressTimers();
     if (Math.abs(deltaX) > 28 && Math.abs(deltaX) > Math.abs(deltaY) * 1.2) {
       swipeGestureRef.current = null;
       setDragOffset(0);
@@ -782,31 +945,78 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
     const gesture = swipeGestureRef.current;
     if (!gesture || gesture.pointerId !== event.pointerId) return;
     swipeGestureRef.current = null;
+    clearPressTimers();
+
+    const wasLongPress = longPressTriggeredRef.current;
+    const wasSpeedHold = speedHoldTriggeredRef.current;
+    longPressTriggeredRef.current = false;
+    speedHoldTriggeredRef.current = false;
+    if (wasSpeedHold) {
+      const video = activeId ? videoRefs.current.get(activeId) : null;
+      if (video) video.playbackRate = 1;
+      setHolding2x(false);
+    }
 
     const distance = event.clientY - gesture.startY;
     const elapsed = Math.max(1, event.timeStamp - gesture.startAt);
     const velocity = (distance / elapsed) * 1000;
-    const usedGesture = Math.abs(distance) > 8;
+    const usedGesture = Math.abs(distance) > 8 || Math.abs(event.clientX - gesture.startX) > 8;
     suppressVideoClickUntilRef.current = Date.now() + 450;
+
+    if (wasLongPress || wasSpeedHold) {
+      setDragOffset(0);
+      setIsDragging(false);
+      return;
+    }
 
     const fastSwipe = Math.abs(velocity) > 300;
     const shouldChangeReel = Math.abs(distance) >= 24 || fastSwipe;
     if (shouldChangeReel) {
+      if (pendingTapTimerRef.current !== null) window.clearTimeout(pendingTapTimerRef.current);
+      pendingTapTimerRef.current = null;
+      lastTapRef.current = null;
       const direction = fastSwipe ? Math.sign(velocity) : Math.sign(distance);
       if (direction < 0) moveToReel(activeIndex + 1);
       else if (direction > 0) moveToReel(activeIndex - 1);
     } else {
       setDragOffset(0);
       setIsDragging(false);
-      // Pointer capture can retarget the browser's synthetic click to the viewport.
-      // Handle a deliberate tap here so pause/play remains reliable on touch and mouse.
-      if (!usedGesture && activeId) togglePause(activeId);
+      if (!usedGesture && activeId) {
+        const now = Date.now();
+        const previous = lastTapRef.current;
+        const isDoubleTap = previous?.reelId === activeId
+          && now - previous.at <= 300
+          && Math.hypot(event.clientX - previous.x, event.clientY - previous.y) <= 52;
+        if (isDoubleTap) {
+          if (pendingTapTimerRef.current !== null) window.clearTimeout(pendingTapTimerRef.current);
+          pendingTapTimerRef.current = null;
+          lastTapRef.current = null;
+          triggerHeartBurst(activeId, event.clientX, event.clientY);
+        } else {
+          if (pendingTapTimerRef.current !== null) window.clearTimeout(pendingTapTimerRef.current);
+          lastTapRef.current = { reelId: activeId, at: now, x: event.clientX, y: event.clientY };
+          const tappedReelId = activeId;
+          pendingTapTimerRef.current = window.setTimeout(() => {
+            togglePause(tappedReelId);
+            pendingTapTimerRef.current = null;
+            lastTapRef.current = null;
+          }, 300);
+        }
+      }
     }
   }
 
   function handleFeedPointerCancel(event: ReactPointerEvent<HTMLDivElement>) {
     if (swipeGestureRef.current?.pointerId !== event.pointerId) return;
     swipeGestureRef.current = null;
+    clearPressTimers();
+    if (speedHoldTriggeredRef.current) {
+      const video = activeId ? videoRefs.current.get(activeId) : null;
+      if (video) video.playbackRate = 1;
+      setHolding2x(false);
+    }
+    speedHoldTriggeredRef.current = false;
+    longPressTriggeredRef.current = false;
     setDragOffset(0);
     setIsDragging(false);
   }
@@ -863,7 +1073,12 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
         </div>
       </aside>
 
-      <section className="relative flex h-full min-w-0 items-center justify-center">
+      <section className={`relative flex h-full min-w-0 justify-center ${commentOpen && !isDesktop ? 'items-start' : 'items-center'}`}>
+        {isDesktop && activeReel && (
+          <div aria-hidden="true" className="shorts-ambient-glow pointer-events-none absolute left-1/2 top-1/2 hidden -z-0 h-[min(82vh,920px)] w-[min(46vw,560px)] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-[36px] lg:block">
+            <video autoPlay className="size-full object-cover" loop muted playsInline preload="metadata" ref={ambientVideoRef} src={activeReel.videoUrl} />
+          </div>
+        )}
         <header className="absolute left-0 right-0 top-0 z-30 flex h-[calc(env(safe-area-inset-top)+46px)] items-center gap-2 px-3 pt-[env(safe-area-inset-top)] lg:hidden">
           <Link
             aria-label={isSwahili ? 'Rudi Home' : 'Back to home'}
@@ -953,19 +1168,19 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
           </div>
         ) : (
           <div
-            className="shorts-feed-scroll relative h-full min-h-0 w-full overflow-hidden overscroll-contain bg-slate-950 lg:rounded-[24px] lg:shadow-[0_24px_90px_rgba(0,0,0,0.45)] lg:ring-1 lg:ring-white/10"
+            className="shorts-feed-scroll relative min-h-0 w-full overflow-hidden overscroll-contain bg-slate-950 transition-[height,width,margin] duration-300 ease-out lg:rounded-[24px] lg:shadow-[0_24px_90px_rgba(0,0,0,0.45)] lg:ring-1 lg:ring-white/10"
             onPointerDown={handleFeedPointerDown}
             onPointerMove={handleFeedPointerMove}
             onPointerUp={handleFeedPointerUp}
             onPointerCancel={handleFeedPointerCancel}
             onWheel={handleFeedWheel}
             ref={feedRef}
-            style={{ width: 'min(100%, 56.25dvh)', touchAction: 'pan-x' }}
+            style={{ width: commentOpen && !isDesktop ? 'min(100%, 25.3125dvh)' : 'min(100%, 56.25dvh)', height: `${activeVideoHeight}dvh`, marginTop: commentOpen && !isDesktop ? '0' : undefined, touchAction: 'pan-x' }}
           >
             <div
               className="shorts-feed-track"
               style={{
-                transform: `translate3d(0, calc(${-activeIndex * 100}dvh + ${dragOffset}px), 0)`,
+                transform: `translate3d(0, calc(${-activeIndex * activeVideoHeight}dvh + ${dragOffset}px), 0)`,
                 transition: isDragging ? 'none' : 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1)',
               }}
             >
@@ -973,18 +1188,27 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
               const stats = engagement[reel.id] ?? EMPTY_ENGAGEMENT;
               const isPaused = pausedIds.has(reel.id);
               const isFollowingBusy = interactionBusy === `${reel.id}:follow`;
+              const timing = playbackTimes[reel.id] ?? { currentTime: 0, duration: 0 };
+              const progress = timing.duration > 0 ? Math.min(100, (timing.currentTime / timing.duration) * 100) : 0;
+              const slideHeight = commentOpen && !isDesktop ? '45dvh' : '100dvh';
               return (
                 <article
-                  className="shorts-feed-slide relative isolate h-[100dvh] min-h-0 w-full overflow-hidden bg-slate-950 text-white"
+                  className="shorts-feed-slide relative isolate min-h-0 w-full overflow-hidden bg-slate-950 text-white transition-[height] duration-300 ease-out"
                   data-reel-id={reel.id}
+                  data-clean-mode={cleanMode ? 'true' : 'false'}
+                  style={{ height: slideHeight, minHeight: slideHeight }}
                   key={reel.id}
                 >
                   <video
                     className="absolute inset-0 size-full cursor-pointer object-cover"
-                    loop
+                    loop={!autoScroll}
                     muted={muted}
                     playsInline
-                    preload={index === activeIndex || index === activeIndex + 1 ? 'auto' : 'none'}
+                    preload={index === activeIndex ? 'auto' : dataSaver ? (index === activeIndex + 1 ? 'metadata' : 'none') : (index > activeIndex && index <= activeIndex + 2 ? 'auto' : 'none')}
+                    data-reel-video
+                    onLoadedMetadata={(event) => {
+                      setPlaybackTimes((current) => ({ ...current, [reel.id]: { currentTime: event.currentTarget.currentTime, duration: event.currentTarget.duration || 0 } }));
+                    }}
                     onLoadedData={(event) => {
                       setFailedVideoIds((current) => {
                         if (!current.has(reel.id)) return current;
@@ -992,10 +1216,16 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
                         next.delete(reel.id);
                         return next;
                       });
+                      setBufferingIds((current) => { const next = new Set(current); next.delete(reel.id); return next; });
                       tryPlayReel(reel.id, event.currentTarget);
                     }}
-                    onCanPlay={(event) => tryPlayReel(reel.id, event.currentTarget)}
-                    onError={() => setFailedVideoIds((current) => new Set(current).add(reel.id))}
+                    onCanPlay={(event) => {
+                      setBufferingIds((current) => { const next = new Set(current); next.delete(reel.id); return next; });
+                      tryPlayReel(reel.id, event.currentTarget);
+                    }}
+                    onWaiting={() => { if (reel.id === activeId) setBufferingIds((current) => new Set(current).add(reel.id)); }}
+                    onPlaying={() => setBufferingIds((current) => { const next = new Set(current); next.delete(reel.id); return next; })}
+                    onError={() => { setBufferingIds((current) => { const next = new Set(current); next.delete(reel.id); return next; }); setFailedVideoIds((current) => new Set(current).add(reel.id)); }}
                     onClick={(event) => {
                       if (Date.now() < suppressVideoClickUntilRef.current) {
                         event.preventDefault();
@@ -1024,13 +1254,17 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
                     onTimeUpdate={(event) => {
                       const video = event.currentTarget;
                       trackWatchProgress(reel.id, video);
+                      setPlaybackTimes((current) => ({ ...current, [reel.id]: { currentTime: video.currentTime, duration: Number.isFinite(video.duration) ? video.duration : 0 } }));
                       // Reels loop continuously, so detect the end before the browser resets currentTime.
                       if (Number.isFinite(video.duration) && video.duration > 0 && video.currentTime >= video.duration - 0.25) {
                         flushWatch(reel.id, true);
                       }
                     }}
                     onPause={(event) => flushWatch(reel.id, event.currentTarget.ended)}
-                    onEnded={() => flushWatch(reel.id, true)}
+                    onEnded={() => {
+                      flushWatch(reel.id, true);
+                      if (autoScroll && reel.id === activeId) moveToReel(activeIndex + 1);
+                    }}
                     ref={(node) => {
                       if (node) videoRefs.current.set(reel.id, node);
                       else videoRefs.current.delete(reel.id);
@@ -1038,11 +1272,18 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
                     src={reel.videoUrl}
                   />
 
-                  <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(2,6,23,.62)_0%,rgba(2,6,23,.08)_23%,rgba(2,6,23,.02)_48%,rgba(2,6,23,.86)_100%)]" />
-                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-slate-950/25 via-transparent to-slate-950/25" />
+                  <div className="shorts-clean-hide pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(2,6,23,.62)_0%,rgba(2,6,23,.08)_23%,rgba(2,6,23,.02)_48%,rgba(2,6,23,.86)_100%)]" />
+                  <div className="shorts-clean-hide pointer-events-none absolute inset-0 bg-gradient-to-r from-slate-950/25 via-transparent to-slate-950/25" />
+
+                  {bufferingIds.has(reel.id) && reel.id === activeId && !failedVideoIds.has(reel.id) && (
+                    <div aria-label={isSwahili ? 'Video inapakia' : 'Video buffering'} className="shorts-clean-hide pointer-events-none absolute inset-0 z-20 overflow-hidden bg-black/10" role="status">
+                      <div className="shorts-buffer-shimmer absolute inset-0" />
+                      <div className="absolute bottom-24 left-1/2 -translate-x-1/2 rounded-full border border-white/15 bg-black/35 px-3 py-1.5 text-[10px] font-bold text-white/80 backdrop-blur">{isSwahili ? 'Inapakia video…' : 'Buffering video…'}</div>
+                    </div>
+                  )}
 
                   {failedVideoIds.has(reel.id) && (
-                    <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-black/70 px-8 text-center">
+                    <div className="shorts-clean-hide absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-black/70 px-8 text-center">
                       <p className="text-sm font-bold text-white">
                         {isSwahili ? 'Video imeshindwa kuanza kucheza.' : 'This video could not start playing.'}
                       </p>
@@ -1056,24 +1297,34 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
                     </div>
                   )}
 
-                  <div className="absolute right-4 top-[92px] z-10 lg:top-4">
+                  <div className="absolute right-3 top-[92px] z-30 flex items-center gap-1.5 lg:right-4 lg:top-4">
                     <button
-                      aria-label={muted ? (isSwahili ? 'Washa sauti' : 'Unmute') : (isSwahili ? 'Zima sauti' : 'Mute')}
-                      className="flex size-9 items-center justify-center rounded-full border border-white/20 bg-black/35 text-white shadow-lg backdrop-blur-xl transition hover:scale-105 hover:bg-black/55"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        toggleMute(reel.id);
-                      }}
+                      aria-label={cleanMode ? (isSwahili ? 'Onyesha vidhibiti' : 'Show overlays') : (isSwahili ? 'Washa hali safi' : 'Enable Clean Mode')}
+                      aria-pressed={cleanMode}
+                      className="rounded-full border border-white/20 bg-black/40 px-2.5 py-2 text-[9px] font-black text-white shadow-lg backdrop-blur-xl transition hover:scale-105 active:scale-95"
+                      onClick={(event) => { event.stopPropagation(); toggleCleanMode(); }}
                       type="button"
-                    >
-                      {muted ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}
-                    </button>
+                    >{cleanMode ? 'UI' : 'CLEAN'}</button>
+                    {!cleanMode && (
+                      <>
+                        <button aria-label={autoScroll ? 'Disable Auto-Scroll' : 'Enable Auto-Scroll'} aria-pressed={autoScroll} className={`rounded-full border border-white/20 px-2.5 py-2 text-[9px] font-black shadow-lg backdrop-blur-xl transition hover:scale-105 active:scale-95 ${autoScroll ? 'bg-[#f7d94c] text-slate-950' : 'bg-black/40 text-white'}`} onClick={(event) => { event.stopPropagation(); setAutoScroll((value) => !value); }} type="button">AUTO</button>
+                        <button aria-label={dataSaver ? 'Disable Data Saver' : 'Enable Data Saver'} aria-pressed={dataSaver} title={isSwahili ? 'Hupunguza video zinazopakiwa mapema; haibadilishi resolution ya MP4 iliyopo.' : 'Reduces preloading; does not change the resolution of the uploaded MP4.'} className={`rounded-full border border-white/20 px-2.5 py-2 text-[9px] font-black shadow-lg backdrop-blur-xl transition hover:scale-105 active:scale-95 ${dataSaver ? 'bg-emerald-400 text-slate-950' : 'bg-black/40 text-white'}`} onClick={(event) => { event.stopPropagation(); setDataSaver((value) => !value); }} type="button">DATA</button>
+                        <button
+                          aria-label={muted ? (isSwahili ? 'Washa sauti' : 'Unmute') : (isSwahili ? 'Zima sauti' : 'Mute')}
+                          className="flex size-9 items-center justify-center rounded-full border border-white/20 bg-black/35 text-white shadow-lg backdrop-blur-xl transition hover:scale-105 active:scale-95 hover:bg-black/55"
+                          onClick={(event) => { event.stopPropagation(); toggleMute(reel.id); }}
+                          type="button"
+                        >
+                          {muted ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}
+                        </button>
+                      </>
+                    )}
                   </div>
 
                   {isPaused && (
                     <button
                       aria-label={isSwahili ? 'Endelea kucheza' : 'Resume video'}
-                      className="absolute left-1/2 top-1/2 flex size-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-white/25 bg-black/40 text-white backdrop-blur-xl"
+                      className="shorts-clean-hide absolute left-1/2 top-1/2 flex size-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-white/25 bg-black/40 text-white backdrop-blur-xl"
                       onClick={() => togglePause(reel.id)}
                       type="button"
                     >
@@ -1081,7 +1332,7 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
                     </button>
                   )}
 
-                  <div className="absolute right-3 top-[28%] z-10 flex flex-col items-center gap-4 sm:right-4">
+                  <div className="shorts-clean-hide absolute right-3 top-[28%] z-10 flex flex-col items-center gap-4 sm:right-4">
                     <div className="relative mb-1">
                       <Link
                         aria-label={`@${reel.sellerUsername}`}
@@ -1152,7 +1403,7 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
                     </button>
                   </div>
 
-                  <div className="absolute bottom-0 left-0 right-[76px] z-10 space-y-1.5 p-3 pb-5 sm:p-4 sm:pb-6">
+                  <div className="shorts-clean-hide absolute bottom-0 left-0 right-[76px] z-10 space-y-1.5 p-3 pb-7 sm:p-4 sm:pb-8">
                     <div className="flex min-w-0 items-center gap-2">
                       <Link className="min-w-0 truncate text-xs font-black text-white drop-shadow-lg hover:underline" href={`/seller/${encodeURIComponent(reel.sellerUsername)}`}>@{reel.sellerUsername}</Link>
                       <span className="shrink-0 text-[9px] text-white/65">· {relativeTime(reel.createdAt, isSwahili)}</span>
@@ -1160,6 +1411,11 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
                     </div>
                     <h2 className="line-clamp-1 text-base font-black leading-tight tracking-tight text-white drop-shadow-[0_2px_10px_rgba(0,0,0,.65)]">{reel.listingTitle}</h2>
                     {reel.caption && <p className="line-clamp-1 text-[11px] font-medium leading-4 text-white/85 drop-shadow">{reel.caption}</p>}
+                    <div className="flex items-center gap-2 pt-1 text-[9px] font-semibold text-white/70">
+                      <span className={`shorts-audio-eq ${isPaused ? 'is-paused' : ''}`} aria-hidden="true"><i /><i /><i /><i /></span>
+                      <span className="max-w-[160px] truncate">{isSwahili ? 'Sauti ya video' : 'Original video sound'} · @{reel.sellerUsername}</span>
+                      <span className={`shorts-vinyl ${isPaused ? 'is-paused' : ''}`} aria-hidden="true"><i /></span>
+                    </div>
                     <div className="flex flex-wrap items-center gap-2 pt-0.5">
                       <span className="rounded-full border border-lime-200/25 bg-lime-300/15 px-2.5 py-1 text-xs font-black text-lime-200 shadow-lg backdrop-blur-xl">{formatPrice(reel.priceTsh)}</span>
                       <Link className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1.5 text-[9px] font-black text-slate-950 shadow-xl transition hover:bg-lime-200" href={`/listing/${reel.listingId}`}>
@@ -1167,6 +1423,33 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
                       </Link>
                       <span className="text-[9px] font-semibold text-white/70">{compactCount(stats.viewCount)} views</span>
                     </div>
+                  </div>
+
+                  {heartBursts.filter((burst) => burst.reelId === reel.id).map((burst) => (
+                    <span aria-hidden="true" className="shorts-heart-burst" key={burst.id} onAnimationEnd={() => setHeartBursts((current) => current.filter((item) => item.id !== burst.id))} style={{ left: `${burst.x}%`, top: `${burst.y}%` }}>
+                      <Heart className="size-20 fill-rose-500 text-rose-500 drop-shadow-[0_8px_24px_rgba(244,63,94,.55)]" strokeWidth={1.5} />
+                    </span>
+                  ))}
+
+                  {holding2x && reel.id === activeId && <div className="shorts-speed-pill">2x Speed <span aria-hidden="true">»</span></div>}
+
+                  <div className="shorts-clean-hide shorts-scrubber" onPointerDown={(event) => event.stopPropagation()} onPointerMove={(event) => {
+                    const bounds = event.currentTarget.getBoundingClientRect();
+                    const ratio = Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width));
+                    const duration = videoRefs.current.get(reel.id)?.duration || timing.duration;
+                    setScrubInfo({ reelId: reel.id, time: ratio * duration, ratio: ratio * 100 });
+                  }} onPointerLeave={() => setScrubInfo(null)}>
+                    {scrubInfo?.reelId === reel.id && (
+                      <span className="shorts-scrub-time" style={{ left: `${scrubInfo.ratio}%` }}>{formatVideoTime(scrubInfo.time)} / {formatVideoTime(timing.duration)}</span>
+                    )}
+                    <input aria-label={isSwahili ? 'Tafuta muda wa video' : 'Seek video'} className="shorts-scrubber-input" max={Math.max(1, timing.duration)} min={0} onChange={(event) => {
+                      const nextTime = Number(event.target.value);
+                      const video = videoRefs.current.get(reel.id);
+                      if (video) video.currentTime = nextTime;
+                      setPlaybackTimes((current) => ({ ...current, [reel.id]: { currentTime: nextTime, duration: timing.duration } }));
+                      setScrubInfo({ reelId: reel.id, time: nextTime, ratio: timing.duration > 0 ? (nextTime / timing.duration) * 100 : 0 });
+                    }} onPointerUp={() => setScrubInfo(null)} step="0.1" type="range" value={Math.min(timing.currentTime, timing.duration || 0)} />
+                    <span className="shorts-scrubber-track"><i style={{ width: `${progress}%` }} /></span>
                   </div>
                 </article>
               );
@@ -1237,11 +1520,11 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
 
 
       {commentOpen && activeReel && (
-        <div className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-950/35 p-0 sm:items-center sm:p-4 lg:hidden" onClick={() => setCommentOpen(false)}>
+        <div className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-950/20 p-0 sm:items-center sm:p-4 lg:hidden" onClick={() => setCommentOpen(false)}>
           <section
             aria-label={isSwahili ? 'Maoni ya Shorts' : 'Shorts comments'}
             aria-modal="true"
-            className="flex max-h-[76svh] w-full max-w-lg flex-col overflow-hidden rounded-t-[24px] border border-divider bg-white shadow-2xl sm:rounded-[28px]"
+            className="flex h-[55dvh] max-h-[55dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[24px] border border-divider bg-white shadow-2xl sm:rounded-[28px]"
             onClick={(event) => event.stopPropagation()}
             role="dialog"
           >
