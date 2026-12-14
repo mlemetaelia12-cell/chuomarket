@@ -789,7 +789,7 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
     const elapsed = Math.max(1, event.timeStamp - gesture.lastAt);
     const velocity = ((event.clientY - gesture.lastY) / elapsed) * 1000;
     const usedGesture = Math.abs(distance) > 8;
-    if (usedGesture) suppressVideoClickUntilRef.current = Date.now() + 450;
+    suppressVideoClickUntilRef.current = Date.now() + 450;
 
     const fastSwipe = Math.abs(velocity) > 300;
     const shouldChangeReel = Math.abs(distance) >= 24 || fastSwipe;
@@ -800,6 +800,9 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
     } else {
       setDragOffset(0);
       setIsDragging(false);
+      // Pointer capture can retarget the browser's synthetic click to the viewport.
+      // Handle a deliberate tap here so pause/play remains reliable on touch and mouse.
+      if (!usedGesture && activeId) togglePause(activeId);
     }
   }
 
