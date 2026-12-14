@@ -158,8 +158,7 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
     pointerId: number;
     startY: number;
     startX: number;
-    lastY: number;
-    lastAt: number;
+    startAt: number;
   } | null>(null);
   const suppressVideoClickUntilRef = useRef(0);
   const wheelAccumulatorRef = useRef(0);
@@ -752,8 +751,7 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
       pointerId: event.pointerId,
       startY: event.clientY,
       startX: event.clientX,
-      lastY: event.clientY,
-      lastAt: event.timeStamp,
+      startAt: event.timeStamp,
     };
     event.currentTarget.setPointerCapture(event.pointerId);
   }
@@ -774,10 +772,10 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
     if (Math.abs(deltaY) > 4) {
       event.preventDefault();
       setIsDragging(true);
-      setDragOffset(deltaY * 1.5);
+      const pullingPastEnd = (activeIndex === 0 && deltaY > 0)
+        || (activeIndex === visibleReels.length - 1 && deltaY < 0);
+      setDragOffset(deltaY * (pullingPastEnd ? 0.3 : 1.5));
     }
-    gesture.lastY = event.clientY;
-    gesture.lastAt = event.timeStamp;
   }
 
   function handleFeedPointerUp(event: ReactPointerEvent<HTMLDivElement>) {
@@ -786,8 +784,8 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
     swipeGestureRef.current = null;
 
     const distance = event.clientY - gesture.startY;
-    const elapsed = Math.max(1, event.timeStamp - gesture.lastAt);
-    const velocity = ((event.clientY - gesture.lastY) / elapsed) * 1000;
+    const elapsed = Math.max(1, event.timeStamp - gesture.startAt);
+    const velocity = (distance / elapsed) * 1000;
     const usedGesture = Math.abs(distance) > 8;
     suppressVideoClickUntilRef.current = Date.now() + 450;
 
