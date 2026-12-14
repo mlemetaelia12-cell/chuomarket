@@ -864,7 +864,7 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
                     loop
                     muted={muted}
                     playsInline
-                    preload={Math.abs(index - activeIndex) <= 1 ? 'auto' : 'none'}
+                    preload={index === activeIndex || index === activeIndex + 1 ? 'auto' : 'none'}
                     onCanPlay={(event) => tryPlayReel(reel.id, event.currentTarget)}
                     onClick={() => togglePause(reel.id)}
                     onPlay={(event) => {
@@ -876,10 +876,9 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
                         return;
                       }
                       if (!watchRef.current.has(reel.id)) {
-                        const video = videoRefs.current.get(reel.id);
                         watchRef.current.set(reel.id, {
                           sessionId: crypto.randomUUID(),
-                          lastTime: video?.currentTime ?? 0,
+                          lastTime: video.currentTime,
                           watchDurationMs: 0,
                         });
                       }
