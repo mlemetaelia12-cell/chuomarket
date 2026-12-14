@@ -147,6 +147,7 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
   const [listingsLoading, setListingsLoading] = useState(false);
 
   const videoRefs = useRef(new Map<string, HTMLVideoElement>());
+  const playbackRequestRef = useRef(0);
   const feedRef = useRef<HTMLDivElement>(null);
   const viewedRef = useRef(new Map<string, number>());
   const watchRef = useRef(new Map<string, {
@@ -168,6 +169,28 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
     return reels;
   }, [activeTab, engagement, reels]);
   const activeIndex = Math.max(0, visibleReels.findIndex((reel) => reel.id === activeId));
+
+  // One playback owner at a time. A pending play() request is cancelled logically
+  // when the active reel changes, and stale requests pause themselves on resolution.
+  const tryPlayReel = useCallback((reelId: string, video: HTMLVideoElement) => {
+    if (activeId !== reelId || pausedIds.has(reelId)) {
+      video.pause();
+      return;
+    }
+    video.muted = muted;
+    if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
+
+    const requestId = playbackRequestRef.current;
+    void video.play().then(() => {
+      if (
+        playbackRequestRef.current !== requestId ||
+        activeId !== reelId ||
+        pausedIds.has(reelId)
+      ) {
+        video.pause();
+      }
+    }).catch(() => undefined);
+  }, [activeId, muted, pausedIds]);
 
   const commentTree = useMemo(() => {
     const rows = activeStats.comments ?? [];
@@ -283,14 +306,20 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
   }, [initialReelId, visibleReels]);
 
   useEffect(() => {
+    playbackRequestRef.current += 1;
     videoRefs.current.forEach((video, id) => {
       if (id === activeId && !pausedIds.has(id)) {
-        void video.play().catch(() => undefined);
+        tryPlayReel(id, video);
       } else {
         video.pause();
       }
     });
-  }, [activeId, pausedIds, visibleReels]);
+
+    return () => {
+      // Invalidate any asynchronous play() promise from the previous active reel.
+      playbackRequestRef.current += 1;
+    };
+  }, [activeId, pausedIds, visibleReels, tryPlayReel]);
 
   useEffect(() => {
     if (!activeId) return;
@@ -831,14 +860,21 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
                   key={reel.id}
                 >
                   <video
-                    autoPlay={index === 0 || reel.id === activeId}
                     className="absolute inset-0 size-full cursor-pointer object-cover"
                     loop
                     muted={muted}
                     playsInline
                     preload={Math.abs(index - activeIndex) <= 1 ? 'auto' : 'none'}
+                    onCanPlay={(event) => tryPlayReel(reel.id, event.currentTarget)}
                     onClick={() => togglePause(reel.id)}
-                    onPlay={() => {
+                    onPlay={(event) => {
+                      const video = event.currentTarget;
+                      // Browsers may resolve an old play() request after a swipe.
+                      // Never allow a reel that is no longer active to keep playing.
+                      if (activeId !== reel.id || pausedIds.has(reel.id)) {
+                        video.pause();
+                        return;
+                      }
                       if (!watchRef.current.has(reel.id)) {
                         const video = videoRefs.current.get(reel.id);
                         watchRef.current.set(reel.id, {
