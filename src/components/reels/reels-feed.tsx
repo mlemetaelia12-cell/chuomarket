@@ -10,6 +10,8 @@ import {
   type FormEvent,
   type SyntheticEvent,
   type ReactNode,
+  type PointerEvent as ReactPointerEvent,
+  type WheelEvent as ReactWheelEvent,
 } from 'react';
 import { Link, useRouter } from '@/i18n/navigation';
 import {
@@ -135,6 +137,9 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
   const [shareMessage, setShareMessage] = useState('');
   const [pausedIds, setPausedIds] = useState<Set<string>>(() => new Set());
   const [isDesktop, setIsDesktop] = useState(false);
+  const [dragOffset, setDragOffset] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+  const [failedVideoIds, setFailedVideoIds] = useState<Set<string>>(() => new Set());
 
   const [uploadOpen, setUploadOpen] = useState(false);
   const [ownedListings, setOwnedListings] = useState<OwnedListing[]>([]);
@@ -147,7 +152,18 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
   const [listingsLoading, setListingsLoading] = useState(false);
 
   const videoRefs = useRef(new Map<string, HTMLVideoElement>());
-  const playbackRequestRef = useRef(0);
+  const activeIdRef = useRef<string | null>(null);
+  const pausedIdsRef = useRef<Set<string>>(new Set());
+  const swipeGestureRef = useRef<{
+    pointerId: number;
+    startY: number;
+    startX: number;
+    lastY: number;
+    lastAt: number;
+  } | null>(null);
+  const suppressVideoClickUntilRef = useRef(0);
+  const wheelAccumulatorRef = useRef(0);
+  const wheelLockUntilRef = useRef(0);
   const feedRef = useRef<HTMLDivElement>(null);
   const viewedRef = useRef(new Map<string, number>());
   const watchRef = useRef(new Map<string, {
@@ -170,27 +186,31 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
   }, [activeTab, engagement, reels]);
   const activeIndex = Math.max(0, visibleReels.findIndex((reel) => reel.id === activeId));
 
-  // One playback owner at a time. A pending play() request is cancelled logically
-  // when the active reel changes, and stale requests pause themselves on resolution.
+  // Keep the active playback decision independent from React render/effect timing.
+  // A delayed play() completion must never restart a reel the viewer has swiped away from.
   const tryPlayReel = useCallback((reelId: string, video: HTMLVideoElement) => {
-    if (activeId !== reelId || pausedIds.has(reelId)) {
+    if (activeIdRef.current !== reelId || pausedIdsRef.current.has(reelId)) {
       video.pause();
       return;
     }
-    video.muted = muted;
-    if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
 
-    const requestId = playbackRequestRef.current;
+    video.muted = muted;
+    if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
+      if (video.networkState === HTMLMediaElement.NETWORK_EMPTY) video.load();
+      return;
+    }
+    if (!video.paused && !video.ended) return;
+
     void video.play().then(() => {
-      if (
-        playbackRequestRef.current !== requestId ||
-        activeId !== reelId ||
-        pausedIds.has(reelId)
-      ) {
+      if (activeIdRef.current !== reelId || pausedIdsRef.current.has(reelId)) {
         video.pause();
       }
-    }).catch(() => undefined);
-  }, [activeId, muted, pausedIds]);
+    }).catch((error: unknown) => {
+      if (error instanceof DOMException && error.name === 'AbortError') return;
+      // Surface blocked or failed playback with a retry control instead of a frozen frame.
+      setFailedVideoIds((current) => new Set(current).add(reelId));
+    });
+  }, [muted]);
 
   const commentTree = useMemo(() => {
     const rows = activeStats.comments ?? [];
@@ -238,6 +258,13 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
       if (!response.ok) throw new Error(data.error || 'feed_unavailable');
       const rows: Reel[] = Array.isArray(data.reels) ? data.reels : [];
       setReels(rows);
+      setActiveId(
+        (initialReelId && rows.some((reel) => reel.id === initialReelId)
+          ? initialReelId
+          : rows[0]?.id) ?? null,
+      );
+      setPausedIds(new Set());
+      setFailedVideoIds(new Set());
       const initial = await Promise.all(
         rows.map(async (reel) => {
           try {
@@ -277,36 +304,21 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
   }, []);
 
   useEffect(() => {
-    if (!feedRef.current || visibleReels.length === 0) return;
-    const root = feedRef.current;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((entry) => entry.isIntersecting)
-          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
-        const id = visible?.target.getAttribute('data-reel-id');
-        if (id && (visible?.intersectionRatio ?? 0) >= 0.5) {
-          setActiveId((current) => (current === id ? current : id));
-        }
-      },
-      { root, threshold: [0.5, 0.75] },
-    );
-    root.querySelectorAll<HTMLElement>('[data-reel-id]').forEach((element) => observer.observe(element));
-    return () => observer.disconnect();
-  }, [visibleReels]);
+    activeIdRef.current = activeId;
+    pausedIdsRef.current = pausedIds;
+  }, [activeId, pausedIds]);
 
   useEffect(() => {
-    if (!initialReelId || !feedRef.current || visibleReels.length === 0) return;
-    const root = feedRef.current;
-    const target = Array.from(root.querySelectorAll<HTMLElement>('[data-reel-id]'))
-      .find((element) => element.dataset.reelId === initialReelId);
-    if (!target) return;
-    root.scrollTo({ top: target.offsetTop, behavior: 'auto' });
-    setActiveId(initialReelId);
-  }, [initialReelId, visibleReels]);
+    if (visibleReels.length === 0) {
+      if (activeId !== null) setActiveId(null);
+      return;
+    }
+    if (!activeId || !visibleReels.some((reel) => reel.id === activeId)) {
+      setActiveId(visibleReels[0].id);
+    }
+  }, [activeId, visibleReels]);
 
   useEffect(() => {
-    playbackRequestRef.current += 1;
     videoRefs.current.forEach((video, id) => {
       if (id === activeId && !pausedIds.has(id)) {
         tryPlayReel(id, video);
@@ -314,11 +326,6 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
         video.pause();
       }
     });
-
-    return () => {
-      // Invalidate any asynchronous play() promise from the previous active reel.
-      playbackRequestRef.current += 1;
-    };
   }, [activeId, pausedIds, visibleReels, tryPlayReel]);
 
   useEffect(() => {
@@ -432,7 +439,6 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
       setUploadOpen(false);
       setActiveTab('for-you');
       await loadFeed();
-      feedRef.current?.scrollTo({ top: 0, behavior: 'auto' });
     } catch (error) {
       const code = error instanceof Error ? error.message : 'upload_failed';
       const messages: Record<string, [string, string]> = {
@@ -730,9 +736,109 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
     setMuted(nextMuted);
   }
 
+  function moveToReel(index: number) {
+    const nextReel = visibleReels[index];
+    if (nextReel) setActiveId(nextReel.id);
+    setDragOffset(0);
+    setIsDragging(false);
+  }
+
+  function handleFeedPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    if (!event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
+    const target = event.target as HTMLElement;
+    if (target.closest('button, a, input, textarea, select, [role="button"]')) return;
+
+    swipeGestureRef.current = {
+      pointerId: event.pointerId,
+      startY: event.clientY,
+      startX: event.clientX,
+      lastY: event.clientY,
+      lastAt: event.timeStamp,
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+
+  function handleFeedPointerMove(event: ReactPointerEvent<HTMLDivElement>) {
+    const gesture = swipeGestureRef.current;
+    if (!gesture || gesture.pointerId !== event.pointerId) return;
+
+    const deltaY = event.clientY - gesture.startY;
+    const deltaX = event.clientX - gesture.startX;
+    if (Math.abs(deltaX) > 28 && Math.abs(deltaX) > Math.abs(deltaY) * 1.2) {
+      swipeGestureRef.current = null;
+      setDragOffset(0);
+      setIsDragging(false);
+      return;
+    }
+
+    if (Math.abs(deltaY) > 4) {
+      event.preventDefault();
+      setIsDragging(true);
+      setDragOffset(deltaY * 1.5);
+    }
+    gesture.lastY = event.clientY;
+    gesture.lastAt = event.timeStamp;
+  }
+
+  function handleFeedPointerUp(event: ReactPointerEvent<HTMLDivElement>) {
+    const gesture = swipeGestureRef.current;
+    if (!gesture || gesture.pointerId !== event.pointerId) return;
+    swipeGestureRef.current = null;
+
+    const distance = event.clientY - gesture.startY;
+    const elapsed = Math.max(1, event.timeStamp - gesture.lastAt);
+    const velocity = ((event.clientY - gesture.lastY) / elapsed) * 1000;
+    const usedGesture = Math.abs(distance) > 8;
+    if (usedGesture) suppressVideoClickUntilRef.current = Date.now() + 450;
+
+    const fastSwipe = Math.abs(velocity) > 300;
+    const shouldChangeReel = Math.abs(distance) >= 24 || fastSwipe;
+    if (shouldChangeReel) {
+      const direction = fastSwipe ? Math.sign(velocity) : Math.sign(distance);
+      if (direction < 0) moveToReel(activeIndex + 1);
+      else if (direction > 0) moveToReel(activeIndex - 1);
+    } else {
+      setDragOffset(0);
+      setIsDragging(false);
+    }
+  }
+
+  function handleFeedPointerCancel(event: ReactPointerEvent<HTMLDivElement>) {
+    if (swipeGestureRef.current?.pointerId !== event.pointerId) return;
+    swipeGestureRef.current = null;
+    setDragOffset(0);
+    setIsDragging(false);
+  }
+
+  function handleFeedWheel(event: ReactWheelEvent<HTMLDivElement>) {
+    wheelAccumulatorRef.current += event.deltaY;
+    if (Math.abs(wheelAccumulatorRef.current) < 24) return;
+    const now = Date.now();
+    if (now < wheelLockUntilRef.current) return;
+
+    const direction = Math.sign(wheelAccumulatorRef.current);
+    wheelAccumulatorRef.current = 0;
+    wheelLockUntilRef.current = now + 280;
+    moveToReel(activeIndex + direction);
+  }
+
+  function retryVideo(reelId: string) {
+    setFailedVideoIds((current) => {
+      const next = new Set(current);
+      next.delete(reelId);
+      return next;
+    });
+    const video = videoRefs.current.get(reelId);
+    if (!video) return;
+    video.pause();
+    video.load();
+    if (reelId === activeId) {
+      window.requestAnimationFrame(() => tryPlayReel(reelId, video));
+    }
+  }
 
   return (
-    <div className="fixed inset-0 z-[70] grid h-[100svh] w-full grid-cols-1 overflow-hidden bg-[#08090e] text-white lg:grid-cols-[220px_minmax(0,1fr)_360px]">
+    <div className="fixed inset-0 z-[70] grid h-[100dvh] w-full grid-cols-1 overflow-hidden bg-[#08090e] text-white lg:grid-cols-[220px_minmax(0,1fr)_360px]">
       <aside className="hidden h-full flex-col border-r border-white/10 px-5 py-7 lg:flex">
         <Link className="flex items-center gap-3" href="/">
           <span className="flex size-11 items-center justify-center rounded-2xl bg-white text-slate-950 shadow-lg"><ShoppingBag className="size-5" /></span>
@@ -846,16 +952,29 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
           </div>
         ) : (
           <div
-            className="shorts-feed-scroll relative h-full min-h-0 w-full overflow-y-auto overscroll-contain bg-slate-950 lg:rounded-[24px] lg:shadow-[0_24px_90px_rgba(0,0,0,0.45)] lg:ring-1 lg:ring-white/10" style={{ width: 'min(100%, 56.25svh)' }}
+            className="shorts-feed-scroll relative h-full min-h-0 w-full overflow-hidden overscroll-contain bg-slate-950 lg:rounded-[24px] lg:shadow-[0_24px_90px_rgba(0,0,0,0.45)] lg:ring-1 lg:ring-white/10"
+            onPointerDown={handleFeedPointerDown}
+            onPointerMove={handleFeedPointerMove}
+            onPointerUp={handleFeedPointerUp}
+            onPointerCancel={handleFeedPointerCancel}
+            onWheel={handleFeedWheel}
             ref={feedRef}
+            style={{ width: 'min(100%, 56.25dvh)', touchAction: 'pan-x' }}
           >
+            <div
+              className="shorts-feed-track"
+              style={{
+                transform: `translate3d(0, calc(${-activeIndex * 100}dvh + ${dragOffset}px), 0)`,
+                transition: isDragging ? 'none' : 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1)',
+              }}
+            >
             {visibleReels.map((reel, index) => {
               const stats = engagement[reel.id] ?? EMPTY_ENGAGEMENT;
               const isPaused = pausedIds.has(reel.id);
               const isFollowingBusy = interactionBusy === `${reel.id}:follow`;
               return (
                 <article
-                  className="shorts-feed-slide relative isolate h-full min-h-0 w-full overflow-hidden bg-slate-950 text-white"
+                  className="shorts-feed-slide relative isolate h-[100dvh] min-h-0 w-full overflow-hidden bg-slate-950 text-white"
                   data-reel-id={reel.id}
                   key={reel.id}
                 >
@@ -865,13 +984,30 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
                     muted={muted}
                     playsInline
                     preload={index === activeIndex || index === activeIndex + 1 ? 'auto' : 'none'}
+                    onLoadedData={(event) => {
+                      setFailedVideoIds((current) => {
+                        if (!current.has(reel.id)) return current;
+                        const next = new Set(current);
+                        next.delete(reel.id);
+                        return next;
+                      });
+                      tryPlayReel(reel.id, event.currentTarget);
+                    }}
                     onCanPlay={(event) => tryPlayReel(reel.id, event.currentTarget)}
-                    onClick={() => togglePause(reel.id)}
+                    onError={() => setFailedVideoIds((current) => new Set(current).add(reel.id))}
+                    onClick={(event) => {
+                      if (Date.now() < suppressVideoClickUntilRef.current) {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        return;
+                      }
+                      togglePause(reel.id);
+                    }}
                     onPlay={(event) => {
                       const video = event.currentTarget;
                       // Browsers may resolve an old play() request after a swipe.
                       // Never allow a reel that is no longer active to keep playing.
-                      if (activeId !== reel.id || pausedIds.has(reel.id)) {
+                      if (activeIdRef.current !== reel.id || pausedIdsRef.current.has(reel.id)) {
                         video.pause();
                         return;
                       }
@@ -903,6 +1039,21 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
 
                   <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(2,6,23,.62)_0%,rgba(2,6,23,.08)_23%,rgba(2,6,23,.02)_48%,rgba(2,6,23,.86)_100%)]" />
                   <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-slate-950/25 via-transparent to-slate-950/25" />
+
+                  {failedVideoIds.has(reel.id) && (
+                    <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-black/70 px-8 text-center">
+                      <p className="text-sm font-bold text-white">
+                        {isSwahili ? 'Video imeshindwa kuanza kucheza.' : 'This video could not start playing.'}
+                      </p>
+                      <button
+                        className="rounded-full bg-white px-5 py-2.5 text-xs font-black text-slate-950"
+                        onClick={() => retryVideo(reel.id)}
+                        type="button"
+                      >
+                        {isSwahili ? 'Jaribu tena' : 'Try again'}
+                      </button>
+                    </div>
+                  )}
 
                   <div className="absolute right-4 top-[92px] z-10 lg:top-4">
                     <button
@@ -1019,6 +1170,7 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
                 </article>
               );
             })}
+            </div>
           </div>
         )}
 
