@@ -13,6 +13,13 @@ export const dynamic = 'force-dynamic';
 const actionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('create_ambassador'), userId: z.string().uuid() }),
   z.object({ action: z.literal('set_ambassador_status'), ambassadorId: z.string().uuid(), status: z.enum(['active', 'suspended']) }),
+  z.object({ action: z.literal('set_reward'), rewardTsh: z.number().int().min(1).max(100_000_000) }),
+  z.object({
+    action: z.literal('set_referral_status'),
+    attributionId: z.string().uuid(),
+    status: z.enum(['pending', 'on_hold', 'rejected']),
+    reviewNote: z.string().trim().max(500).optional(),
+  }),
   z.object({
     action: z.literal('record_payout'),
     ambassadorId: z.string().uuid(),
@@ -29,7 +36,7 @@ export async function GET() {
   if (!actor) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
 
   try {
-    const [summaryResult, ambassadorsResult, referralsResult, payoutsResult, candidatesResult] = await Promise.all([
+    const [summaryResult, ambassadorsResult, referralsResult, payoutsResult, candidatesResult, settingsResult] = await Promise.all([
       db.execute(sql`
         SELECT
           (SELECT count(*)::int FROM referral_ambassadors) AS ambassadors,
@@ -62,6 +69,7 @@ export async function GET() {
       `),
       db.execute(sql`
         SELECT attribution.id, attribution.status, attribution.reward_tsh, attribution.qualification_reason,
+          attribution.review_note, attribution.reviewed_at, reviewer.username AS reviewed_by_username,
           attribution.attributed_at, attribution.qualified_at, person.id AS user_id, person.username, person.whatsapp,
           ambassador.id AS ambassador_id, ambassador.code AS ambassador_code,
           ambassador_person.username AS ambassador_username
@@ -69,6 +77,7 @@ export async function GET() {
         INNER JOIN users person ON person.id = attribution.referred_user_id
         INNER JOIN referral_ambassadors ambassador ON ambassador.id = attribution.ambassador_id
         INNER JOIN users ambassador_person ON ambassador_person.id = ambassador.user_id
+        LEFT JOIN auth_users reviewer ON reviewer.id = attribution.reviewed_by
         ORDER BY attribution.attributed_at DESC LIMIT 500
       `),
       db.execute(sql`
@@ -88,6 +97,7 @@ export async function GET() {
           AND NOT EXISTS (SELECT 1 FROM referral_ambassadors ambassador WHERE ambassador.user_id = person.id)
         ORDER BY person.created_at DESC LIMIT 250
       `),
+      db.execute(sql`SELECT reward_tsh FROM referral_campaign_settings WHERE id = 1 LIMIT 1`),
     ]);
 
     const summary = summaryResult.rows[0] ?? {};
@@ -104,7 +114,10 @@ export async function GET() {
       },
       ambassadors: ambassadorsResult.rows, referrals: referralsResult.rows,
       payouts: payoutsResult.rows, candidates: candidatesResult.rows,
-      settings: { rewardTsh: 500, unlimitedReferrals: true, automaticPayments: false },
+      settings: {
+        rewardTsh: Number((settingsResult.rows[0] as { reward_tsh?: number | string } | undefined)?.reward_tsh ?? 500),
+        unlimitedReferrals: true, automaticPayments: false,
+      },
     }, { headers: { 'Cache-Control': 'private, no-store, max-age=0' } });
   } catch (error) {
     console.error('Referral management could not load.', error);
@@ -132,9 +145,11 @@ export async function POST(request: Request) {
         const code = 'CB' + randomBytes(4).toString('hex').toUpperCase();
         const created = await db.execute(sql`
           INSERT INTO referral_ambassadors (user_id, code, status, reward_tsh, created_by)
-          SELECT person.id, ${code}, 'active', 500, ${actor.id}
+          SELECT person.id, ${code}, 'active', settings.reward_tsh, ${actor.id}
           FROM users person
+          CROSS JOIN referral_campaign_settings settings
           WHERE person.id = ${userId}::uuid AND person.role = 'user' AND person.banned = false
+            AND settings.id = 1
           ON CONFLICT DO NOTHING
           RETURNING id, code, status, reward_tsh
         `);
@@ -150,6 +165,58 @@ export async function POST(request: Request) {
       `);
       if (!updated.rows[0]) return NextResponse.json({ error: 'not_found' }, { status: 404 });
       return NextResponse.json({ ok: true, ambassador: updated.rows[0] });
+    }
+
+    if (parsed.data.action === 'set_reward') {
+      const updated = await db.execute(sql`
+        INSERT INTO referral_campaign_settings (id, reward_tsh, updated_by, updated_at)
+        VALUES (1, ${parsed.data.rewardTsh}, ${actor.id}, now())
+        ON CONFLICT (id) DO UPDATE
+          SET reward_tsh = EXCLUDED.reward_tsh, updated_by = EXCLUDED.updated_by, updated_at = now()
+        RETURNING reward_tsh
+      `);
+      await db.execute(sql`
+        UPDATE referral_ambassadors SET reward_tsh = ${parsed.data.rewardTsh}, updated_at = now()
+      `);
+      return NextResponse.json({ ok: true, rewardTsh: Number((updated.rows[0] as { reward_tsh: number | string }).reward_tsh) });
+    }
+
+    if (parsed.data.action === 'set_referral_status') {
+      const data = parsed.data;
+      if (data.status !== 'pending' && !data.reviewNote?.trim()) {
+        return NextResponse.json({ error: 'review_note_required' }, { status: 400 });
+      }
+      const updated = await db.execute(sql`
+        UPDATE referral_attributions
+        SET status = ${data.status},
+            review_note = ${data.reviewNote?.trim() || null},
+            reviewed_by = ${actor.id},
+            reviewed_at = now(),
+            updated_at = now()
+        WHERE id = ${data.attributionId}::uuid
+          AND status IN ('pending', 'on_hold', 'rejected')
+        RETURNING id, referred_user_id, status
+      `);
+      const referral = updated.rows[0] as { id: string; referred_user_id: string; status: string } | undefined;
+      if (!referral) return NextResponse.json({ error: 'referral_not_found_or_already_qualified' }, { status: 409 });
+
+      // Reopening a held/rejected referral should not lose qualification events that
+      // happened while it was under review. Re-check its actual marketplace activity.
+      if (data.status === 'pending') {
+        const eligibility = await db.execute(sql`
+          SELECT chuobasket_cash_referral_qualifying_reason(${referral.referred_user_id}::uuid) AS reason
+        `);
+        const reason = (eligibility.rows[0] as { reason?: string | null } | undefined)?.reason;
+        if (reason) {
+          await db.execute(sql`
+            SELECT chuobasket_qualify_cash_referral(${referral.referred_user_id}::uuid, ${reason}::varchar)
+          `);
+        }
+      }
+      const latest = await db.execute(sql`
+        SELECT id, status, review_note, reviewed_at FROM referral_attributions WHERE id = ${data.attributionId}::uuid
+      `);
+      return NextResponse.json({ ok: true, referral: latest.rows[0] ?? referral });
     }
 
     const data = parsed.data;
