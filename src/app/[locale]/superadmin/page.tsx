@@ -2,6 +2,7 @@ import { AdminConsole } from '@/components/admin/admin-console';
 import { V2Moderation } from '@/components/admin/v2-moderation';
 import { IntelligenceUsagePanel } from '@/components/admin/intelligence-usage-panel';
 import { requireRole } from '@/lib/session';
+import { Link } from '@/i18n/navigation';
 
 export default async function SuperadminPage() {
   await requireRole(['superadmin'] as const);
@@ -16,7 +17,10 @@ export default async function SuperadminPage() {
             <h1 className="mt-4 text-2xl font-black tracking-tight sm:text-4xl">Superadmin command center</h1>
             <p className="mt-2 max-w-2xl text-xs leading-5 text-white/65">Platform intelligence, user governance, subscriptions, payments and AI provider analytics.</p>
           </div>
-          <span className="rounded-2xl border border-fuchsia-200/20 bg-white/10 px-4 py-3 text-[10px] font-extrabold uppercase tracking-widest text-fuchsia-100">PRIVILEGED</span>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/admin/referrals" className="rounded-2xl border border-emerald-200/30 bg-emerald-300/15 px-4 py-3 text-[10px] font-extrabold uppercase tracking-wider text-emerald-100 transition hover:bg-emerald-300/25">Referral Management</Link>
+            <span className="rounded-2xl border border-fuchsia-200/20 bg-white/10 px-4 py-3 text-[10px] font-extrabold uppercase tracking-widest text-fuchsia-100">PRIVILEGED</span>
+          </div>
         </div>
       </header>
       <IntelligenceUsagePanel />

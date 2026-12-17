@@ -3,6 +3,7 @@ import { AdminConsole } from '@/components/admin/admin-console';
 import { V2Moderation } from '@/components/admin/v2-moderation';
 import { SellerVerificationQueue } from '@/components/admin/seller-verification-queue';
 import { requireRole } from '@/lib/session';
+import { Link } from '@/i18n/navigation';
 
 export default async function AdminPage() {
   const [session, locale] = await Promise.all([
@@ -21,7 +22,12 @@ export default async function AdminPage() {
             <h1 className="mt-4 text-2xl font-black tracking-tight sm:text-4xl">{isSwahili ? 'Paneli ya msimamizi' : 'Admin control room'}</h1>
             <p className="mt-2 text-xs text-white/65">{isSwahili ? 'Umeingia kama' : 'Signed in as'} @{session.user.username} · {session.user.role}</p>
           </div>
-          <span className="rounded-2xl border border-white/10 bg-white/10 px-4 py-3 text-[10px] font-extrabold uppercase tracking-widest text-cyan-100">SYSTEM ONLINE</span>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/admin/referrals" className="rounded-2xl border border-emerald-200/30 bg-emerald-300/15 px-4 py-3 text-[10px] font-extrabold uppercase tracking-wider text-emerald-100 transition hover:bg-emerald-300/25">
+              Referral Management
+            </Link>
+            <span className="rounded-2xl border border-white/10 bg-white/10 px-4 py-3 text-[10px] font-extrabold uppercase tracking-widest text-cyan-100">SYSTEM ONLINE</span>
+          </div>
         </div>
       </header>
       <AdminConsole superadmin={session.user.role === 'superadmin'} />
