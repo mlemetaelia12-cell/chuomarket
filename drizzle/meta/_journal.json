@@ -204,6 +204,20 @@
       "when": 1796927718519,
       "tag": "0028_chat_interactions_presence",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1797539400000,
+      "tag": "0035_cash_referrals",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1797539400001,
+      "tag": "0036_cash_referral_controls",
+      "breakpoints": true
     }
   ]
 }
