@@ -253,6 +253,13 @@
       "when": 1797537358969,
       "tag": "0035_cash_referrals",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797537600000,
+      "tag": "0036_cash_referral_controls",
+      "breakpoints": true
     }
   ]
 }
