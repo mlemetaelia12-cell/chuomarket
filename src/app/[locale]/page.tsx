@@ -16,6 +16,7 @@ import { requireMarketplaceUser } from '@/lib/marketplace-user';
 import { BrowseFilters } from '@/components/browse/browse-filters';
 import { IntelligentProductSearch } from '@/components/browse/intelligent-product-search';
 import { ListingCard } from '@/components/browse/listing-card';
+import { ChristmasWelcome } from '@/components/branding/christmas-welcome';
 import { Link } from '@/i18n/navigation';
 import { universities } from '@/data/universities';
 
@@ -291,6 +292,7 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
     <main className="space-y-6 pb-8 sm:space-y-8">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationSchema) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(applicationSchema) }} />
+      <ChristmasWelcome locale={isSwahili ? "sw" : "en"} />
       {/* Compact hybrid hero: marketplace clarity with a social, campus-first feel. */}
       <section className="relative isolate overflow-hidden rounded-[1.75rem] bg-[#101D3A] px-5 py-6 text-white shadow-xl shadow-indigo-950/10 sm:px-8 sm:py-8 lg:px-10">
         <div
@@ -461,7 +463,7 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
       </nav>
 
       {featured.length > 0 && (
-        <section className="space-y-3.5">
+        <section id="chuo-basket-products" className="space-y-3.5">
           <div className="flex items-end justify-between gap-3">
             <div>
               <p className="text-[9px] font-black uppercase tracking-[0.17em] text-violet">
