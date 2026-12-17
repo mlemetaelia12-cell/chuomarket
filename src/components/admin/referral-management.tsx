@@ -74,7 +74,7 @@ export function ReferralManagement() {
     noCandidates: 'Hakuna watumiaji wanaoweza kuteuliwa.', search: 'Tafuta jina au referral code…',
     automatic: 'Referral qualification na hesabu ni automatic; kutuma pesa ni manual.',
     linkCopied: 'Referral link imenakiliwa.', saved: 'Mabadiliko yamehifadhiwa.',
-    rewardSettings: 'Mipangilio ya zawadi', rewardDescription: 'Weka kiasi kinacholipwa kwa kila referral anayestahili.',
+    rewardSettings: 'Mipangilio ya zawadi', rewardDescription: 'Weka kiasi kinacholipwa kwa kila referral anayestahili.', alreadyQualifiedNote: 'Zawadi za waliokwisha qualify hazibadiliki.',
     rewardAmount: 'Kiasi kwa kila referral (TSh)', saveReward: 'Hifadhi kiasi',
     review: 'Kagua / badilisha', reviewTitle: 'Kagua referral', targetStatus: 'Hali mpya',
     reviewNote: 'Sababu / maelezo ya Admin', noteRequired: 'Andika sababu kwa On Hold au Rejected.',
@@ -97,7 +97,7 @@ export function ReferralManagement() {
     noCandidates: 'No eligible users available.', search: 'Search username or referral code…',
     automatic: 'Referral qualification and reward calculation are automatic; money transfers are manual.',
     linkCopied: 'Referral link copied.', saved: 'Changes saved.',
-    rewardSettings: 'Referral reward settings', rewardDescription: 'Set the reward paid for each referral that qualifies.',
+    rewardSettings: 'Referral reward settings', rewardDescription: 'Set the reward paid for each referral that qualifies.', alreadyQualifiedNote: 'Already-qualified rewards remain unchanged.',
     rewardAmount: 'Reward per qualified referral (TSh)', saveReward: 'Save reward',
     review: 'Review / update', reviewTitle: 'Review referral', targetStatus: 'New status',
     reviewNote: 'Admin reason / note', noteRequired: 'Add a reason when choosing On Hold or Rejected.',
@@ -183,7 +183,7 @@ export function ReferralManagement() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-start gap-2"><SlidersHorizontal className="mt-0.5 size-4 text-emerald-700" />
             <div><h2 className="text-sm font-black text-slate-950">{copy.rewardSettings}</h2>
-              <p className="mt-1 text-[10px] text-slate-500">{copy.rewardDescription} Already qualified rewards remain unchanged.</p></div></div>
+              <p className="mt-1 text-[10px] text-slate-500">{copy.rewardDescription} {copy.alreadyQualifiedNote}</p></div></div>
           <form className="flex w-full flex-wrap gap-2 sm:w-auto" onSubmit={async (event) => {
             event.preventDefault();
             await act({ action: 'set_reward', rewardTsh: Number(rewardInput) });
