@@ -38,10 +38,15 @@ const userRole = ac.newRole({});
 const adminRole = ac.newRole({ ...adminAc.statements });
 const superadminRole = ac.newRole({ ...adminAc.statements });
 
+const isShortsPreviewBranch =
+  process.env.VERCEL_ENV === 'preview' &&
+  process.env.VERCEL_GIT_COMMIT_REF === 'feat/chuobasket-reels-r2-20261213';
+
 const trustedOrigins = [
   'https://chuobasket.vercel.app',
   ...(process.env.BETTER_AUTH_URL ? [process.env.BETTER_AUTH_URL] : []),
   ...(process.env.VERCEL_URL ? [`https://${process.env.VERCEL_URL}`] : []),
+  ...(isShortsPreviewBranch ? ['https://chuomarket-git-feat-chuobasket-reels-r-808c42-brellbook-company.vercel.app'] : []),
 ];
 
 export const auth = betterAuth({

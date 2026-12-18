@@ -47,6 +47,7 @@ export function VoiceNotePlayer({
     setError(false);
     if (audio.paused) {
       try {
+        if (audio.error) audio.load();
         await audio.play();
         setPlaying(true);
       } catch {
@@ -79,9 +80,14 @@ export function VoiceNotePlayer({
         preload="metadata"
         ref={audioRef}
         src={src}
+        onLoadedMetadata={(event) => {
+          if (Number.isFinite(event.currentTarget.duration)) setActualDuration(event.currentTarget.duration);
+          setError(false);
+        }}
         onDurationChange={(event) => {
           if (Number.isFinite(event.currentTarget.duration)) setActualDuration(event.currentTarget.duration);
         }}
+        onCanPlay={() => setError(false)}
         onTimeUpdate={(event) => setCurrentTime(event.currentTarget.currentTime)}
         onEnded={() => setPlaying(false)}
         onPause={() => setPlaying(false)}
@@ -135,7 +141,7 @@ export function VoiceNotePlayer({
           </select>
         </label>
       </div>
-      {error && <p aria-live="polite" className="mt-1 text-[10px] text-rose-600">{locale === 'sw' ? 'Sauti haikupatikana au haichezeki kwenye kifaa hiki.' : 'Audio could not be loaded or played on this device.'}</p>}
+      {error && <p aria-live="polite" className="mt-1 text-[10px] text-rose-600">{locale === 'sw' ? 'Voice note haikuweza kupakiwa. Bonyeza play kujaribu tena.' : 'Voice note could not load. Press play to retry.'}</p>}
     </div>
   );
 }

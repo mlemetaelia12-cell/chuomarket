@@ -16,7 +16,7 @@ import {
   UploadCloud,
 } from 'lucide-react';
 import { useRouter } from '@/i18n/navigation';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 
 type ListingDraft = {
   id?: string;
@@ -29,8 +29,7 @@ type ListingDraft = {
   images: string[];
 };
 
-type SignedUpload = {
-  uploadUrl?: string;
+type ListingImageUpload = {
   fileUrl?: string;
   error?: string;
 };
@@ -46,36 +45,47 @@ const categories = [
 const conditions = ['new', 'like_new', 'used', 'refurbished'] as const;
 
 async function compressImage(file: File): Promise<Blob> {
-  const bitmap = await createImageBitmap(file);
+  let bitmap: ImageBitmap;
 
   try {
-    const scale = Math.min(1, 1080 / bitmap.width);
-    const canvas = document.createElement('canvas');
+    bitmap = await createImageBitmap(file);
+  } catch {
+    throw new Error('image_processing_failed');
+  }
 
-    canvas.width = Math.round(bitmap.width * scale);
-    canvas.height = Math.round(bitmap.height * scale);
-
-    const context = canvas.getContext('2d');
+  try {
+    const contextCanvas = document.createElement('canvas');
+    const context = contextCanvas.getContext('2d');
 
     if (!context) {
       throw new Error('image_processing_failed');
     }
 
-    context.drawImage(
-      bitmap,
-      0,
-      0,
-      canvas.width,
-      canvas.height,
-    );
+    // Try a few sensible maximum dimensions before rejecting the photo.
+    // This also handles tall portrait photos whose height was previously
+    // left unbounded by a width-only resize.
+    for (const maxDimension of [1080, 960, 840, 720]) {
+      const scale = Math.min(
+        1,
+        maxDimension / bitmap.width,
+        maxDimension / bitmap.height,
+      );
+      const width = Math.max(1, Math.round(bitmap.width * scale));
+      const height = Math.max(1, Math.round(bitmap.height * scale));
 
-    for (const quality of [0.82, 0.72, 0.62, 0.52, 0.42]) {
-      const blob = await new Promise<Blob | null>((resolve) => {
-        canvas.toBlob(resolve, 'image/webp', quality);
-      });
+      contextCanvas.width = width;
+      contextCanvas.height = height;
+      context.clearRect(0, 0, width, height);
+      context.drawImage(bitmap, 0, 0, width, height);
 
-      if (blob && blob.size <= 200 * 1024) {
-        return blob;
+      for (const quality of [0.82, 0.68, 0.54, 0.42, 0.32]) {
+        const blob = await new Promise<Blob | null>((resolve) => {
+          contextCanvas.toBlob(resolve, 'image/webp', quality);
+        });
+
+        if (blob && blob.size > 0 && blob.size <= 200 * 1024) {
+          return blob;
+        }
       }
     }
 
@@ -91,6 +101,7 @@ type Props = {
 
 export function ListingEditor({ initial }: Props) {
   const t = useTranslations('Listings');
+  const locale = useLocale();
   const router = useRouter();
 
   const [title, setTitle] = useState(initial?.title ?? '');
@@ -112,6 +123,8 @@ export function ListingEditor({ initial }: Props) {
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [aiBusy, setAiBusy] = useState<'generate_listing' | 'improve_title' | 'improve_description' | null>(null);
+  const [aiNotice, setAiNotice] = useState('');
 
   const inputClass =
     'w-full rounded-2xl border border-divider bg-slate-50 px-4 py-3.5 text-sm text-ink outline-none transition placeholder:text-slate-400 focus:border-violet focus:bg-white focus:ring-4 focus:ring-violet/10';
@@ -123,6 +136,62 @@ export function ListingEditor({ initial }: Props) {
     price && Number(price) > 0
       ? Number(price).toLocaleString()
       : '—';
+
+
+  async function runAiAssist(action: 'generate_listing' | 'improve_title' | 'improve_description') {
+    if (busy || aiBusy) return;
+    setBusy(true);
+    setAiBusy(action);
+    setAiNotice('');
+    setError('');
+
+    try {
+      const response = await fetch('/api/intelligence/product-assistant', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action,
+          title,
+          description,
+          category,
+          condition,
+          priceTsh: price && Number.isFinite(Number(price)) ? Number(price) : null,
+          locale: locale === 'sw' ? 'sw' : 'en',
+        }),
+      });
+      const result = await response.json().catch(() => ({})) as {
+        title?: string;
+        description?: string;
+        error?: string;
+      };
+
+      if (!response.ok) {
+        throw new Error(result.error ?? 'ai_error');
+      }
+
+      if ((action === 'generate_listing' || action === 'improve_title') && result.title) {
+        setTitle(result.title);
+      }
+      if ((action === 'generate_listing' || action === 'improve_description') && result.description) {
+        setDescription(result.description);
+      }
+      setAiNotice(t('aiApplied'));
+    } catch (assistError) {
+      const code = assistError instanceof Error ? assistError.message : 'ai_error';
+      if (code === 'ai_not_configured') {
+        setAiNotice(t('aiNotConfigured'));
+      } else if (code === 'rate_limited' || code === 'ai_rate_limited') {
+        setAiNotice(t('aiRateLimited'));
+      } else if (code === 'unauthorized' || code === 'terms_required') {
+        setAiNotice(t('aiLoginRequired'));
+      } else {
+        setAiNotice(t('aiError'));
+      }
+    } finally {
+      setBusy(false);
+      setAiBusy(null);
+    }
+  }
 
   async function addFiles(files: FileList | null) {
     if (!files || files.length === 0) {
@@ -147,69 +216,92 @@ export function ListingEditor({ initial }: Props) {
 
         const blob = await compressImage(file);
 
-        // Step 1: Request a signed R2 upload URL.
-        const signedResponse = await fetch('/api/uploads/sign', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            contentType: 'image/webp',
-            size: blob.size,
-          }),
-        });
+        // Upload through ChuoBasket's same-origin API. The server writes to
+        // R2, so the browser never needs a cross-origin PUT or R2 CORS access.
+        const formData = new FormData();
+        formData.append('file', blob, 'listing.webp');
 
-        const signed = (await signedResponse
-          .json()
-          .catch(() => ({}))) as SignedUpload;
-
-        if (!signedResponse.ok) {
-          throw new Error(
-            `SIGN_FAILED: HTTP ${signedResponse.status}: ${signed.error ?? 'Unknown server error'}`,
-          );
-        }
-
-        if (!signed.uploadUrl || !signed.fileUrl) {
-          throw new Error('SIGN_RESPONSE_MISSING_URL');
-        }
-
-        // Step 2: Upload directly to Cloudflare R2.
-        let putResponse: Response;
+        let uploadResponse: Response;
 
         try {
-          putResponse = await fetch(signed.uploadUrl, {
-            method: 'PUT',
-            headers: {
-              'Content-Type': 'image/webp',
-            },
-            body: blob,
+          uploadResponse = await fetch('/api/uploads/listing-image', {
+            method: 'POST',
+            body: formData,
           });
         } catch (uploadError) {
-          console.error(
-            'Cloudflare R2 network/CORS error:',
-            uploadError,
-          );
-
-          throw new Error('R2_FETCH_FAILED');
+          console.error('LISTING_IMAGE_API_NETWORK_ERROR:', uploadError);
+          throw new Error('UPLOAD_API_UNREACHABLE');
         }
 
-        if (!putResponse.ok) {
-          const responseBody = await putResponse
-            .text()
-            .catch(() => '');
+        const result = (await uploadResponse
+          .json()
+          .catch(() => ({}))) as ListingImageUpload;
 
+        if (!uploadResponse.ok) {
           throw new Error(
-            `R2_UPLOAD_FAILED: HTTP ${putResponse.status}: ${responseBody.slice(0, 300)}`,
+            `UPLOAD_FAILED: HTTP ${uploadResponse.status}: ${result.error ?? 'unknown_upload_error'}`,
           );
         }
 
-        uploaded.push(signed.fileUrl);
+        if (!result.fileUrl) {
+          throw new Error('UPLOAD_RESPONSE_MISSING_URL');
+        }
+
+        uploaded.push(result.fileUrl);
       }
 
       setImages((current) => [...current, ...uploaded]);
     } catch (uploadError) {
-      console.error('LISTING IMAGE UPLOAD FAILED:', uploadError);
-      setError(t('uploadError'));
+      const code = uploadError instanceof Error ? uploadError.message : 'unknown_upload_error';
+      console.error('LISTING IMAGE UPLOAD FAILED:', code, uploadError);
+
+      if (code === 'image_too_large') {
+        setError(locale === 'sw'
+          ? 'Picha bado ni kubwa baada ya kubanwa. Jaribu picha nyingine yenye mwonekano wa chini kidogo.'
+          : 'This photo is still too large after compression. Try another photo with a slightly lower resolution.');
+      } else if (code === 'unsupported_image_type') {
+        setError(locale === 'sw'
+          ? 'Faili hili si picha inayoungwa mkono. Chagua JPG, PNG au WebP.'
+          : 'This file type is not supported. Choose a JPG, PNG or WebP image.');
+      } else if (code === 'image_processing_failed') {
+        setError(locale === 'sw'
+          ? 'Simu au browser haikuweza kuchakata picha hii. Jaribu picha nyingine.'
+          : 'Your browser could not process this photo. Try another image.');
+      } else if (code === 'UPLOAD_API_UNREACHABLE') {
+        setError(locale === 'sw'
+          ? 'Imeshindikana kufikia huduma ya kupakia picha ya ChuoBasket. Hakikisha mtandao upo kisha ujaribu tena.'
+          : 'ChuoBasket could not reach its image upload service. Check your connection and try again.');
+      } else if (code === 'UPLOAD_RESPONSE_MISSING_URL') {
+        setError(locale === 'sw'
+          ? 'Server imepokea picha lakini haikurudisha anwani yake. Tafadhali jaribu tena.'
+          : 'The server received the photo but did not return its URL. Please retry.');
+      } else if (code.startsWith('UPLOAD_FAILED: HTTP 401')) {
+        setError(locale === 'sw'
+          ? 'Kikao chako kimeisha. Ingia tena kisha ujaribu kupakia picha.'
+          : 'Your session has expired. Sign in again and retry the upload.');
+      } else if (code.startsWith('UPLOAD_FAILED: HTTP 429')) {
+        setError(locale === 'sw'
+          ? 'Umefikia kikomo cha kupakia picha kwa sasa. Subiri kidogo kisha ujaribu tena.'
+          : 'You have reached the image upload rate limit. Wait a little and retry.');
+      } else if (code.startsWith('UPLOAD_FAILED: HTTP 503')) {
+        setError(locale === 'sw'
+          ? 'Hifadhi ya picha haijasanidiwa ipasavyo kwenye Preview. Tafadhali mjulishe msimamizi.'
+          : 'Image storage is not configured correctly in Preview. Please contact the administrator.');
+      } else if (code.startsWith('UPLOAD_FAILED: HTTP 502')) {
+        setError(locale === 'sw'
+          ? 'Server imeshindwa kuhifadhi picha kwenye R2. Sasa tunaweza kutambua hitilafu ya upande wa server; jaribu tena baada ya muda mfupi.'
+          : 'The server could not save the photo to R2. The storage error is now being captured server-side; please retry shortly.');
+      } else if (code.startsWith('UPLOAD_FAILED: HTTP 400')) {
+        setError(locale === 'sw'
+          ? 'Picha hii haikukubalika. Jaribu picha nyingine ya JPG au PNG.'
+          : 'This photo was rejected. Try another JPG or PNG image.');
+      } else if (code.startsWith('UPLOAD_FAILED: HTTP')) {
+        setError(locale === 'sw'
+          ? `Upakiaji wa picha umeshindwa (${code.match(/HTTP [0-9]+/)?.[0] ?? 'hitilafu'}). Jaribu tena.`
+          : `The image upload failed (${code.match(/HTTP [0-9]+/)?.[0] ?? 'server error'}). Please retry.`);
+      } else {
+        setError(t('uploadError'));
+      }
     } finally {
       setBusy(false);
     }
@@ -218,7 +310,7 @@ export function ListingEditor({ initial }: Props) {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (busy) {
+    if (busy || aiBusy) {
       return;
     }
 
@@ -463,6 +555,50 @@ export function ListingEditor({ initial }: Props) {
                   {description.length}/5000
                 </p>
               </div>
+
+
+              <section className="rounded-2xl border border-violet-200 bg-violet-50/70 p-4 sm:p-5">
+                <div className="flex items-start gap-3">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white text-violet shadow-sm">
+                    <Sparkles className="size-5" />
+                  </span>
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-extrabold text-violet-950">{t('aiEngineTitle')}</h3>
+                    <p className="mt-1 text-xs leading-5 text-violet-900/75">{t('aiEngineDescription')}</p>
+                  </div>
+                </div>
+                <div className="mt-4 grid gap-2 sm:grid-cols-3">
+                  <button
+                    className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-violet-700 px-3 py-2 text-[11px] font-extrabold text-white transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-60"
+                    disabled={busy}
+                    onClick={() => void runAiAssist('generate_listing')}
+                    type="button"
+                  >
+                    {aiBusy === 'generate_listing' ? <LoaderCircle className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
+                    {aiBusy === 'generate_listing' ? t('aiWorking') : t('aiGenerate')}
+                  </button>
+                  <button
+                    className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-violet-200 bg-white px-3 py-2 text-[11px] font-extrabold text-violet-900 transition hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-60"
+                    disabled={busy}
+                    onClick={() => void runAiAssist('improve_title')}
+                    type="button"
+                  >
+                    {aiBusy === 'improve_title' ? <LoaderCircle className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
+                    {aiBusy === 'improve_title' ? t('aiWorking') : t('aiImproveTitle')}
+                  </button>
+                  <button
+                    className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-violet-200 bg-white px-3 py-2 text-[11px] font-extrabold text-violet-900 transition hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-60"
+                    disabled={busy}
+                    onClick={() => void runAiAssist('improve_description')}
+                    type="button"
+                  >
+                    {aiBusy === 'improve_description' ? <LoaderCircle className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
+                    {aiBusy === 'improve_description' ? t('aiWorking') : t('aiImproveDescription')}
+                  </button>
+                </div>
+                {aiNotice ? <p aria-live="polite" className="mt-3 text-xs font-semibold text-violet-950">{aiNotice}</p> : null}
+              </section>
+
             </section>
 
             {/* Meeting location */}

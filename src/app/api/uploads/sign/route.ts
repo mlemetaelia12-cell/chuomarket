@@ -22,11 +22,25 @@ export async function POST(request: Request) {
   if (!r2PublicUrl || !r2Bucket) return NextResponse.json({ error: 'storage_not_configured' }, { status: 503 });
 
   const key = `listings/${user.id}/${randomUUID()}.webp`;
-  const command = new PutObjectCommand({
-    Bucket: r2Bucket,
-    Key: key,
-    ContentType: parsed.data.contentType
-  });
-  const uploadUrl = await getSignedUrl(getR2Client(), command, { expiresIn: 300, signableHeaders: new Set(['content-type']) });
-  return NextResponse.json({ uploadUrl, fileUrl: `${r2PublicUrl}/${key}`, key });
+
+  try {
+    const command = new PutObjectCommand({
+      Bucket: r2Bucket,
+      Key: key,
+      ContentType: parsed.data.contentType,
+    });
+    const uploadUrl = await getSignedUrl(getR2Client(), command, {
+      expiresIn: 300,
+      signableHeaders: new Set(['content-type']),
+    });
+
+    return NextResponse.json({
+      uploadUrl,
+      fileUrl: `${r2PublicUrl}/${key}`,
+      key,
+    });
+  } catch (error) {
+    console.error('LISTING_IMAGE_SIGN_FAILED:', error);
+    return NextResponse.json({ error: 'storage_sign_failed' }, { status: 503 });
+  }
 }

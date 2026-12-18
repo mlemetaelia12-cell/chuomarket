@@ -31,9 +31,14 @@ export function middleware(request: NextRequest) {
           ? `${forwardedProtocol}:`
           : request.nextUrl.protocol;
 
+        const isShortsPreviewBranch =
+          process.env.VERCEL_ENV === 'preview' &&
+          process.env.VERCEL_GIT_COMMIT_REF === 'feat/chuobasket-reels-r2-20261213';
         const allowedOrigins = new Set([
           'https://chuobasket.vercel.app',
           'https://chuomarket-git-feat-chuobasket-cinemat-20bc48-brellbook-company.vercel.app',
+          ...(process.env.VERCEL_URL ? [`https://${process.env.VERCEL_URL}`] : []),
+          ...(isShortsPreviewBranch ? ['https://chuomarket-git-feat-chuobasket-reels-r-808c42-brellbook-company.vercel.app'] : []),
         ]);
         const isSameOrigin =
           parsedOrigin.host.toLowerCase() === expectedHost.toLowerCase() &&

@@ -1442,6 +1442,36 @@ export const apiRateLimits = pgTable('api_rate_limits', {
     .defaultNow(),
 });
 
+// ChuoBasket Intelligence Engine: metadata-only usage telemetry.
+// Prompts, generated content and provider secrets are never stored.
+export const aiUsageEvents = pgTable(
+  'ai_usage_events',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+    provider: varchar('provider', { length: 16 }).notNull(),
+    model: varchar('model', { length: 120 }).notNull(),
+    feature: varchar('feature', { length: 40 }).notNull(),
+    status: varchar('status', { length: 16 }).notNull(),
+    inputTokens: integer('input_tokens').notNull().default(0),
+    outputTokens: integer('output_tokens').notNull().default(0),
+    totalTokens: integer('total_tokens').notNull().default(0),
+    latencyMs: integer('latency_ms').notNull().default(0),
+    errorCode: varchar('error_code', { length: 80 }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('ai_usage_events_created_idx').on(t.createdAt),
+    index('ai_usage_events_provider_created_idx').on(t.provider, t.createdAt),
+    index('ai_usage_events_feature_created_idx').on(t.feature, t.createdAt),
+    check('ai_usage_events_provider_check', sql`${t.provider} IN ('groq', 'openai')`),
+    check('ai_usage_events_feature_check', sql`${t.feature} IN ('generate_listing', 'improve_title', 'improve_description', 'search_products')`),
+    check('ai_usage_events_status_check', sql`${t.status} IN ('success', 'error')`),
+    check('ai_usage_events_tokens_check', sql`${t.inputTokens} >= 0 AND ${t.outputTokens} >= 0 AND ${t.totalTokens} >= 0`),
+    check('ai_usage_events_latency_check', sql`${t.latencyMs} >= 0`),
+  ],
+);
+
 // ============================================================
 // USER NOTIFICATIONS
 // ============================================================
@@ -1928,3 +1958,169 @@ export const userListingEvents = pgTable(
 // ============================================================
 // EXPORTS
 // ============================================================
+
+// ============================================================
+// PRODUCT REELS (SHORT PRODUCT VIDEOS)
+// ============================================================
+
+export const productReels = pgTable(
+  'product_reels',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+
+    ownerId: uuid('owner_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+
+    listingId: uuid('listing_id')
+      .notNull()
+      .references(() => listings.id, { onDelete: 'cascade' }),
+
+    objectKey: varchar('object_key', { length: 500 }).notNull().unique(),
+
+    caption: varchar('caption', { length: 180 }).notNull().default(''),
+
+    status: varchar('status', { length: 16 }).notNull().default('published'),
+
+    ...timestamps(),
+  },
+  (t) => [
+    check('product_reels_status_check', sql`${t.status} IN ('published', 'hidden', 'removed')`),
+    index('product_reels_feed_idx').on(t.status, t.createdAt),
+    index('product_reels_owner_created_idx').on(t.ownerId, t.createdAt),
+    index('product_reels_listing_idx').on(t.listingId),
+  ],
+);
+
+
+// ============================================================
+// REELS ENGAGEMENT (LIKES, VIEWS, COMMENTS, SAVES, FOLLOWS)
+// ============================================================
+
+export const productReelLikes = pgTable(
+  'product_reel_likes',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    reelId: uuid('reel_id').notNull().references(() => productReels.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('product_reel_likes_reel_user_unique').on(t.reelId, t.userId),
+    index('product_reel_likes_user_created_idx').on(t.userId, t.createdAt),
+  ],
+);
+
+export const productReelFavorites = pgTable(
+  'product_reel_favorites',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    reelId: uuid('reel_id').notNull().references(() => productReels.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('product_reel_favorites_reel_user_unique').on(t.reelId, t.userId),
+    index('product_reel_favorites_user_created_idx').on(t.userId, t.createdAt),
+  ],
+);
+
+export const productReelViews = pgTable(
+  'product_reel_views',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    reelId: uuid('reel_id').notNull().references(() => productReels.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }),
+    visitorId: uuid('visitor_id'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('product_reel_views_reel_user_unique').on(t.reelId, t.userId).where(sql`${t.userId} IS NOT NULL`),
+    uniqueIndex('product_reel_views_reel_visitor_unique').on(t.reelId, t.visitorId).where(sql`${t.userId} IS NULL AND ${t.visitorId} IS NOT NULL`),
+    index('product_reel_views_reel_created_idx').on(t.reelId, t.createdAt),
+    check('product_reel_views_viewer_check', sql`(${t.userId} IS NOT NULL AND ${t.visitorId} IS NULL) OR (${t.userId} IS NULL AND ${t.visitorId} IS NOT NULL)`),
+  ],
+);
+
+export const productReelFeedback = pgTable(
+  'product_reel_feedback',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    reelId: uuid('reel_id').notNull().references(() => productReels.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    feedbackType: varchar('feedback_type', { length: 32 }).notNull().default('not_interested'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('product_reel_feedback_user_reel_unique').on(t.userId, t.reelId),
+    index('product_reel_feedback_user_created_idx').on(t.userId, t.createdAt),
+    check('product_reel_feedback_type_check', sql`${t.feedbackType} IN ('not_interested')`),
+  ],
+);
+
+export const productReelWatchEvents = pgTable(
+  'product_reel_watch_events',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    sessionId: uuid('session_id').notNull().unique(),
+    reelId: uuid('reel_id').notNull().references(() => productReels.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }),
+    watchDurationMs: integer('watch_duration_ms').notNull().default(0),
+    completion: boolean('completion').notNull().default(false),
+    skipped: boolean('skipped').notNull().default(false),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('product_reel_watch_events_reel_created_idx').on(t.reelId, t.createdAt),
+    index('product_reel_watch_events_user_created_idx').on(t.userId, t.createdAt),
+    check('product_reel_watch_events_duration_check', sql`${t.watchDurationMs} >= 0 AND ${t.watchDurationMs} <= 60000`),
+  ],
+);
+
+export const productReelComments = pgTable(
+  'product_reel_comments',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    reelId: uuid('reel_id').notNull().references(() => productReels.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    parentCommentId: uuid('parent_comment_id').references((): AnyPgColumn => productReelComments.id, { onDelete: 'cascade' }),
+    body: varchar('body', { length: 500 }).notNull(),
+    status: varchar('status', { length: 16 }).notNull().default('published'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('product_reel_comments_reel_created_idx').on(t.reelId, t.createdAt),
+    index('product_reel_comments_user_created_idx').on(t.userId, t.createdAt),
+    check('product_reel_comments_status_check', sql`${t.status} IN ('published', 'removed')`),
+  ],
+);
+
+export const productReelCommentLikes = pgTable(
+  'product_reel_comment_likes',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    commentId: uuid('comment_id').notNull().references(() => productReelComments.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('product_reel_comment_likes_comment_user_unique').on(t.commentId, t.userId),
+    index('product_reel_comment_likes_user_created_idx').on(t.userId, t.createdAt),
+  ],
+);
+
+export const userFollows = pgTable(
+  'user_follows',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    followerId: uuid('follower_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    followingId: uuid('following_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('user_follows_pair_unique').on(t.followerId, t.followingId),
+    index('user_follows_following_created_idx').on(t.followingId, t.createdAt),
+    index('user_follows_follower_created_idx').on(t.followerId, t.createdAt),
+    check('user_follows_no_self_check', sql`${t.followerId} <> ${t.followingId}`),
+  ],
+);
