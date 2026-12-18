@@ -6,10 +6,11 @@ import { notFound } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
 
 import { db } from '@/db';
-import { authUsers, favorites, listings, messageConversations, sellerReviews, sellerVerifications, users } from '@/db/schema';
+import { authUsers, favorites, listings, messageConversations, sellerReviews, sellerVerifications, userFollows, users } from '@/db/schema';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
 import { ListingCard } from '@/components/browse/listing-card';
 import { SellerReviewForm } from '@/components/sellers/seller-review-form';
+import { SellerFollowButton } from '@/components/sellers/seller-follow-button';
 import { Link } from '@/i18n/navigation';
 
 type Props = { params: Promise<{ username: string; locale: string }> };
@@ -108,6 +109,23 @@ export default async function SellerProfilePage({ params }: Props) {
       : Promise.resolve([]),
   ]);
 
+  const [followerCountRows, viewerFollowRows] = await Promise.all([
+    db.select({ count: sql<number>`count(*)::int` })
+      .from(userFollows)
+      .where(eq(userFollows.followingId, seller.id)),
+    viewer && viewer.id !== seller.id
+      ? db.select({ id: userFollows.id })
+          .from(userFollows)
+          .where(and(
+            eq(userFollows.followerId, viewer.id),
+            eq(userFollows.followingId, seller.id),
+          ))
+          .limit(1)
+      : Promise.resolve([]),
+  ]);
+  const followerCount = Number(followerCountRows[0]?.count ?? 0);
+  const isFollowingSeller = viewerFollowRows.length > 0;
+
   const favoriteIds = favoriteRows.map((row) => row.listingId);
   const reviewedIds = new Set(reviewedRows.map((row) => row.listingId));
   const canReview = reviewableRows.filter((row) => !reviewedIds.has(row.listingId));
@@ -159,9 +177,20 @@ export default async function SellerProfilePage({ params }: Props) {
               <div className="rounded-xl border border-white/10 bg-white/10 p-3 backdrop-blur-md"><p className="text-xl font-black text-lime sm:text-2xl">{average.toFixed(1)}<span className="ml-0.5 text-[10px] text-amber-300">★</span></p><p className="mt-1 text-[9px] font-semibold text-white/65">{reviewCount} {locale === 'sw' ? 'tathmini' : 'reviews'}</p></div>
             </div>
           </div>
-          <div className="relative mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-4">
+          <div className="relative mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4">
             <p className="text-[10px] leading-5 text-white/55">{locale === 'sw' ? 'Wasifu wa muuzaji katika soko la wanachuo.' : 'Seller profile in the student marketplace.'}</p>
-            <Link className="rounded-full border border-lime/20 bg-lime/10 px-3 py-2 text-[10px] font-bold text-lime" href="/trust">{locale === 'sw' ? 'Kuhusu Verified Sellers' : 'About verified sellers'}</Link>
+            <div className="flex flex-wrap items-center gap-2">
+              {viewer?.id !== seller.id && (
+                <SellerFollowButton
+                  username={seller.username}
+                  initialFollowing={isFollowingSeller}
+                  initialFollowerCount={followerCount}
+                  canFollow={Boolean(viewer)}
+                  locale={locale}
+                />
+              )}
+              <Link className="rounded-full border border-lime/20 bg-lime/10 px-3 py-2 text-[10px] font-bold text-lime" href="/trust">{locale === 'sw' ? 'Kuhusu Verified Sellers' : 'About verified sellers'}</Link>
+            </div>
           </div>
         </header>
 

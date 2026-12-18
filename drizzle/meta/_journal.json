@@ -208,14 +208,56 @@
     {
       "idx": 29,
       "version": "7",
-      "when": 1797539400000,
-      "tag": "0035_cash_referrals",
+      "when": 1796981600000,
+      "tag": "0029_chuo_intelligence_usage",
       "breakpoints": true
     },
     {
       "idx": 30,
       "version": "7",
-      "when": 1797539400001,
+      "when": 1797190200000,
+      "tag": "0030_product_reels",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1797190600000,
+      "tag": "0031_reel_engagement",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797198600000,
+      "tag": "0032_reel_comment_interactions",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1797206400000,
+      "tag": "0033_reel_watch_signals",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797207000000,
+      "tag": "0034_reel_not_interested",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1797537358969,
+      "tag": "0035_cash_referrals",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797537600000,
       "tag": "0036_cash_referral_controls",
       "breakpoints": true
     }

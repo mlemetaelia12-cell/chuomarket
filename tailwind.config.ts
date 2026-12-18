@@ -2,6 +2,8 @@ import type { Config } from 'tailwindcss';
 
 const config: Config = {
   content: ['./src/**/*.{js,ts,jsx,tsx,mdx}'],
+  // Follow the app's AppearanceProvider data-theme attribute instead of OS-only dark mode.
+  darkMode: ['selector', '[data-theme="dark"]'],
 
   theme: {
     extend: {
