@@ -14,9 +14,14 @@ export default async function ReelsPage({ params, searchParams }: ReelsPageProps
   // path. A Shorts feed is public; an unavailable optional viewer session must
   // never prevent the route from rendering. Write APIs still enforce auth.
   let canUpload = false;
+  let viewerName: string | null = null;
+  let viewerAvatarUrl: string | null = null;
   try {
     const { requireMarketplaceUser } = await import('@/lib/marketplace-user');
-    canUpload = Boolean(await requireMarketplaceUser());
+    const viewer = await requireMarketplaceUser();
+    canUpload = Boolean(viewer);
+    viewerName = viewer?.username ?? null;
+    viewerAvatarUrl = viewer?.profileImageUrl ?? null;
   } catch (error) {
     console.error('Shorts page could not resolve the optional viewer session.', error);
   }
@@ -27,6 +32,8 @@ export default async function ReelsPage({ params, searchParams }: ReelsPageProps
         canUpload={canUpload}
         initialReelId={query.reel ?? null}
         locale={locale}
+        viewerAvatarUrl={viewerAvatarUrl}
+        viewerName={viewerName}
       />
     </main>
   );

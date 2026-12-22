@@ -1,4 +1,3 @@
-
 import { and, desc, eq, gt, lte } from 'drizzle-orm';
 import { redirect } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
@@ -267,9 +266,9 @@ export default async function PlansPage({
         )}
 
         {/* Plans */}
-        <section className="space-y-5">
+        <section className="space-y-6">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-violet">
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-brand-700">
               {isSwahili ? 'CHAGUA MPANGO WAKO' : 'CHOOSE YOUR PLAN'}
             </p>
 
@@ -279,7 +278,7 @@ export default async function PlansPage({
                 : 'Seller membership options'}
             </h2>
 
-            <p className="mt-2 text-sm leading-6 text-slate-500">
+            <p className="mt-2 text-sm leading-6 text-ink-muted">
               {isSwahili
                 ? 'Chagua muda na uwezo unaolingana na mahitaji yako.'
                 : 'Choose a duration and listing capacity that fits your needs.'}
@@ -287,99 +286,79 @@ export default async function PlansPage({
           </div>
 
           {availablePlans.length > 0 ? (
-            <div className="grid items-stretch gap-3 md:grid-cols-2 xl:grid-cols-3">
-              {availablePlans.map((plan, index) => {
-                const isBusiness = plan.businessBadge;
-                const isUnlimited = plan.listingLimit === null;
-                const cardTones = [
-                  { surface: 'border-cyan-200 bg-gradient-to-br from-cyan-50 to-white text-slate-950', icon: 'bg-cyan-100 text-cyan-800', price: 'text-cyan-800', divider: 'bg-cyan-200', check: 'bg-cyan-100 text-cyan-800' },
-                  { surface: 'border-violet-200 bg-gradient-to-br from-violet-50 to-white text-slate-950', icon: 'bg-violet-100 text-violet-800', price: 'text-violet-800', divider: 'bg-violet-200', check: 'bg-violet-100 text-violet-800' },
-                  { surface: 'border-emerald-200 bg-gradient-to-br from-emerald-50 to-white text-slate-950', icon: 'bg-emerald-100 text-emerald-800', price: 'text-emerald-800', divider: 'bg-emerald-200', check: 'bg-emerald-100 text-emerald-800' },
-                  { surface: 'border-amber-200 bg-gradient-to-br from-amber-50 to-white text-slate-950', icon: 'bg-amber-100 text-amber-900', price: 'text-amber-900', divider: 'bg-amber-200', check: 'bg-amber-100 text-amber-900' },
-                  { surface: 'border-pink-200 bg-gradient-to-br from-pink-50 to-white text-slate-950', icon: 'bg-pink-100 text-pink-800', price: 'text-pink-800', divider: 'bg-pink-200', check: 'bg-pink-100 text-pink-800' },
-                  { surface: 'border-sky-200 bg-gradient-to-br from-sky-50 to-white text-slate-950', icon: 'bg-sky-100 text-sky-800', price: 'text-sky-800', divider: 'bg-sky-200', check: 'bg-sky-100 text-sky-800' },
-                  { surface: 'border-fuchsia-200 bg-gradient-to-br from-fuchsia-50 to-white text-slate-950', icon: 'bg-fuchsia-100 text-fuchsia-800', price: 'text-fuchsia-800', divider: 'bg-fuchsia-200', check: 'bg-fuchsia-100 text-fuchsia-800' },
-                  { surface: 'border-orange-200 bg-gradient-to-br from-orange-50 to-white text-slate-950', icon: 'bg-orange-100 text-orange-800', price: 'text-orange-800', divider: 'bg-orange-200', check: 'bg-orange-100 text-orange-800' },
-                  { surface: 'border-teal-200 bg-gradient-to-br from-teal-50 to-white text-slate-950', icon: 'bg-teal-100 text-teal-800', price: 'text-teal-800', divider: 'bg-teal-200', check: 'bg-teal-100 text-teal-800' },
-                  { surface: 'border-yellow-200 bg-gradient-to-br from-yellow-50 to-white text-slate-950', icon: 'bg-yellow-100 text-yellow-900', price: 'text-yellow-900', divider: 'bg-yellow-200', check: 'bg-yellow-100 text-yellow-900' },
-                ] as const;
-                const tone = cardTones[index % cardTones.length];
+            <>
+              <div className="grid grid-cols-1 gap-6 md:grid-cols-3 max-w-6xl mx-auto">
+                {availablePlans.map((plan) => {
+                  const isBusiness = plan.businessBadge;
+                  const isBestValue = plan.code === 'semester';
+                  const isUnlimited = plan.listingLimit === null;
 
-                return (
-                  <article
-                    className={`relative flex flex-col overflow-hidden rounded-2xl border p-4 shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-xl sm:p-5 ${
-                      isBusiness
-                        ? 'border-white/15 bg-gradient-to-br from-[#111A3D] via-violet-950 to-rose-950 text-white'
-                        : tone.surface
-                    }`}
-                    key={plan.id}
-                  >
-                    {isBusiness && (
-                      <>
-                        <div className="pointer-events-none absolute -right-16 -top-16 size-48 rounded-full bg-pink-400/25 blur-3xl" />
-
-                        <div className="absolute right-5 top-5 rounded-full border border-lime/20 bg-amber-300/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-amber-200">
-                          {isSwahili ? 'Beji ya biashara' : 'Business seller badge'}
-                        </div>
-                      </>
-                    )}
-
-                    <div className="relative">
-                      <div className={`flex size-12 items-center justify-center rounded-2xl ${
+                  return (
+                    <article
+                      className={`relative flex h-full flex-col rounded-[24px] border bg-white p-5 shadow-card transition duration-200 hover:-translate-y-1 hover:shadow-card-hover sm:p-6 ${
                         isBusiness
-                          ? 'bg-white/10 text-lime'
-                          : tone.icon
-                      }`}>
-                        {isBusiness ? (
-                          <Crown className="size-6" />
-                        ) : (
-                          <Sparkles className="size-6" />
+                          ? 'border-brand-700 ring-2 ring-brand-700/15'
+                          : 'border-divider'
+                      }`}
+                      key={plan.id}
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <span
+                          className={`flex size-12 shrink-0 items-center justify-center rounded-2xl ${
+                            isBusiness
+                              ? 'bg-brand-700 text-white'
+                              : 'bg-brand-100 text-brand-700'
+                          }`}
+                        >
+                          {isBusiness ? (
+                            <Crown className="size-6" />
+                          ) : (
+                            <Sparkles className="size-6" />
+                          )}
+                        </span>
+
+                        {isBestValue && (
+                          <span className="whitespace-nowrap rounded-full bg-brand-700 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-white">
+                            {isSwahili ? 'THAMANI BORA' : 'BEST VALUE'}
+                          </span>
+                        )}
+
+                        {isBusiness && (
+                          <span className="whitespace-nowrap rounded-full border border-brand-700/20 bg-brand-100 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-brand-800">
+                            {isSwahili ? 'BEJI YA BIASHARA' : 'BUSINESS SELLER BADGE'}
+                          </span>
                         )}
                       </div>
 
-                      <h3 className="mt-4 text-lg font-extrabold">
+                      <h3 className="mt-4 text-lg font-extrabold text-ink">
                         {plan.name}
                       </h3>
 
-                      <p className={`mt-2 text-xs font-medium ${
-                        isBusiness ? 'text-white/55' : 'text-slate-500'
-                      }`}>
+                      <p className="mt-2 text-xs font-medium text-ink-muted">
                         {t('duration', {
                           days: plan.durationDays,
                         })}
                       </p>
 
                       <div className="mt-4 flex items-baseline gap-1">
-                        <span className={`text-sm font-bold ${
-                          isBusiness ? 'text-white/55' : 'text-slate-400'
-                        }`}>
+                        <span className="text-sm font-bold text-ink-subtle">
                           TSh
                         </span>
 
-                        <span className={`text-2xl font-black tracking-tight sm:text-3xl ${
-                          isBusiness ? 'text-lime' : tone.price
-                        }`}>
+                        <span className="text-3xl font-black tracking-tight text-ink">
                           {plan.priceTsh.toLocaleString('en-TZ')}
                         </span>
                       </div>
 
-                      <div className={`my-4 h-px ${
-                        isBusiness ? 'bg-white/10' : tone.divider
-                      }`} />
+                      <div className="my-5 h-px bg-divider" />
 
                       <ul className="space-y-2.5">
                         <li className="flex items-start gap-3">
-                          <span className={`mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full ${
-                            isBusiness
-                              ? 'bg-lime text-brand-950'
-                              : tone.check
-                          }`}>
+                          <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-brand-100 text-brand-700">
                             <Check className="size-3.5" strokeWidth={3} />
                           </span>
 
-                          <span className={`text-sm leading-6 ${
-                            isBusiness ? 'text-white/85' : 'text-slate-700'
-                          }`}>
+                          <span className="text-sm leading-6 text-ink-secondary">
                             {isUnlimited ? (
                               <span className="inline-flex items-center gap-1.5 font-semibold">
                                 <Infinity className="size-4" />
@@ -394,17 +373,11 @@ export default async function PlansPage({
                         </li>
 
                         <li className="flex items-start gap-3">
-                          <span className={`mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full ${
-                            isBusiness
-                              ? 'bg-lime text-brand-950'
-                              : 'bg-violet/10 text-violet'
-                          }`}>
+                          <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-brand-100 text-brand-700">
                             <Check className="size-3.5" strokeWidth={3} />
                           </span>
 
-                          <span className={`text-sm leading-6 ${
-                            isBusiness ? 'text-white/85' : 'text-slate-700'
-                          }`}>
+                          <span className="text-sm leading-6 text-ink-secondary">
                             {isSwahili
                               ? 'Tangazo moja la bure linahesabiwa ndani ya kikomo cha mpango.'
                               : 'Your free lifetime listing counts toward this plan’s listing limit.'}
@@ -413,10 +386,11 @@ export default async function PlansPage({
 
                         {plan.businessBadge && (
                           <li className="flex items-start gap-3">
-                            <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-lime text-brand-950">
+                            <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-brand-100 text-brand-700">
                               <Check className="size-3.5" strokeWidth={3} />
                             </span>
-                            <span className="text-sm leading-6 text-white/85">
+
+                            <span className="text-sm font-semibold leading-6 text-ink-secondary">
                               {t('businessBadge')}
                             </span>
                           </li>
@@ -424,29 +398,55 @@ export default async function PlansPage({
 
                         {plan.priorityPlacement && (
                           <li className="flex items-start gap-3">
-                            <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-lime text-brand-950">
+                            <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-brand-100 text-brand-700">
                               <Check className="size-3.5" strokeWidth={3} />
                             </span>
-                            <span className="text-sm leading-6 text-white/85">
+
+                            <span className="text-sm font-semibold leading-6 text-ink-secondary">
                               {t('priorityPlacement')}
                             </span>
                           </li>
                         )}
                       </ul>
-                    </div>
 
-                    <div className="relative mt-auto pt-5">
-                      <PlanCheckout
-                        planCode={plan.code}
-                        listingId={listingId}
-                        planName={plan.name}
-                        priceTsh={plan.priceTsh}
-                      />
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
+                      <div className="mt-auto pt-6">
+                        <PlanCheckout
+                          planCode={plan.code}
+                          listingId={listingId}
+                          planName={plan.name}
+                          priceTsh={plan.priceTsh}
+                        />
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+
+              {/* Unified trust strip — one for all three plans */}
+              <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-2xl border border-divider bg-white px-5 py-4 text-center shadow-card">
+                <span aria-hidden="true" className="text-base leading-none">
+                  🔒
+                </span>
+
+                <p className="text-xs font-semibold leading-6 text-ink-muted sm:text-sm">
+                  <span className="font-bold text-ink">
+                    {isSwahili
+                      ? 'Malipo yanayothibitishwa na seva'
+                      : 'Server-side verified payments'}
+                  </span>
+
+                  <span aria-hidden="true" className="mx-2 text-slate-300">
+                    •
+                  </span>
+
+                  <span>
+                    {isSwahili
+                      ? 'Inasaidia M-Pesa, Mixx by Yas, Airtel Money na Kadi'
+                      : 'Supports M-Pesa, Mixx by Yas, Airtel Money & Cards'}
+                  </span>
+                </p>
+              </div>
+            </>
           ) : (
             <div className="rounded-[26px] border border-divider bg-white p-6 text-sm text-slate-500 shadow-card">
               {t('noPlans')}

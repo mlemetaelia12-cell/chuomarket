@@ -35,30 +35,32 @@ export function WhatsAppProfileForm({ initialValue }: { initialValue: string }) 
   }
 
   return (
-    <form className="mt-4 space-y-3" onSubmit={(event) => void submit(event)}>
-      <label className="block space-y-2 text-sm font-medium text-ink">
-        {t('whatsapp')}
-        <input
-          autoComplete="tel"
-          className="w-full rounded-xl border border-divider bg-canvas px-4 py-3 text-sm text-ink outline-none transition placeholder:text-slate-400 focus:border-brand-600 focus:bg-white focus:ring-2 focus:ring-brand-600/10"
-          maxLength={20}
-          onChange={(event) => setValue(event.target.value)}
-          placeholder="+2557XXXXXXXX"
-          required
-          value={value}
-        />
-      </label>
-      <button
-        className="min-h-10 rounded-full bg-brand-700 px-5 py-2 text-sm font-bold text-white transition hover:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-60"
-        disabled={busy}
-        type="submit"
-      >
-        {busy ? t('working') : t('saveWhatsapp')}
-      </button>
+    <form className="mt-3" onSubmit={(event) => void submit(event)}>
+      <div className="flex items-end gap-2">
+        <label className="min-w-0 flex-1 space-y-1.5 text-[11px] font-bold text-ink-secondary">
+          {t('whatsapp')}
+          <input
+            autoComplete="tel"
+            className="min-h-10 w-full rounded-lg border border-divider bg-white px-3 text-sm font-medium text-ink outline-none transition placeholder:text-ink-subtle focus:border-brand-600 focus:ring-2 focus:ring-brand-600/10"
+            maxLength={20}
+            onChange={(event) => setValue(event.target.value)}
+            placeholder="+2557XXXXXXXX"
+            required
+            value={value}
+          />
+        </label>
+        <button
+          className="inline-flex h-10 shrink-0 items-center justify-center rounded-lg bg-brand-700 px-4 text-xs font-extrabold text-white transition hover:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-60"
+          disabled={busy}
+          type="submit"
+        >
+          {busy ? t('working') : t('saveWhatsapp')}
+        </button>
+      </div>
       {message && (
         <p
           aria-live="polite"
-          className={`text-xs ${failed ? 'text-rose-700' : 'text-emerald-700'}`}
+          className={`mt-2 text-[11px] font-semibold ${failed ? 'text-rose-700' : 'text-brand-700'}`}
         >
           {message}
         </p>

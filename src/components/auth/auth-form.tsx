@@ -50,6 +50,7 @@ export function AuthForm({ mode }: AuthFormProps) {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [busyKind, setBusyKind] = useState<'password' | 'google' | null>(null);
   const [motionState, setMotionState] = useState<MotionState>('idle');
   const [statusMessage, setStatusMessage] = useState('');
@@ -148,6 +149,13 @@ export function AuthForm({ mode }: AuthFormProps) {
       return;
     }
 
+    if (isSignup && !acceptedTerms) {
+      fail(isSwahili
+        ? 'Kubali Masharti ya Huduma na Sera ya Faragha ili kuendelea.'
+        : 'Please accept the Terms of Service and Privacy Policy to continue.');
+      return;
+    }
+
     setBusy(true);
     setBusyKind('password');
     setMotionState('launching');
@@ -184,6 +192,20 @@ export function AuthForm({ mode }: AuthFormProps) {
           fail(isSwahili
             ? 'Akaunti imetengenezwa lakini chuo hakijahifadhiwa. Ingia tena au wasiliana na msaada.'
             : 'Your account was created, but your university could not be saved. Please sign in again or contact support.');
+          return;
+        }
+
+        // The Terms & Privacy agreement is captured at sign-up now that the
+        // blocking splash gate is gone.
+        const acceptance = await fetch('/api/legal/acceptance', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ termsAccepted: true, privacyAccepted: true }),
+        });
+        if (!acceptance.ok) {
+          fail(isSwahili
+            ? 'Akaunti imetengenezwa lakini makubaliano hayakuhifadhiwa. Ingia tena au wasiliana na msaada.'
+            : 'Your account was created, but the agreement could not be saved. Please sign in again or contact support.');
           return;
         }
       }
@@ -500,6 +522,28 @@ export function AuthForm({ mode }: AuthFormProps) {
                 <CheckCircle2 className="size-4 shrink-0" />
                 {statusMessage}
               </div>
+            )}
+
+            {isSignup && (
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-2xl border border-slate-200 bg-slate-50 p-3">
+                <input
+                  checked={acceptedTerms}
+                  className="mt-0.5 size-4 shrink-0 accent-emerald-600"
+                  onChange={(event) => setAcceptedTerms(event.target.checked)}
+                  type="checkbox"
+                />
+                <span className="text-[11px] leading-5 text-slate-600">
+                  {isSwahili ? 'Nimesoma na nakubali ' : 'I have read and agree to the '}
+                  <Link className="font-extrabold text-brand-800 underline" href="/terms">
+                    {isSwahili ? 'Masharti ya Huduma' : 'Terms of Service'}
+                  </Link>
+                  {isSwahili ? ' na ' : ' and '}
+                  <Link className="font-extrabold text-brand-800 underline" href="/privacy">
+                    {isSwahili ? 'Sera ya Faragha' : 'Privacy Policy'}
+                  </Link>
+                  .
+                </span>
+              </label>
             )}
 
             <button

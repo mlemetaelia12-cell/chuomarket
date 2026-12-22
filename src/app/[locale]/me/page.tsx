@@ -2,7 +2,17 @@ import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import Image from 'next/image';
 import { redirect } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
-import { ArrowRight, Bell, CreditCard, GraduationCap, MessageCircle, ShieldCheck, Trash2, UserRound } from 'lucide-react';
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Bell,
+  CreditCard,
+  GraduationCap,
+  ShieldCheck,
+  Sparkles,
+  Trash2,
+  UserRound,
+} from 'lucide-react';
 import { universities } from '@/data/universities';
 
 import { getSession } from '@/lib/session';
@@ -13,7 +23,13 @@ import { GrowthPanel } from '@/components/growth/growth-panel';
 import { PushNotificationSettings } from '@/components/notifications/push-notification-settings';
 
 import { db } from '@/db';
-import { listings, sellerReviews, sellerVerifications, userNotifications, users } from '@/db/schema';
+import {
+  listings,
+  sellerReviews,
+  sellerVerifications,
+  userNotifications,
+  users,
+} from '@/db/schema';
 import { requireMarketplaceUser } from '@/lib/marketplace-user';
 import { Link } from '@/i18n/navigation';
 
@@ -55,19 +71,24 @@ export default async function ProfilePage() {
 
     db.query.sellerVerifications.findFirst({ where: eq(sellerVerifications.userId, user.id) }),
 
-    db.select({
-      averageRating: sql<number>`coalesce(avg(${sellerReviews.rating}), 0)::float`,
-      reviewCount: sql<number>`count(*)::int`,
-    }).from(sellerReviews).where(eq(sellerReviews.sellerId, user.id)),
+    db
+      .select({
+        averageRating: sql<number>`coalesce(avg(${sellerReviews.rating}), 0)::float`,
+        reviewCount: sql<number>`count(*)::int`,
+      })
+      .from(sellerReviews)
+      .where(eq(sellerReviews.sellerId, user.id)),
 
-    db.select({
-      id: sellerReviews.id,
-      rating: sellerReviews.rating,
-      comment: sellerReviews.comment,
-      createdAt: sellerReviews.createdAt,
-      reviewerUsername: users.username,
-      listingTitle: listings.title,
-    }).from(sellerReviews)
+    db
+      .select({
+        id: sellerReviews.id,
+        rating: sellerReviews.rating,
+        comment: sellerReviews.comment,
+        createdAt: sellerReviews.createdAt,
+        reviewerUsername: users.username,
+        listingTitle: listings.title,
+      })
+      .from(sellerReviews)
       .innerJoin(users, eq(sellerReviews.reviewerId, users.id))
       .innerJoin(listings, eq(sellerReviews.listingId, listings.id))
       .where(eq(sellerReviews.sellerId, user.id))
@@ -75,236 +96,446 @@ export default async function ProfilePage() {
       .limit(8),
   ]);
 
+  const sw = locale === 'sw';
   const username = session.user.username ?? user.username;
   const displayName = session.user.name || username;
   const whatsapp = session.user.whatsapp ?? user.whatsapp ?? '';
   const university = universities.find((item) => item.id === user.universityId);
+  const universityLine = university
+    ? `${university.acronym} • ${university.name}`
+    : sw
+      ? 'Chuo hakijachaguliwa'
+      : 'No university selected';
+
+  const sectionLinks = [
+    { href: '#account', label: sw ? 'Akaunti na Mawasiliano' : 'Account & Contact' },
+    { href: '#trust', label: sw ? 'Uaminifu wa Muuzaji' : 'Seller Trust' },
+    { href: '#points', label: sw ? 'Pointi na Zawadi' : 'Points & Rewards' },
+    { href: '#security', label: sw ? 'Usalama wa Akaunti' : 'Account Security' },
+  ];
 
   return (
     <main className="min-h-screen bg-canvas px-4 pb-28 pt-6 text-ink sm:px-6 sm:pt-9">
-      <div className="mx-auto max-w-4xl space-y-6">
-        {/* Profile header */}
-        <header className="relative isolate overflow-hidden rounded-[26px] bg-cinematic-gradient p-5 text-white shadow-cinematic sm:p-7">
-          <div className="pointer-events-none absolute -right-16 -top-20 -z-10 size-64 rounded-full bg-violet/35 blur-3xl" />
-          <div className="pointer-events-none absolute -bottom-20 left-1/3 -z-10 size-56 rounded-full bg-lime/10 blur-3xl" />
-
-          <div className="relative flex flex-wrap items-center gap-5">
-            <div className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/15 bg-white/10 text-2xl font-black text-lime shadow-lg sm:size-16">
-              {user.profileImageUrl
-                ? <Image alt={locale === 'sw' ? 'Picha yako ya profaili' : 'Your profile picture'} className="size-full object-cover" height={64} src={user.profileImageUrl} unoptimized width={64} />
-                : username.charAt(0).toUpperCase()}
-            </div>
-
-            <div className="min-w-0 flex-1">
-              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-lime">
-                {t('profileEyebrow')}
-              </p>
-
-              <h1 className="mt-2 break-words text-2xl font-black tracking-tight text-white sm:text-3xl">
-                {displayName}
-              </h1>
-
-              <p className="mt-1 text-xs font-medium text-white/60">@{username}</p>
-            </div>
-
-            <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-2 text-[10px] font-bold text-white/80">
-              <ShieldCheck className="size-4 text-lime" />
-              CHUOBASKET™
-            </span>
-          </div>
-        </header>
-
-        <ProfilePictureForm initialImageUrl={user.profileImageUrl ?? null} username={username} />
-
-        {/* Account information */}
-        <section className="overflow-hidden rounded-[24px] border border-divider bg-white shadow-sm">
-          <div className="flex items-center gap-3 border-b border-divider bg-slate-50/70 p-4 sm:p-5">
-            <span className="flex size-10 items-center justify-center rounded-xl bg-violet/10 text-violet">
-              <UserRound className="size-5" />
-            </span>
-
-            <div>
-              <h2 className="text-base font-extrabold text-ink">{t('profileEyebrow')}</h2>
-              <p className="mt-1 text-xs text-slate-500">
-                {locale === 'sw' ? 'Taarifa za akaunti yako' : 'Your account information'}
-              </p>
-            </div>
-          </div>
-
-          <div className="grid gap-2 p-3 sm:grid-cols-2 sm:p-4">
-            <div className="rounded-xl bg-slate-50 p-3">
-              <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">{t('username')}</p>
-              <p className="mt-1 break-all text-xs font-extrabold text-ink">@{username}</p>
-            </div>
-            <div className="rounded-xl bg-slate-50 p-3">
-              <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">{t('role')}</p>
-              <p className="mt-1 text-xs font-extrabold capitalize text-ink">{session.user.role ?? 'user'}</p>
-            </div>
-            <div className="rounded-xl bg-slate-50 p-3">
-              <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">{locale === 'sw' ? 'Chuo' : 'University'}</p>
-              <p className="mt-1 flex items-center gap-1.5 text-xs font-extrabold text-ink"><GraduationCap className="size-3.5 text-brand-700" />{university?.acronym ?? (locale === 'sw' ? 'Hakijachaguliwa' : 'Not selected')}</p>
-              {university && <p className="mt-1 truncate text-[10px] text-slate-500">{university.name}</p>}
-            </div>
-            <div className="rounded-xl bg-slate-50 p-3">
-              <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">{t('language')}</p>
-              <p className="mt-1 text-xs font-extrabold text-ink">{session.user.language ?? user.language ?? locale}</p>
-            </div>
-          </div>
-        </section>
-
-        {/* My Seller Trust */}
-        <section className="overflow-hidden rounded-[24px] border border-divider bg-white shadow-sm">
-          <div className="flex items-center justify-between gap-3 border-b border-divider bg-slate-50/70 p-4 sm:p-5">
+      <div className="mx-auto flex max-w-6xl flex-col gap-6 lg:flex-row lg:items-start">
+        {/* Sticky sidebar profile card + section navigation */}
+        <aside className="shrink-0 space-y-3 lg:sticky lg:top-24 lg:w-[280px]">
+          <div className="rounded-2xl border border-divider bg-white p-4 shadow-card">
             <div className="flex items-center gap-3">
-              <span className="flex size-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700"><ShieldCheck className="size-5" /></span>
-              <div>
-                <h2 className="text-base font-extrabold text-ink">{locale === 'sw' ? 'Uaminifu wa Muuzaji' : 'My Seller Trust'}</h2>
-                <p className="mt-1 text-xs text-slate-500">{locale === 'sw' ? 'Uthibitisho na tathmini ulizopokea' : 'Your verification and received reviews'}</p>
-              </div>
-            </div>
-            <Link className="shrink-0 text-[10px] font-extrabold text-brand-700 hover:underline" href={`/seller/${user.username}`}>{locale === 'sw' ? 'Wasifu wa umma' : 'Public profile'} <ArrowRight className="inline size-3" /></Link>
-          </div>
-          <div className="grid gap-3 p-4 sm:grid-cols-2">
-            <div className="rounded-xl border border-divider bg-slate-50 p-3">
-              <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">{locale === 'sw' ? 'Hali ya uthibitisho' : 'Verification status'}</p>
-              <p className="mt-2 inline-flex items-center gap-2 text-sm font-black capitalize text-ink">
-                <span className={`size-2 rounded-full ${verification?.status === 'verified' ? 'bg-emerald-500' : verification?.status === 'pending' ? 'bg-amber-500' : verification?.status === 'rejected' ? 'bg-rose-500' : 'bg-slate-300'}`} />
-                {verification?.status === 'verified' ? (locale === 'sw' ? 'Imethibitishwa' : 'Verified') : verification?.status === 'pending' ? (locale === 'sw' ? 'Inasubiri ukaguzi' : 'Pending review') : verification?.status === 'rejected' ? (locale === 'sw' ? 'Imekataliwa' : 'Rejected') : (locale === 'sw' ? 'Bado hujaomba' : 'Not requested')}
-              </p>
-              {verification && <p className="mt-2 text-[10px] text-slate-500">{locale === 'sw' ? 'Uliomba: ' : 'Submitted: '}{new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(verification.createdAt)}</p>}
-              {verification?.reviewedAt && <p className="mt-1 text-[10px] text-slate-500">{locale === 'sw' ? 'Ilipitiwa: ' : 'Reviewed: '}{new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(verification.reviewedAt)}</p>}
-              {verification?.reviewerNote && <p className="mt-3 rounded-lg border border-blue-100 bg-blue-50 p-2 text-xs leading-5 text-blue-950"><strong>{locale === 'sw' ? 'Ujumbe wa admin: ' : 'Admin response: '}</strong>{verification.reviewerNote}</p>}
-              {!verification && <Link href="/trust" className="mt-3 inline-flex rounded-lg bg-brand-700 px-3 py-2 text-[10px] font-bold text-white">{locale === 'sw' ? 'Omba uthibitisho' : 'Request verification'}</Link>}
-            </div>
-            <div className="rounded-xl border border-divider bg-slate-50 p-3">
-              <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">{locale === 'sw' ? 'Ukadiriaji wako' : 'Your seller rating'}</p>
-              <p className="mt-2 text-2xl font-black text-ink">{Number(reviewSummary[0]?.averageRating ?? 0).toFixed(1)} <span className="text-amber-500">★</span></p>
-              <p className="text-[10px] text-slate-500">{Number(reviewSummary[0]?.reviewCount ?? 0)} {locale === 'sw' ? 'tathmini zimepokelewa' : 'reviews received'}</p>
-            </div>
-          </div>
-          <div className="border-t border-divider p-4">
-            <h3 className="text-xs font-extrabold text-ink">{locale === 'sw' ? 'Tathmini ulizopokea' : 'Reviews you received'}</h3>
-            {receivedReviews.length ? <div className="mt-3 space-y-2">{receivedReviews.map((review) => (
-              <article className="rounded-xl border border-divider bg-white p-3" key={review.id}>
-                <div className="flex items-center justify-between gap-2"><p className="text-xs font-bold text-ink">@{review.reviewerUsername}</p><span className="text-xs font-black text-amber-600">{'★'.repeat(review.rating)}<span className="text-slate-200">{'★'.repeat(5-review.rating)}</span></span></div>
-                <p className="mt-1 text-[10px] text-slate-400">{review.listingTitle} · {new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(review.createdAt)}</p>
-                {review.comment && <p className="mt-2 text-xs leading-5 text-slate-600">{review.comment}</p>}
-              </article>
-            ))}</div> : <p className="mt-3 rounded-xl bg-slate-50 p-4 text-center text-xs text-slate-500">{locale === 'sw' ? 'Bado hujapokea tathmini za muuzaji.' : 'You have not received any seller reviews yet.'}</p>}
-          </div>
-        </section>
-
-        <PushNotificationSettings />
-
-        {/* WhatsApp profile */}
-        <section className="rounded-[24px] border border-divider bg-white p-4 shadow-sm sm:p-5">
-          <div className="mb-4 flex items-center gap-3">
-            <span className="flex size-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
-              <MessageCircle className="size-5" />
-            </span>
-
-            <div>
-              <h2 className="text-base font-extrabold text-ink">{t('whatsapp')}</h2>
-              <p className="mt-1 text-xs text-slate-500">
-                {locale === 'sw'
-                  ? 'Namba inayotumiwa na wanunuzi kuwasiliana nawe'
-                  : 'The number buyers use to contact you'}
-              </p>
-            </div>
-          </div>
-
-          <WhatsAppProfileForm initialValue={whatsapp} />
-        </section>
-
-        {/* Notifications */}
-        {reminders.length > 0 && (
-          <section
-            aria-label={locale === 'sw' ? 'Vikumbusho' : 'Notifications'}
-            className="rounded-[26px] border border-amber-200 bg-amber-50 p-5 sm:p-6"
-          >
-            <div className="flex items-center gap-3">
-              <span className="flex size-10 items-center justify-center rounded-xl bg-amber-100 text-amber-800">
-                <Bell className="size-5" />
+              <span className="relative flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-full border border-divider bg-brand-100 text-xl font-black text-brand-700">
+                {user.profileImageUrl ? (
+                  <Image
+                    alt={sw ? 'Picha yako ya profaili' : 'Your profile picture'}
+                    className="size-full object-cover"
+                    height={64}
+                    src={user.profileImageUrl}
+                    unoptimized
+                    width={64}
+                  />
+                ) : (
+                  username.charAt(0).toUpperCase()
+                )}
               </span>
+              <div className="min-w-0">
+                <h1 className="truncate text-base font-black tracking-tight text-ink">
+                  {displayName}
+                </h1>
+                <p className="truncate text-xs font-semibold text-ink-muted">@{username}</p>
+              </div>
+            </div>
 
-              <div>
-                <h2 className="text-base font-extrabold text-amber-950">
-                  {locale === 'sw' ? 'Vikumbusho' : 'Notifications'}
+            <span className="mt-3 inline-flex items-center rounded-full bg-brand-100 px-2.5 py-1 text-[10px] font-extrabold capitalize text-brand-800">
+              {session.user.role ?? 'user'}
+            </span>
+
+            <p className="mt-2 flex items-start gap-1.5 text-[11px] font-medium leading-4 text-ink-muted">
+              <GraduationCap className="mt-0.5 size-3.5 shrink-0 text-brand-700" />
+              <span className="min-w-0 break-words">{universityLine}</span>
+            </p>
+
+            <Link
+              className="mt-4 flex min-h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-brand-200 bg-brand-50 px-3 py-2 text-[11px] font-extrabold text-brand-700 transition hover:bg-brand-100"
+              href={`/seller/${user.username}`}
+            >
+              {sw ? 'Wasifu wa umma' : 'Public profile'}
+              <ArrowUpRight className="size-3.5" />
+            </Link>
+          </div>
+
+          <nav
+            aria-label={sw ? 'Sehemu za ukurasa' : 'Page sections'}
+            className="rounded-2xl border border-divider bg-white p-2 shadow-card"
+          >
+            <ul className="flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible">
+              {sectionLinks.map((item) => (
+                <li key={item.href} className="shrink-0 lg:shrink">
+                  <a
+                    className="flex items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-bold text-ink-secondary transition hover:bg-brand-50 hover:text-brand-700 lg:whitespace-normal"
+                    href={item.href}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="size-1.5 shrink-0 rounded-full bg-brand-600"
+                    />
+                    {item.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </aside>
+
+        {/* Main content column */}
+        <div className="min-w-0 flex-1 space-y-6">
+          {/* Card 1 — Account & Contact Info */}
+          <section
+            id="account"
+            className="scroll-mt-24 overflow-hidden rounded-2xl border border-divider bg-white shadow-card"
+          >
+            <div className="flex items-center gap-3 border-b border-divider px-4 py-4 sm:px-5">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-brand-100 text-brand-700">
+                <UserRound className="size-5" />
+              </span>
+              <div className="min-w-0">
+                <h2 className="text-sm font-extrabold text-ink">
+                  {sw ? 'Akaunti na Mawasiliano' : 'Account & Contact Info'}
                 </h2>
-                <p className="mt-1 text-xs text-amber-800">
-                  {locale === 'sw'
-                    ? 'Taarifa zinazohitaji umakini wako'
-                    : 'Notifications that may need your attention'}
+                <p className="mt-0.5 text-[11px] text-ink-muted">
+                  {sw
+                    ? 'Taarifa za akaunti yako na njia za kuwasiliana nawe'
+                    : 'Your account details and contact channels'}
                 </p>
               </div>
             </div>
 
-            <div className="mt-4 space-y-2">
-              {reminders.map((reminder) => (
-                <p
-                  className="rounded-xl border border-amber-200 bg-white p-3 text-sm leading-6 text-amber-950"
-                  key={reminder.id}
-                >
-                  {reminder.message}
+            <div className="space-y-4 p-4 sm:p-5">
+              <ProfilePictureForm
+                initialImageUrl={user.profileImageUrl ?? null}
+                username={username}
+              />
+
+              <div className="grid gap-2 sm:grid-cols-3">
+                <div className="rounded-xl bg-canvas-subtle p-3">
+                  <p className="text-[9px] font-bold uppercase tracking-wider text-ink-subtle">
+                    {t('username')}
+                  </p>
+                  <p className="mt-1 break-all text-xs font-extrabold text-ink">@{username}</p>
+                </div>
+                <div className="rounded-xl bg-canvas-subtle p-3">
+                  <p className="text-[9px] font-bold uppercase tracking-wider text-ink-subtle">
+                    {sw ? 'Chuo' : 'University'}
+                  </p>
+                  <p className="mt-1 text-xs font-extrabold text-ink">
+                    {university?.acronym ?? (sw ? 'Hakijachaguliwa' : 'Not selected')}
+                  </p>
+                  {university && (
+                    <p className="mt-0.5 truncate text-[10px] font-medium text-ink-muted">
+                      {university.name}
+                    </p>
+                  )}
+                </div>
+                <div className="rounded-xl bg-canvas-subtle p-3">
+                  <p className="text-[9px] font-bold uppercase tracking-wider text-ink-subtle">
+                    {t('language')}
+                  </p>
+                  <p className="mt-1 text-xs font-extrabold capitalize text-ink">
+                    {session.user.language ?? user.language ?? locale}
+                  </p>
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-divider p-3 sm:p-4">
+                <p className="text-xs font-extrabold text-ink">{t('whatsapp')}</p>
+                <p className="mt-0.5 text-[11px] text-ink-muted">
+                  {sw
+                    ? 'Namba inayotumiwa na wanunuzi kuwasiliana nawe'
+                    : 'The number buyers use to contact you'}
                 </p>
-              ))}
+                <WhatsAppProfileForm initialValue={whatsapp} />
+              </div>
+
+              <PushNotificationSettings />
             </div>
           </section>
-        )}
 
-        {/* Account growth and Chuo Rewards */}
-        <section className="space-y-3">
-          <div>
-            <p className="text-[9px] font-black uppercase tracking-[0.18em] text-brand-700">{locale === 'sw' ? 'ZAWADI NA MAENDELEO' : 'REWARDS & PROGRESS'}</p>
-            <h2 className="mt-1 text-lg font-black text-ink">{locale === 'sw' ? 'Ukuaji wa akaunti' : 'Account growth'}</h2>
-          </div>
-          <GrowthPanel
-            username={user.username}
-            points={user.points}
-            featuredDaysCredit={user.featuredDaysCredit}
-            listingIds={boostable.map((listing) => ({ id: listing.id, title: listing.title }))}
-          />
-        </section>
-
-        {/* Payment history */}
-        <Link
-          className="flex items-center justify-between gap-3 rounded-2xl border border-divider bg-white p-4 shadow-sm transition hover:border-violet/40 hover:shadow-card-hover"
-          href="/payments/history"
-        >
-          <span className="flex items-center gap-3">
-            <span className="flex size-10 items-center justify-center rounded-xl bg-violet/10 text-violet">
-              <CreditCard className="size-5" />
-            </span>
-
-            <span>
-              <span className="block text-sm font-extrabold text-ink">
-                {paymentsT('paymentHistory')}
+          {/* Card 2 — My Seller Trust & Verification */}
+          <section
+            id="trust"
+            className="scroll-mt-24 overflow-hidden rounded-2xl border border-divider bg-white shadow-card"
+          >
+            <div className="flex items-center gap-3 border-b border-divider px-4 py-4 sm:px-5">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-brand-100 text-brand-700">
+                <ShieldCheck className="size-5" />
               </span>
-              <span className="mt-1 block text-xs text-slate-500">
-                {locale === 'sw'
-                  ? 'Angalia malipo na risiti zako'
-                  : 'View your payments and receipts'}
-              </span>
-            </span>
-          </span>
-
-          <ArrowRight className="size-5 shrink-0 text-violet" />
-        </Link>
-
-        {/* Account actions */}
-        <section className="rounded-[26px] border border-divider bg-white p-5 shadow-card sm:p-6">
-          <ProfileActions />
-          <div className="mt-5 flex flex-wrap items-center gap-3 rounded-2xl border border-rose-200 bg-rose-50/70 p-4">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-rose-100 text-rose-700">
-              <Trash2 className="size-5" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <h3 className="text-sm font-extrabold text-rose-950">{locale === 'sw' ? 'Futa akaunti' : 'Delete account'}</h3>
-              <p className="mt-1 text-xs leading-5 text-rose-800">{locale === 'sw' ? 'Futa akaunti yako na maudhui yanayohusiana nayo. Rekodi za oda zinaweza kuhifadhiwa bila utambulisho wako pale sheria inapohitaji.' : 'Delete your account and linked content. Order records may be retained without your account identity where required.'}</p>
+              <div className="min-w-0">
+                <h2 className="text-sm font-extrabold text-ink">
+                  {sw ? 'Uaminifu na Uthibitisho wa Muuzaji' : 'My Seller Trust & Verification'}
+                </h2>
+                <p className="mt-0.5 text-[11px] text-ink-muted">
+                  {sw
+                    ? 'Uthibitisho na tathmini ulizopokea'
+                    : 'Your verification and received reviews'}
+                </p>
+              </div>
             </div>
-            <Link href="/delete-account" className="inline-flex min-h-10 shrink-0 items-center rounded-xl bg-rose-700 px-4 py-2 text-xs font-extrabold text-white transition hover:bg-rose-800">{locale === 'sw' ? 'Endelea' : 'Continue'}</Link>
-          </div>
-        </section>
+
+            <div className="space-y-4 p-4 sm:p-5">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="rounded-xl border border-divider bg-canvas-subtle p-3">
+                  <p className="text-[9px] font-bold uppercase tracking-wider text-ink-subtle">
+                    {sw ? 'Hali ya uthibitisho' : 'Verification Status'}
+                  </p>
+                  <p className="mt-2 inline-flex items-center gap-2 text-sm font-black capitalize text-ink">
+                    <span
+                      className={`size-2 rounded-full ${verification?.status === 'verified' ? 'bg-brand-600' : verification?.status === 'pending' ? 'bg-orange' : verification?.status === 'rejected' ? 'bg-rose-500' : 'bg-ink-subtle'}`}
+                    />
+                    {verification?.status === 'verified'
+                      ? sw
+                        ? 'Imethibitishwa'
+                        : 'Verified'
+                      : verification?.status === 'pending'
+                        ? sw
+                          ? 'Inasubiri ukaguzi'
+                          : 'Pending review'
+                        : verification?.status === 'rejected'
+                          ? sw
+                            ? 'Imekataliwa'
+                            : 'Rejected'
+                          : sw
+                            ? 'Bado hujaomba'
+                            : 'Not Requested'}
+                  </p>
+                  {verification && (
+                    <p className="mt-2 text-[10px] text-ink-muted">
+                      {sw ? 'Uliomba: ' : 'Submitted: '}
+                      {new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(
+                        verification.createdAt,
+                      )}
+                    </p>
+                  )}
+                  {verification?.reviewedAt && (
+                    <p className="mt-1 text-[10px] text-ink-muted">
+                      {sw ? 'Ilipitiwa: ' : 'Reviewed: '}
+                      {new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(
+                        verification.reviewedAt,
+                      )}
+                    </p>
+                  )}
+                  {verification?.reviewerNote && (
+                    <p className="mt-3 rounded-lg border border-brand-200 bg-brand-50 p-2 text-xs leading-5 text-brand-950">
+                      <strong>{sw ? 'Ujumbe wa admin: ' : 'Admin response: '}</strong>
+                      {verification.reviewerNote}
+                    </p>
+                  )}
+                  {!verification && (
+                    <Link
+                      href="/trust"
+                      className="mt-3 inline-flex min-h-9 items-center rounded-xl bg-brand-700 px-3 py-2 text-[11px] font-extrabold text-white transition hover:bg-brand-800"
+                    >
+                      {sw ? 'Omba uthibitisho' : 'Request verification'}
+                    </Link>
+                  )}
+                </div>
+                <div className="rounded-xl border border-divider bg-canvas-subtle p-3">
+                  <p className="text-[9px] font-bold uppercase tracking-wider text-ink-subtle">
+                    {sw ? 'Ukadiriaji wako' : 'Seller Rating'}
+                  </p>
+                  <p className="mt-2 text-2xl font-black text-ink">
+                    {Number(reviewSummary[0]?.averageRating ?? 0).toFixed(1)}{' '}
+                    <span className="text-orange">★</span>
+                  </p>
+                  <p className="text-[10px] font-medium text-ink-muted">
+                    {Number(reviewSummary[0]?.reviewCount ?? 0)}{' '}
+                    {sw ? 'tathmini zimepokelewa' : 'reviews received'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="border-t border-divider pt-3">
+                <h3 className="text-xs font-extrabold text-ink">
+                  {sw ? 'Tathmini ulizopokea' : 'Reviews you received'}
+                </h3>
+                {receivedReviews.length ? (
+                  <div className="mt-3 space-y-2">
+                    {receivedReviews.map((review) => (
+                      <article
+                        className="rounded-xl border border-divider bg-white p-3"
+                        key={review.id}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-xs font-bold text-ink">@{review.reviewerUsername}</p>
+                          <span className="text-xs font-black text-orange">
+                            <span aria-hidden="true">{'★'.repeat(review.rating)}</span>
+                            <span className="text-divider-dark">
+                              {'★'.repeat(5 - review.rating)}
+                            </span>
+                          </span>
+                        </div>
+                        <p className="mt-1 text-[10px] text-ink-subtle">
+                          {review.listingTitle} ·{' '}
+                          {new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(
+                            review.createdAt,
+                          )}
+                        </p>
+                        {review.comment && (
+                          <p className="mt-2 text-xs leading-5 text-ink-secondary">
+                            {review.comment}
+                          </p>
+                        )}
+                      </article>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="mt-3 rounded-xl border border-dashed border-divider bg-canvas-subtle p-4 text-center text-xs font-medium text-ink-muted">
+                    {sw
+                      ? 'Bado hujapokea tathmini za muuzaji.'
+                      : 'You have not received any seller reviews yet.'}
+                  </p>
+                )}
+              </div>
+            </div>
+          </section>
+
+          {/* Unread reminders */}
+          {reminders.length > 0 && (
+            <section
+              aria-label={sw ? 'Vikumbusho' : 'Notifications'}
+              className="rounded-2xl border border-orange/30 bg-orange-soft p-4 sm:p-5"
+            >
+              <div className="flex items-center gap-3">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-orange-soft text-orange-dark">
+                  <Bell className="size-5" />
+                </span>
+                <div className="min-w-0">
+                  <h2 className="text-sm font-extrabold text-ink">
+                    {sw ? 'Vikumbusho' : 'Notifications'}
+                  </h2>
+                  <p className="mt-0.5 text-[11px] text-ink-muted">
+                    {sw
+                      ? 'Taarifa zinazohitaji umakini wako'
+                      : 'Notifications that may need your attention'}
+                  </p>
+                </div>
+              </div>
+              <div className="mt-3 space-y-2">
+                {reminders.map((reminder) => (
+                  <p
+                    className="rounded-xl border border-orange/25 bg-white p-3 text-sm leading-6 text-ink"
+                    key={reminder.id}
+                  >
+                    {reminder.message}
+                  </p>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* Card 3 — Points & Referral Rewards */}
+          <section
+            id="points"
+            className="scroll-mt-24 overflow-hidden rounded-2xl border border-divider bg-white shadow-card"
+          >
+            <div className="flex items-center gap-3 border-b border-divider px-4 py-4 sm:px-5">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-brand-100 text-brand-700">
+                <Sparkles className="size-5" />
+              </span>
+              <div className="min-w-0">
+                <h2 className="text-sm font-extrabold text-ink">
+                  {sw ? 'Pointi na Zawadi za Rufaa' : 'Points & Referral Rewards'}
+                </h2>
+                <p className="mt-0.5 text-[11px] text-ink-muted">
+                  {sw ? 'Salio lako na jinsi ya kulitumia' : 'Your balance and how to use it'}
+                </p>
+              </div>
+            </div>
+
+            <div className="p-4 sm:p-5">
+              <GrowthPanel
+                username={user.username}
+                points={user.points}
+                featuredDaysCredit={user.featuredDaysCredit}
+                listingIds={boostable.map((listing) => ({ id: listing.id, title: listing.title }))}
+              />
+            </div>
+          </section>
+
+          {/* Card 4 — Payment History & Account Actions */}
+          <section
+            id="security"
+            className="scroll-mt-24 overflow-hidden rounded-2xl border border-divider bg-white shadow-card"
+          >
+            <div className="flex items-center gap-3 border-b border-divider px-4 py-4 sm:px-5">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-brand-100 text-brand-700">
+                <CreditCard className="size-5" />
+              </span>
+              <div className="min-w-0">
+                <h2 className="text-sm font-extrabold text-ink">
+                  {sw ? 'Malipo na Usalama wa Akaunti' : 'Payment History & Account Actions'}
+                </h2>
+                <p className="mt-0.5 text-[11px] text-ink-muted">
+                  {sw ? 'Risiti zako na udhibiti wa akaunti' : 'Your receipts and account controls'}
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-3 p-4 sm:p-5">
+              <Link
+                className="flex items-center justify-between gap-3 rounded-xl border border-divider bg-canvas-subtle p-3 transition hover:border-brand-300 hover:bg-brand-50"
+                href="/payments/history"
+              >
+                <span className="flex min-w-0 items-center gap-3">
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-white text-brand-700">
+                    <CreditCard className="size-4" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block truncate text-xs font-extrabold text-ink">
+                      {paymentsT('paymentHistory')}
+                    </span>
+                    <span className="mt-0.5 block truncate text-[11px] text-ink-muted">
+                      {sw ? 'Angalia malipo na risiti zako' : 'View your payments and receipts'}
+                    </span>
+                  </span>
+                </span>
+                <ArrowRight className="size-4 shrink-0 text-brand-700" />
+              </Link>
+
+              <div className="rounded-xl border border-divider p-3 sm:p-4">
+                <p className="text-xs font-extrabold text-ink">
+                  {sw ? 'Kutoka kwenye akaunti' : 'Sign out'}
+                </p>
+                <p className="mt-0.5 text-[11px] text-ink-muted">
+                  {sw
+                    ? 'Maliza kikao chako kwenye kifaa hiki.'
+                    : 'End your session on this device.'}
+                </p>
+                <div className="mt-3">
+                  <ProfileActions />
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-3 rounded-xl border border-rose-200 bg-rose-50 p-3 sm:flex-row sm:items-center">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-rose-100 text-rose-700">
+                  <Trash2 className="size-4" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-xs font-extrabold text-rose-950">
+                    {sw ? 'Futa akaunti' : 'Delete account'}
+                  </h3>
+                  <p className="mt-0.5 text-[11px] leading-4 text-rose-800">
+                    {sw
+                      ? 'Futa akaunti yako na maudhui yanayohusiana nayo.'
+                      : 'Delete your account and linked content. Order records may be retained without your identity where required.'}
+                  </p>
+                </div>
+                <Link
+                  href="/delete-account"
+                  className="inline-flex min-h-9 shrink-0 items-center justify-center rounded-xl bg-rose-700 px-4 py-2 text-[11px] font-extrabold text-white transition hover:bg-rose-800"
+                >
+                  {sw ? 'Endelea' : 'Continue'}
+                </Link>
+              </div>
+            </div>
+          </section>
+        </div>
       </div>
     </main>
   );

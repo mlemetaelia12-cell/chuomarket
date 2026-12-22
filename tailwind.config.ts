@@ -15,20 +15,21 @@ const config: Config = {
         navy: { 950: '#11152E', 900: '#191E3D', 800: '#252B50' },
         royal: { DEFAULT: '#6D28D9', dark: '#5B21B6', soft: '#F3E8FF', subtle: '#FAF5FF' },
         electric: { DEFAULT: '#C5F946', dark: '#A7D92D', light: '#E9FDBA', soft: '#F5FFE0' },
+        // ChuoBasket brand emerald — the single accent across the marketplace.
         brand: {
-          950: '#172B3A',
-          900: '#123B5B',
-          800: '#155487',
-          700: '#1769AA',
-          600: '#247DBB',
-          500: '#398FC8',
-          400: '#70AED7',
-          300: '#A7CDE7',
-          200: '#D3E6F3',
-          100: '#EFF6FB',
+          950: '#022C22',
+          900: '#064E3B',
+          800: '#047857',
+          700: '#059669',
+          600: '#10B981',
+          500: '#34D399',
+          400: '#6EE7B7',
+          300: '#A7F3D0',
+          200: '#D1FAE5',
+          100: '#ECFDF5',
           button: '#FFFFFF',
-          buttonStart: '#1769AA',
-          buttonEnd: '#12558C',
+          buttonStart: '#059669',
+          buttonEnd: '#047857',
         },
         surface: {
           DEFAULT: '#FFFFFF',
@@ -36,20 +37,21 @@ const config: Config = {
           elevated: '#FFFFFF',
         },
         canvas: {
-          DEFAULT: '#F8F7FC',
-          subtle: '#F1EEF8',
+          DEFAULT: '#F8FAFC',
+          subtle: '#F1F5F9',
         },
         ink: {
-          DEFAULT: '#20243A',
+          DEFAULT: '#0F172A',
           secondary: '#334155',
           muted: '#64748B',
           subtle: '#94A3B8',
         },
+        // Retained token name (spotlight / AI surfaces) now reads as emerald.
         violet: {
-          DEFAULT: '#6D28D9',
-          dark: '#5B21B6',
-          soft: '#F3E8FF',
-          subtle: '#FAF5FF',
+          DEFAULT: '#059669',
+          dark: '#047857',
+          soft: '#ECFDF5',
+          subtle: '#F0FDF4',
         },
         lime: {
           DEFAULT: '#239B62',
@@ -63,8 +65,8 @@ const config: Config = {
           dark: '#B96B12',
         },
         divider: {
-          DEFAULT: '#E9E6F1',
-          dark: '#D8D2E5',
+          DEFAULT: '#E2E8F0',
+          dark: '#CBD5E1',
         },
       },
 
@@ -154,11 +156,17 @@ const config: Config = {
             opacity: '0.75',
           },
         },
+
+        shimmer: {
+          '0%': { backgroundPosition: '-160% 0' },
+          '100%': { backgroundPosition: '160% 0' },
+        },
       },
 
       animation: {
         'fade-up': 'fade-up 0.55s ease-out both',
         'soft-pulse': 'soft-pulse 2.8s ease-in-out infinite',
+        shimmer: 'shimmer 1.6s ease-in-out infinite',
       },
     },
   },

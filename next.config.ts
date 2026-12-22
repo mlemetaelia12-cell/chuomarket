@@ -39,9 +39,19 @@ const contentSecurityPolicy = [
   ...(isProduction ? ['upgrade-insecure-requests'] : []),
 ].join('; ');
 
+// The sandbox preview serves the dev server through a proxy on the public host,
+// so Next's dev-asset/HMR origin check needs that origin allowlisted. Scoped to
+// BASE44_PREVIEW_MODE=1; every other environment keeps the original behaviour.
+const previewHostSuffix = process.env.BASE44_PUBLIC_HOST_SUFFIX;
+const allowedDevOrigins =
+  process.env.BASE44_PREVIEW_MODE === '1' && previewHostSuffix
+    ? [`3000-${previewHostSuffix}`]
+    : undefined;
+
 const nextConfig: NextConfig = {
   outputFileTracingRoot: path.join(__dirname),
   images: { remotePatterns },
+  ...(allowedDevOrigins ? { allowedDevOrigins } : {}),
   async headers() {
     const headers = [
       { key: 'X-Content-Type-Options', value: 'nosniff' },
