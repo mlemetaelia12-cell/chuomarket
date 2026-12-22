@@ -1,5 +1,5 @@
 import { and, count, desc, eq, gte, ilike, lte, notInArray, or, sql } from 'drizzle-orm';
-import { ArrowRight, Shapes } from 'lucide-react';
+import { ArrowRight, Plus, Shapes } from 'lucide-react';
 import { getLocale, getTranslations } from 'next-intl/server';
 
 import { db } from '@/db';
@@ -25,8 +25,17 @@ const validCategories = ['books', 'electronics', 'clothes', 'utensils', 'other']
 
 const LAUNCH_OFFER_CODE = 'founding-100';
 
-// Obvious placeholder titles left behind by drafts and test posts.
-const placeholderTitles = ['title', 'your product', 'product', 'test', 'item'];
+// Obvious placeholder titles left behind by drafts, seeds and test posts.
+const placeholderTitles = [
+  'title',
+  'your product',
+  'product',
+  'test',
+  'item',
+  'untitled',
+  'draft',
+  'sample',
+];
 
 type LaunchOfferStats = {
   maxUsers: number;
@@ -156,7 +165,9 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
   const pageSize = 12;
   const conditions = [
     eq(listings.status, 'published'),
-    notInArray(sql`lower(${listings.title})`, placeholderTitles),
+    // Test rows and drafts carry blank or placeholder titles; never show them in the feed.
+    sql`length(btrim(${listings.title})) > 0`,
+    notInArray(sql`lower(btrim(${listings.title}))`, placeholderTitles),
   ];
 
   if (selectedUniversity) conditions.push(eq(listings.universityId, selectedUniversity.id));
@@ -320,12 +331,23 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
             <div className="mx-auto grid size-11 place-items-center rounded-xl bg-brand-100 text-brand-700">
               <Shapes aria-hidden="true" className="size-5" />
             </div>
-            <h2 className="mt-3 text-sm font-extrabold text-ink">{t('noResults')}</h2>
+            <h2 className="mx-auto mt-3 max-w-xs text-sm font-extrabold text-ink">
+              {isSwahili
+                ? 'Hakuna bidhaa za chuo hapa bado — Kuwa wa kwanza kuweka bidhaa yako!'
+                : 'No campus listings found here yet — Be the first to post an item!'}
+            </h2>
             <p className="mx-auto mt-1.5 max-w-sm text-xs leading-5 text-ink-muted">
               {isSwahili
-                ? 'Jaribu kubadilisha utafutaji, chuo au vichujio ili kuona bidhaa nyingine.'
-                : 'Try another search, campus or filter to discover more listings.'}
+                ? 'Bidhaa zote hapa zinatoka kwa wanafunzi halisi.'
+                : 'Every listing here comes from a real student.'}
             </p>
+            <Link
+              className="mt-4 inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-brand-700 px-5 text-xs font-extrabold text-white transition hover:bg-brand-800"
+              href="/sell"
+            >
+              <Plus aria-hidden="true" className="size-3.5" />
+              {isSwahili ? 'Weka Bidhaa' : 'Sell an Item'}
+            </Link>
           </div>
         )}
 
