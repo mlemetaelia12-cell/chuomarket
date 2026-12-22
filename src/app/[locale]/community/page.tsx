@@ -83,7 +83,7 @@ export default async function CommunityPage({
   }));
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 pb-28 md:pb-10">
       <CommunityBoard currentUserId={user?.id ?? null} loggedIn={Boolean(user)} posts={safePosts} />
       <p className="text-xs leading-5 text-brand-400">{t('safety')}</p>
     </div>

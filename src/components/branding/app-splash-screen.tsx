@@ -3,7 +3,8 @@
 import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
 
-const SPLASH_DURATION_MS = 2500;
+// Short brand beat only — visitors must reach the feed without friction.
+const SPLASH_DURATION_MS = 700;
 
 // Keep the opening moment to one time per client app session.
 let hasShownSplashInAppSession = false;

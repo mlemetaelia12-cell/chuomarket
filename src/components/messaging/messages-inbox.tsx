@@ -24,6 +24,22 @@ type Conversation = {
 
 const conversationCache = new Map<string, Conversation[]>();
 
+/** Turn raw auto-generated handles like `buildwebtz_45a3f2c1` into readable display names. */
+function formatDisplayName(username: string): string {
+  const raw = (username || '').trim();
+  if (!raw) return 'User';
+  let base = raw.replace(/[_\-.]+/g, ' ').trim();
+  const segments = base.split(' ').filter(Boolean);
+  const last = segments[segments.length - 1] ?? '';
+  // Drop the long hex / numeric id suffix appended to generated usernames.
+  if (segments.length > 1 && last.length >= 6 && /^[0-9a-f]+$/i.test(last)) segments.pop();
+  base = segments.join(' ');
+  base = base.replace(/\s*[0-9a-f]{6,}$/i, '').replace(/\s*\d{3,}$/, '').trim();
+  if (!base) base = raw.replace(/[_\-.]+/g, ' ').trim() || raw;
+  const readable = base.replace(/\b\w/g, (character) => character.toUpperCase());
+  return readable.slice(0, 28) || raw;
+}
+
 function formatChatTime(value: string | Date | null, locale: string) {
   if (!value) return '';
   const date = new Date(value);
@@ -128,8 +144,8 @@ export function MessagesInbox({ viewerId }: { viewerId: string }) {
       <header className="messages-inbox-header shrink-0 border-b border-slate-100 bg-white px-4 pb-3 pt-[max(0.9rem,env(safe-area-inset-top))] dark:border-slate-700 dark:bg-[#101d30] md:px-5 md:pt-5">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[#c28a12]">CHUOBASKET</p>
-            <h1 className="mt-1 text-2xl font-black tracking-tight text-[#102d5b]">{sw ? 'Chats' : 'Chats'}</h1>
+            <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[#059669]">CHUOBASKET</p>
+            <h1 className="mt-1 text-2xl font-black tracking-tight text-[#0F172A]">{sw ? 'Chats' : 'Chats'}</h1>
             <p className="mt-1 text-xs text-slate-500">{sw ? 'Mazungumzo yako yote sehemu moja' : 'All your conversations in one place'}</p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
@@ -155,19 +171,19 @@ export function MessagesInbox({ viewerId }: { viewerId: string }) {
           <div className="flex items-center gap-1 rounded-xl bg-[#f4f6f9] p-1">
             <button
               aria-pressed={filter === 'all'}
-              className={'rounded-lg px-3 py-2 text-[11px] font-bold transition ' + (filter === 'all' ? 'bg-white text-[#102d5b] shadow-sm' : 'text-slate-500')}
+              className={'rounded-lg px-3 py-2 text-[11px] font-bold transition ' + (filter === 'all' ? 'bg-white text-[#059669] shadow-sm' : 'text-slate-500')}
               onClick={() => setFilter('all')}
               type="button"
             >{sw ? 'Zote' : 'All'}</button>
             <button
               aria-pressed={filter === 'unread'}
-              className={'rounded-lg px-3 py-2 text-[11px] font-bold transition ' + (filter === 'unread' ? 'bg-white text-[#102d5b] shadow-sm' : 'text-slate-500')}
+              className={'rounded-lg px-3 py-2 text-[11px] font-bold transition ' + (filter === 'unread' ? 'bg-white text-[#059669] shadow-sm' : 'text-slate-500')}
               onClick={() => setFilter('unread')}
               type="button"
             >{sw ? 'Hazijasomwa' : 'Unread'}</button>
             <button
               aria-pressed={filter === 'archived'}
-              className={'rounded-lg px-3 py-2 text-[11px] font-bold transition ' + (filter === 'archived' ? 'bg-white text-[#102d5b] shadow-sm' : 'text-slate-500')}
+              className={'rounded-lg px-3 py-2 text-[11px] font-bold transition ' + (filter === 'archived' ? 'bg-white text-[#059669] shadow-sm' : 'text-slate-500')}
               onClick={() => setFilter('archived')}
               type="button"
             >{sw ? 'Zilizohifadhiwa' : 'Archived'}</button>
@@ -196,28 +212,28 @@ export function MessagesInbox({ viewerId }: { viewerId: string }) {
           <div className="divide-y divide-slate-100">
             {visible.map((row) => (
               <div className="messages-inbox-row relative flex min-h-[76px] items-center border-b border-slate-50 pr-2 transition hover:bg-[#f7f9fc] dark:border-slate-700 dark:hover:bg-[#20334b]" key={row.id}>
-                <Link aria-label={sw ? 'Angalia wasifu wa muuzaji' : 'View seller profile'} className="relative ml-4 flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#102d5b] to-[#31588a] text-base font-black uppercase text-white focus-visible:outline-none md:ml-5" href={'/seller/' + encodeURIComponent(row.counterpartUsername)} title={sw ? 'Fungua wasifu wa muuzaji' : 'Open seller profile'}>
+                <Link aria-label={sw ? 'Angalia wasifu wa muuzaji' : 'View seller profile'} className="relative ml-4 flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#059669] to-[#047857] text-base font-black uppercase text-white focus-visible:outline-none md:ml-5" href={'/seller/' + encodeURIComponent(row.counterpartUsername)} title={sw ? 'Fungua wasifu wa muuzaji' : 'Open seller profile'}>
                   {row.counterpartProfileImageUrl
                     ? <Image alt="" className="size-full object-cover" height={48} src={row.counterpartProfileImageUrl} unoptimized width={48} />
                     : row.counterpartUsername.charAt(0)}
-                  {row.unreadCount > 0 && <span className="absolute -right-0.5 -top-0.5 size-3 rounded-full border-2 border-white bg-[#d94b86]" />}
+                  {row.unreadCount > 0 && <span className="absolute -right-0.5 -top-0.5 size-3 rounded-full border-2 border-white bg-[#059669]" />}
                 </Link>
                 <Link className="group flex min-w-0 flex-1 items-center gap-3 px-3 py-3 focus-visible:outline-none md:px-4" href={'/messages/' + row.id}>
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center justify-between gap-2">
                       <span className="flex min-w-0 items-center gap-1.5">
-                        <span className="messages-inbox-name truncate text-[13px] font-extrabold text-slate-900 dark:text-slate-100">@{row.counterpartUsername}</span>
-                        {row.counterpartUniversity && <span className="shrink-0 text-[9px] font-semibold text-slate-400">{row.counterpartUniversity}</span>}
+                        <span className="messages-inbox-name truncate text-[13px] font-extrabold text-slate-900 dark:text-slate-100" title={'@' + row.counterpartUsername}>{formatDisplayName(row.counterpartUsername)}</span>
+                        {row.counterpartUniversity && <span className="shrink-0 whitespace-nowrap rounded-full border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-0.5 text-[9px] font-bold text-slate-500 dark:border-slate-600 dark:bg-[#1b2c42] dark:text-slate-300">{row.counterpartUniversity}</span>}
                         {row.isPinned && <Pin className="size-3 shrink-0 text-[#c28a12]" />}
                         {row.isMuted && <BellOff className="size-3 shrink-0 text-slate-400" />}
                       </span>
-                      <span className={'shrink-0 text-[10px] ' + (row.unreadCount > 0 ? 'font-bold text-[#c28a12]' : 'text-slate-400')}>{formatChatTime(row.lastMessageAt ?? row.updatedAt, locale)}</span>
+                      <span className={'shrink-0 text-[10px] ' + (row.unreadCount > 0 ? 'font-bold text-[#059669]' : 'text-slate-400')}>{formatChatTime(row.lastMessageAt ?? row.updatedAt, locale)}</span>
                     </span>
                     <span className="mt-1 flex items-center justify-between gap-2">
                       <span className={'messages-inbox-preview min-w-0 truncate text-xs ' + (row.unreadCount > 0 ? 'font-semibold text-slate-700 dark:text-slate-200' : 'text-slate-500 dark:text-slate-300')}>
                         {row.lastMessage || (sw ? 'Mazungumzo yameanza' : 'Conversation started')}
                       </span>
-                      {row.unreadCount > 0 && <span className="flex min-w-5 shrink-0 items-center justify-center rounded-full bg-[#d94b86] px-1.5 py-1 text-[9px] font-black text-white">{row.unreadCount}</span>}
+                      {row.unreadCount > 0 && <span className="flex min-w-5 shrink-0 items-center justify-center rounded-full bg-[#059669] px-1.5 py-1 text-[9px] font-black text-white">{row.unreadCount}</span>}
                     </span>
                   </span>
                 </Link>
@@ -247,7 +263,7 @@ export function MessagesInbox({ viewerId }: { viewerId: string }) {
             <span className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-[#f3f6fb] text-[#102d5b]"><MessageCircle className="size-6" /></span>
             <h2 className="mt-4 text-base font-extrabold text-slate-900">{sw ? 'Bado huna chats' : 'No chats yet'}</h2>
             <p className="mx-auto mt-2 max-w-xs text-xs leading-5 text-slate-500">{sw ? 'Fungua bidhaa sokoni na uwasiliane na muuzaji ili kuanza mazungumzo.' : 'Open a marketplace listing and contact the seller to start a conversation.'}</p>
-            <Link className="mt-5 inline-flex min-h-10 items-center rounded-xl bg-[#102d5b] px-4 py-2.5 text-xs font-extrabold text-white transition hover:bg-[#183d73]" href="/">{sw ? 'Vinjari bidhaa' : 'Browse products'}</Link>
+            <Link className="mt-5 inline-flex min-h-10 items-center rounded-xl bg-[#059669] px-4 py-2.5 text-xs font-extrabold text-white transition hover:bg-[#047857]" href="/">{sw ? 'Vinjari bidhaa' : 'Browse products'}</Link>
           </div>
         )}
       </div>

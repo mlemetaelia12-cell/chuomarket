@@ -4,15 +4,15 @@
 
 :root {
   color-scheme: light;
-  --cm-blue: #1769aa;
-  --cm-blue-deep: #12558c;
-  --cm-green: #239b62;
+  --cm-blue: #059669;
+  --cm-blue-deep: #047857;
+  --cm-green: #059669;
   --cm-orange: #f39a32;
-  --cm-canvas: #f8f7fc;
+  --cm-canvas: #f8fafc;
   --cm-white: #ffffff;
-  --cm-ink: #20243a;
+  --cm-ink: #0f172a;
   --cm-muted: #64748b;
-  --cm-border: #e9e6f1;
+  --cm-border: #e2e8f0;
 }
 
 * {
@@ -79,7 +79,7 @@ a {
 }
 
 ::selection {
-  background: #6d28d9;
+  background: #059669;
   color: var(--cm-white);
 }
 
@@ -1631,3 +1631,5 @@ html[data-theme="dark"] body.messages-inbox-open .messages-inbox-preview {
   .shorts-clean-hide,
   .shorts-scrubber-track { transition: none !important; }
 }
+
+/* token refresh */

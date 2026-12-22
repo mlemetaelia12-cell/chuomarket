@@ -1,0 +1,76 @@
+# Base44 development environment for ChuoBasket.
+# Runs the cloned source with `next dev` against a local PostgreSQL instance so
+# every edit is reflected in the preview without rebuilding an image.
+services:
+  db:
+    image: postgres:16-alpine
+    restart: on-failure
+    environment:
+      POSTGRES_USER: chuobasket
+      POSTGRES_PASSWORD: chuobasket
+      POSTGRES_DB: chuobasket
+    volumes:
+      - chuobasket-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U chuobasket -d chuobasket']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  web:
+    image: node:22-bookworm-slim
+    restart: on-failure
+    working_dir: /workspace
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - '3000:3000'
+    environment:
+      - BASE44_PREVIEW_MODE
+      - BASE44_PUBLIC_HOST_SUFFIX
+      - BASE44_SANDBOX_HOST_DOMAIN
+      - DATABASE_URL=postgresql://chuobasket:chuobasket@db:5432/chuobasket
+      - MIGRATION_DATABASE_URL=postgresql://chuobasket:chuobasket@db:5432/chuobasket
+      # Local PostgreSQL speaks the standard wire protocol, not Neon's HTTP endpoint.
+      - DATABASE_DRIVER=pg
+      - BETTER_AUTH_URL=http://localhost:3000
+      - APP_BASE_URL=http://localhost:3000
+      - NEXT_TELEMETRY_DISABLED=1
+      - WATCHPACK_POLLING=true
+      - CHOKIDAR_USEPOLLING=true
+    env_file:
+      - path: /run/base44/app.env
+        required: false
+    volumes:
+      - '${BASE44_PROJECT_ROOT}:/workspace'
+      - chuobasket-node-modules:/workspace/node_modules
+      - chuobasket-next-cache:/workspace/.next
+    command:
+      - sh
+      - -ec
+      - |
+        # --no-package-lock keeps the checked-in lockfile untouched while the
+        # dependency volume is populated from the current manifest.
+        npm install --no-package-lock --no-audit --no-fund
+        # Apply drizzle/*.sql once each. drizzle-kit migrate stalls against this
+        # local server, so the journal is tracked here instead. 0012 is the
+        # squashed baseline for a fresh database (0000-0011 are its legacy
+        # ancestors and cannot be applied on top of it), so start there.
+        node -e 'const {Client}=require("pg");const fs=require("fs");const crypto=require("crypto");(async()=>{const c=new Client({connectionString:process.env.MIGRATION_DATABASE_URL});await c.connect();await c.query("create schema if not exists drizzle");await c.query("create table if not exists drizzle.__drizzle_migrations (id serial primary key, hash text not null, created_at bigint)");const {rows}=await c.query("select hash from drizzle.__drizzle_migrations");const done=new Set(rows.map(r=>r.hash));for(const f of fs.readdirSync("drizzle").filter(n=>n.endsWith(".sql")&&n>="0012").sort()){const sql=fs.readFileSync("drizzle/"+f,"utf8");const hash=crypto.createHash("sha256").update(sql).digest("hex");if(done.has(hash))continue;await c.query("begin");await c.query(sql);await c.query("commit");await c.query("insert into drizzle.__drizzle_migrations (hash, created_at) values ($$1,$$2)",[hash,Date.now()]);console.log("applied "+f)}await c.end()})().catch(e=>{console.error(e);process.exit(1)})'
+        exec npm run dev -- --hostname 0.0.0.0 --port 3000
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/',{redirect:'manual'}).then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 120s
+
+volumes:
+  chuobasket-db:
+  chuobasket-node-modules:
+  chuobasket-next-cache:

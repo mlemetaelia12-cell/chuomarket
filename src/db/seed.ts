@@ -1,13 +1,18 @@
 import 'dotenv/config';
 import { sql } from 'drizzle-orm';
 import { neon } from '@neondatabase/serverless';
-import { drizzle } from 'drizzle-orm/neon-http';
+import { drizzle as drizzleHttp } from 'drizzle-orm/neon-http';
+import { drizzle as drizzleNodePostgres } from 'drizzle-orm/node-postgres';
 import { plans } from './schema';
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error('DATABASE_URL is required to seed plans.');
 
-const db = drizzle(neon(databaseUrl));
+// Local development uses a standard PostgreSQL server (see src/db/index.ts).
+const db =
+  process.env.DATABASE_DRIVER === 'pg'
+    ? drizzleNodePostgres({ connection: databaseUrl })
+    : drizzleHttp(neon(databaseUrl));
 const planSeed = [
   { code: 'monthly', name: '1 Month', priceTsh: 2_000, durationDays: 30, listingLimit: 10, businessBadge: false, priorityPlacement: false },
   { code: 'semester', name: 'Semester', priceTsh: 6_000, durationDays: 120, listingLimit: 10, businessBadge: false, priorityPlacement: false },

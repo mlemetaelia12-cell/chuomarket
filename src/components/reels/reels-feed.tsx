@@ -17,6 +17,8 @@ import { Link, useRouter } from '@/i18n/navigation';
 import {
   ArrowDownToLine,
   ArrowLeft,
+  ChevronDown,
+  ChevronUp,
   EyeOff,
   Bookmark,
   Check,
@@ -24,6 +26,7 @@ import {
   Heart,
   LoaderCircle,
   MessageCircle,
+  MoreVertical,
   Plus,
   Send,
   Share2,
@@ -84,6 +87,8 @@ type Props = {
   canUpload: boolean;
   initialReelId?: string | null;
   locale: string;
+  viewerAvatarUrl?: string | null;
+  viewerName?: string | null;
 };
 
 const MAX_VIDEO_BYTES = 15 * 1024 * 1024;
@@ -102,6 +107,35 @@ const EMPTY_ENGAGEMENT: Engagement = {
 
 function formatPrice(value: number) {
   return `TSh ${value.toLocaleString('en-US')}`;
+}
+
+// Auto-generated seller handles carry a random hex suffix, e.g.
+// `buildwebtz_45e1fd7712`. Strip the machine-generated tail and title-case the
+// readable stem so the video overlay shows `Buildwebtz` instead of the raw id.
+// Normal handles such as `juma_udsm` stay readable as `Juma Udsm`.
+function formatCreatorName(username: string) {
+  const segments = username.split('_').map((part) => part.trim()).filter(Boolean);
+  if (segments.length === 0) return username;
+  const tail = segments[segments.length - 1];
+  const looksLikeGeneratedId = segments.length > 1 && /^[0-9a-f]{8,}$/i.test(tail);
+  const stem = (looksLikeGeneratedId ? segments.slice(0, -1) : segments).join(' ');
+  return stem
+    .split(/[\s.-]+/).filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+    .join(' ') || username;
+}
+
+// Seed data and import scripts sometimes leave placeholder listing titles in
+// place. Never surface those on the video overlay or the featured panel.
+const PLACEHOLDER_PRODUCT_TITLES = new Set(['title', 'your product', 'product', 'untitled', 'draft', 'test', 'sample']);
+
+function isPlaceholderTitle(title: string) {
+  return PLACEHOLDER_PRODUCT_TITLES.has(title.trim().toLowerCase());
+}
+
+function productDisplayName(title: string, fallback: string) {
+  const clean = title.trim();
+  return clean.length > 0 && !isPlaceholderTitle(clean) ? clean : fallback;
 }
 
 function compactCount(value: number) {
@@ -125,9 +159,11 @@ function relativeTime(value: string, sw: boolean) {
   return sw ? `siku ${Math.floor(seconds / 86400)} zilizopita` : `${Math.floor(seconds / 86400)}d ago`;
 }
 
-export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
+export function ReelsFeed({ canUpload, initialReelId = null, locale, viewerAvatarUrl = null, viewerName = null }: Props) {
   const router = useRouter();
   const isSwahili = locale === 'sw';
+  const productFallbackLabel = isSwahili ? 'Bidhaa ya chuo' : 'Campus product';
+  const campusFallbackLabel = isSwahili ? 'Chuo' : 'Campus';
   const [reels, setReels] = useState<Reel[]>([]);
   const [engagement, setEngagement] = useState<Record<string, Engagement>>({});
   const [loading, setLoading] = useState(true);
@@ -140,6 +176,7 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
   const [commentDraft, setCommentDraft] = useState('');
   const [replyingTo, setReplyingTo] = useState<ReelComment | null>(null);
   const [commentSort, setCommentSort] = useState<'newest' | 'popular'>('newest');
+  const [stackMenuId, setStackMenuId] = useState<string | null>(null);
   const [postingComment, setPostingComment] = useState(false);
   const [interactionBusy, setInteractionBusy] = useState<string | null>(null);
   const [downloadBusy, setDownloadBusy] = useState(false);
@@ -628,29 +665,72 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
 
   async function postComment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!activeReel || !commentDraft.trim() || postingComment) return;
+    const draft = commentDraft.trim();
+    if (!activeReel || !draft || postingComment) return;
     if (!canUpload) {
       router.push('/login');
       return;
     }
+    const reelId = activeReel.id;
+    const replyTarget = replyingTo;
+    const parentId = replyTarget?.id ?? null;
+    const tempId = `optimistic-${Date.now()}`;
+    const optimisticComment: ReelCommentNode = {
+      id: tempId,
+      body: draft,
+      parentCommentId: parentId,
+      createdAt: new Date().toISOString(),
+      username: viewerName ?? (isSwahili ? 'Wewe' : 'You'),
+      profileImageUrl: viewerAvatarUrl ?? null,
+      likeCount: 0,
+      liked: false,
+      replies: [],
+    };
+
     setPostingComment(true);
+    // Show the comment instantly; the POST response (or a rollback below)
+    // reconciles the optimistic row with server state.
+    setEngagement((current) => {
+      const entry = current[reelId] ?? EMPTY_ENGAGEMENT;
+      return {
+        ...current,
+        [reelId]: {
+          ...entry,
+          commentCount: entry.commentCount + 1,
+          comments: [...(entry.comments ?? []), optimisticComment],
+        },
+      };
+    });
+    setCommentDraft('');
+    setReplyingTo(null);
     try {
-      const response = await fetch(`/api/reels/${activeReel.id}/engagement`, {
+      const response = await fetch(`/api/reels/${reelId}/engagement`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'comment',
-          body: commentDraft.trim(),
-          parentCommentId: replyingTo?.id ?? null,
+          body: draft,
+          parentCommentId: parentId,
         }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'comment_failed');
-      setEngagement((current) => ({ ...current, [activeReel.id]: data as Engagement }));
-      setCommentDraft('');
-      setReplyingTo(null);
+      setEngagement((current) => ({ ...current, [reelId]: data as Engagement }));
     } catch {
-      // Retain the draft so the user can retry.
+      // Roll the optimistic comment back and restore the draft for a retry.
+      setEngagement((current) => {
+        const entry = current[reelId] ?? EMPTY_ENGAGEMENT;
+        return {
+          ...current,
+          [reelId]: {
+            ...entry,
+            commentCount: Math.max(0, entry.commentCount - 1),
+            comments: (entry.comments ?? []).filter((comment) => comment.id !== tempId),
+          },
+        };
+      });
+      setCommentDraft(draft);
+      setReplyingTo(replyTarget);
     } finally {
       setPostingComment(false);
     }
@@ -897,6 +977,8 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
     if (!event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
     const target = event.target as HTMLElement;
     if (target.closest('button, a, input, textarea, select, [role="button"]')) return;
+    // Any tap outside the action-stack menu dismisses it.
+    if (stackMenuId && !target.closest('[data-stack-menu]')) setStackMenuId(null);
 
     swipeGestureRef.current = {
       pointerId: event.pointerId,
@@ -1178,6 +1260,7 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
             )}
           </div>
         ) : (
+          <div className="relative">
           <div
             className="shorts-feed-scroll relative z-10 min-h-0 w-full overflow-hidden overscroll-contain bg-slate-950 transition-[height,width,margin] duration-300 ease-out lg:rounded-[24px] lg:shadow-[0_24px_90px_rgba(0,0,0,0.45)] lg:ring-1 lg:ring-white/10"
             onPointerDown={handleFeedPointerDown}
@@ -1353,26 +1436,26 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
                     </button>
                   )}
 
-                  <div className="shorts-clean-hide absolute right-3 top-[28%] z-10 flex flex-col items-center gap-4 sm:right-4">
-                    <div className="relative mb-1">
+                  <div className={`shorts-clean-hide absolute bottom-3 right-2.5 z-20 flex w-[64px] flex-col items-center gap-2.5 sm:right-4 ${commentOpen && !isDesktop ? 'hidden' : ''}`}>
+                    <div className="relative">
                       <Link
-                        aria-label={`@${reel.sellerUsername}`}
-                        className="flex size-12 items-center justify-center overflow-hidden rounded-full border-2 border-white/90 bg-gradient-to-br from-brand-600 to-brand-950 text-white shadow-[0_8px_28px_rgba(0,0,0,.35)]"
+                        aria-label={formatCreatorName(reel.sellerUsername)}
+                        className="flex size-11 items-center justify-center overflow-hidden rounded-full border-2 border-white/90 bg-gradient-to-br from-brand-600 to-brand-950 text-white shadow-[0_8px_28px_rgba(0,0,0,.35)]"
                         href={`/seller/${encodeURIComponent(reel.sellerUsername)}`}
                       >
                         {reel.sellerProfileImageUrl ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img alt="" className="size-full object-cover" src={reel.sellerProfileImageUrl} />
-                        ) : <UserRound className="size-6" />}
+                        ) : <UserRound className="size-5" />}
                       </Link>
                       <button
                         aria-label={stats.following ? (isSwahili ? 'Acha kufollow' : 'Unfollow seller') : (isSwahili ? 'Follow muuzaji' : 'Follow seller')}
-                        className={`absolute -bottom-2 left-1/2 flex size-6 -translate-x-1/2 items-center justify-center rounded-full border-2 border-slate-950 shadow-lg transition hover:scale-110 ${stats.following ? 'bg-emerald-400 text-slate-950' : 'bg-lime-300 text-slate-950'}`}
+                        className={`absolute -bottom-1.5 left-1/2 flex size-[22px] -translate-x-1/2 items-center justify-center rounded-full border-2 border-slate-950 shadow-lg transition hover:scale-110 ${stats.following ? 'bg-white text-slate-950' : 'bg-[#f7d94c] text-slate-950'}`}
                         disabled={isFollowingBusy}
                         onClick={() => void sendInteraction('follow', reel)}
                         type="button"
                       >
-                        {stats.following ? <Check className="size-3.5" strokeWidth={3} /> : <Plus className="size-3.5" strokeWidth={3} />}
+                        {stats.following ? <Check className="size-3" strokeWidth={3} /> : <Plus className="size-3" strokeWidth={3} />}
                       </button>
                     </div>
 
@@ -1397,18 +1480,6 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
                       <span className="text-[9px] font-bold drop-shadow">{isSwahili ? 'Hifadhi' : 'Save'}</span>
                     </button>
 
-                    <button
-                      aria-label={isSwahili ? 'Sionyeshe video kama hii' : 'Not interested'}
-                      className="group flex flex-col items-center gap-1 text-white"
-                      onClick={() => void markNotInterested(reel)}
-                      type="button"
-                    >
-                      <span className="flex size-11 items-center justify-center rounded-full border border-white/15 bg-black/30 shadow-lg backdrop-blur-xl transition group-hover:scale-110">
-                        <EyeOff className="size-5" />
-                      </span>
-                      <span className="text-[9px] font-bold drop-shadow">{isSwahili ? 'Sivutiwi' : 'Not interested'}</span>
-                    </button>
-
                     <button aria-label={isSwahili ? 'Shiriki video' : 'Share video'} className="group flex flex-col items-center gap-1 text-white" onClick={() => void shareReel(reel)} type="button">
                       <span className="flex size-11 items-center justify-center rounded-full border border-white/15 bg-black/30 shadow-lg backdrop-blur-xl transition group-hover:scale-110">
                         <Share2 className="size-5" />
@@ -1416,31 +1487,69 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
                       <span className="text-[9px] font-bold drop-shadow">{isSwahili ? 'Shiriki' : 'Share'}</span>
                     </button>
 
-                    <button aria-label={isSwahili ? 'Pakua video' : 'Download video'} className="group flex flex-col items-center gap-1 text-white" disabled={downloadBusy} onClick={() => void downloadReel(reel)} type="button">
-                      <span className="flex size-11 items-center justify-center rounded-full border border-white/15 bg-black/30 shadow-lg backdrop-blur-xl transition group-hover:scale-110">
-                        {downloadBusy ? <LoaderCircle className="size-5 animate-spin" /> : <ArrowDownToLine className="size-5" />}
-                      </span>
-                      <span className="text-[9px] font-bold drop-shadow">{isSwahili ? 'Pakua' : 'Download'}</span>
-                    </button>
+                    <div className="relative">
+                      <button
+                        aria-expanded={stackMenuId === reel.id}
+                        aria-label={isSwahili ? 'Chaguo zaidi' : 'More options'}
+                        className="flex size-11 items-center justify-center rounded-full border border-white/15 bg-black/30 shadow-lg backdrop-blur-xl transition hover:scale-110"
+                        onClick={(event) => { event.stopPropagation(); setStackMenuId((current) => (current === reel.id ? null : reel.id)); }}
+                        type="button"
+                      >
+                        <MoreVertical className="size-5" />
+                      </button>
+                      {stackMenuId === reel.id && (
+                        <div className="absolute bottom-12 right-0 z-30 w-44 overflow-hidden rounded-xl border border-white/15 bg-[#141418]/95 py-1 text-left shadow-2xl backdrop-blur-xl" data-stack-menu="true">
+                          <button
+                            className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-[11px] font-bold text-white/80 transition hover:bg-white/10 hover:text-white"
+                            onClick={() => { setStackMenuId(null); void markNotInterested(reel); }}
+                            type="button"
+                          >
+                            <EyeOff className="size-4" /> {isSwahili ? 'Sionyeshe video kama hii' : 'Not interested'}
+                          </button>
+                          <button
+                            className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-[11px] font-bold text-white/80 transition hover:bg-white/10 hover:text-white disabled:opacity-50"
+                            disabled={downloadBusy}
+                            onClick={() => { setStackMenuId(null); void downloadReel(reel); }}
+                            type="button"
+                          >
+                            {downloadBusy ? <LoaderCircle className="size-4 animate-spin" /> : <ArrowDownToLine className="size-4" />} {isSwahili ? 'Pakua video' : 'Download video'}
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   </div>
 
+                  {/* Soft bottom vignette keeps the white creator/caption text readable. */}
+                  <div
+                    className="shorts-clean-hide pointer-events-none absolute inset-x-0 bottom-0 z-[5] h-[46%]"
+                    style={{ background: 'linear-gradient(to top, rgba(0,0,0,0.85), transparent)' }}
+                  />
                   <div className="shorts-clean-hide absolute bottom-0 left-0 right-[76px] z-10 space-y-1.5 p-3 pb-7 sm:p-4 sm:pb-8">
-                    <div className="flex min-w-0 items-center gap-2">
-                      <Link className="min-w-0 truncate text-xs font-black text-white drop-shadow-lg hover:underline" href={`/seller/${encodeURIComponent(reel.sellerUsername)}`}>@{reel.sellerUsername}</Link>
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
+                      <Link className="min-w-0 truncate text-sm font-black text-white drop-shadow-lg hover:underline" href={`/seller/${encodeURIComponent(reel.sellerUsername)}`}>{formatCreatorName(reel.sellerUsername)}</Link>
+                      <span className="inline-flex max-w-[60%] shrink-0 items-center gap-1 rounded-full border border-white/20 bg-black/40 px-2 py-0.5 text-[9px] font-bold text-white/85 backdrop-blur">
+                        <span aria-hidden="true">📍</span>
+                        <span className="max-w-[140px] truncate">{reel.universityName?.trim() || campusFallbackLabel}</span>
+                      </span>
                       <span className="shrink-0 text-[9px] text-white/65">· {relativeTime(reel.createdAt, isSwahili)}</span>
-                      {reel.universityName && <span className="max-w-[42%] truncate text-[9px] text-white/65">· {reel.universityName}</span>}
                     </div>
-                    <h2 className="line-clamp-1 text-base font-black leading-tight tracking-tight text-white drop-shadow-[0_2px_10px_rgba(0,0,0,.65)]">{reel.listingTitle}</h2>
-                    {reel.caption && <p className="line-clamp-1 text-[11px] font-medium leading-4 text-white/85 drop-shadow">{reel.caption}</p>}
+                    <h2 className="line-clamp-1 text-base font-black leading-tight tracking-tight text-white drop-shadow-[0_2px_10px_rgba(0,0,0,.65)]">{productDisplayName(reel.listingTitle, productFallbackLabel)}</h2>
+                    {reel.caption && <p className="line-clamp-2 text-[11px] font-medium leading-4 text-white/85 drop-shadow">{reel.caption}</p>}
                     <div className="flex items-center gap-2 pt-1 text-[9px] font-semibold text-white/70">
                       <span className={`shorts-audio-eq ${isPaused ? 'is-paused' : ''}`} aria-hidden="true"><i /><i /><i /><i /></span>
-                      <span className="max-w-[160px] truncate">{isSwahili ? 'Sauti ya video' : 'Original video sound'} · @{reel.sellerUsername}</span>
+                      <span className="max-w-[160px] truncate">{isSwahili ? 'Sauti ya video' : 'Original video sound'} · {formatCreatorName(reel.sellerUsername)}</span>
                       <span className={`shorts-vinyl ${isPaused ? 'is-paused' : ''}`} aria-hidden="true"><i /></span>
                     </div>
                     <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                      <span className="rounded-full border border-lime-200/25 bg-lime-300/15 px-2.5 py-1 text-xs font-black text-lime-200 shadow-lg backdrop-blur-xl">{formatPrice(reel.priceTsh)}</span>
-                      <Link className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1.5 text-[9px] font-black text-slate-950 shadow-xl transition hover:bg-lime-200" href={`/listing/${reel.listingId}`}>
-                        <ShoppingBag className="size-3" /> {isSwahili ? 'Angalia bidhaa' : 'View product'}
+                      <Link
+                        className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-black/45 px-3 py-1.5 text-[11px] font-black text-white shadow-lg ring-1 ring-white/15 backdrop-blur-xl transition hover:bg-black/65"
+                        href={`/listing/${reel.listingId}`}
+                      >
+                        <span aria-hidden="true">🛍</span>
+                        <span className="min-w-0 truncate">{productDisplayName(reel.listingTitle, productFallbackLabel)}</span>
+                        <span aria-hidden="true" className="shrink-0 text-white/50">•</span>
+                        <span className="shrink-0 text-[#f7d94c]">{formatPrice(reel.priceTsh)}</span>
+                        <span className="shrink-0 text-[#f7d94c]">→ {isSwahili ? 'Angalia' : 'View'}</span>
                       </Link>
                       <span className="text-[9px] font-semibold text-white/70">{compactCount(stats.viewCount)} views</span>
                     </div>
@@ -1477,6 +1586,29 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
             })}
             </div>
           </div>
+            {isDesktop && visibleReels.length > 1 && (
+              <div aria-label={isSwahili ? 'Urambazaji wa video' : 'Reel navigation'} className="absolute left-[calc(100%+14px)] top-1/2 z-30 hidden -translate-y-1/2 flex-col gap-3 lg:flex" role="group">
+                <button
+                  aria-label={isSwahili ? 'Video iliyotangulia' : 'Previous reel'}
+                  className="flex size-11 items-center justify-center rounded-full border border-white/15 bg-white/10 text-white shadow-xl backdrop-blur-xl transition hover:scale-105 hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-35"
+                  disabled={activeIndex <= 0}
+                  onClick={() => moveToReel(activeIndex - 1)}
+                  type="button"
+                >
+                  <ChevronUp className="size-5" />
+                </button>
+                <button
+                  aria-label={isSwahili ? 'Video inayofuata' : 'Next reel'}
+                  className="flex size-11 items-center justify-center rounded-full border border-white/15 bg-white/10 text-white shadow-xl backdrop-blur-xl transition hover:scale-105 hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-35"
+                  disabled={activeIndex >= visibleReels.length - 1}
+                  onClick={() => moveToReel(activeIndex + 1)}
+                  type="button"
+                >
+                  <ChevronDown className="size-5" />
+                </button>
+              </div>
+            )}
+          </div>
         )}
 
         {shareMessage && <div className="mt-3 rounded-xl border border-divider bg-surface px-4 py-2.5 text-center text-xs font-bold text-ink shadow-sm">{shareMessage}</div>}
@@ -1492,12 +1624,29 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
         </div>
         {activeReel ? (
           <>
-            <div className="mt-5 rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+            <div className="mt-5 rounded-xl border border-white/10 bg-[#18181D] p-4">
               <p className="text-[9px] font-black uppercase tracking-[0.16em] text-white/45">{isSwahili ? 'Bidhaa kwenye video' : 'Featured product'}</p>
-              <h3 className="mt-2 line-clamp-2 text-sm font-black leading-5 text-white">{activeReel.listingTitle}</h3>
-              <p className="mt-2 text-base font-black text-[#f7d94c]">{formatPrice(activeReel.priceTsh)}</p>
+              <div className="mt-3 flex items-start gap-3">
+                <div className="relative size-20 shrink-0 overflow-hidden rounded-lg bg-white/[0.06]">
+                  <div className="absolute inset-0 flex items-center justify-center">
+                    <ShoppingBag className="size-6 text-white/25" />
+                  </div>
+                  {/* Thumbnail: first frame of the reel video. Falls back to the icon tile while metadata loads or on failure. */}
+                  <video aria-hidden="true" className="absolute inset-0 size-full object-cover" muted playsInline preload="metadata" src={`${activeReel.videoUrl}#t=0.5`} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h3 className="line-clamp-2 text-sm font-black leading-5 text-white">{productDisplayName(activeReel.listingTitle, productFallbackLabel)}</h3>
+                  <p className="mt-1.5 text-lg font-black tracking-tight text-[#f7d94c]">{formatPrice(activeReel.priceTsh)}</p>
+                  {activeReel.universityName && (
+                    <span className="mt-1.5 inline-flex max-w-full items-center gap-1 rounded-full border border-white/10 bg-white/[0.06] px-2 py-0.5 text-[9px] font-bold text-white/70">
+                      <span aria-hidden="true">📍</span>
+                      <span className="min-w-0 truncate">{activeReel.universityName}</span>
+                    </span>
+                  )}
+                </div>
+              </div>
               <div className="mt-3 flex items-center justify-between gap-2">
-                <Link className="min-w-0 truncate text-[11px] font-bold text-white/70 hover:text-white" href={`/seller/${encodeURIComponent(activeReel.sellerUsername)}`}>@{activeReel.sellerUsername}</Link>
+                <Link className="min-w-0 truncate text-[11px] font-bold text-white/70 hover:text-white" href={`/seller/${encodeURIComponent(activeReel.sellerUsername)}`}>{formatCreatorName(activeReel.sellerUsername)}</Link>
                 <Link className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#f7d94c] px-3 py-2 text-[10px] font-black text-slate-950 transition hover:bg-[#ffe879]" href={`/listing/${activeReel.listingId}`}><ShoppingBag className="size-3.5" />{isSwahili ? 'Angalia bidhaa' : 'View product'}</Link>
               </div>
             </div>

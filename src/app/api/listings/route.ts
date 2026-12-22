@@ -15,7 +15,7 @@ const listingSchema = z.object({
   condition: z.enum(['new', 'like_new', 'used', 'refurbished']).default('used'),
   priceTsh: z.number().int().positive().max(1000000000),
   meetingPlace: z.string().trim().min(2).max(180),
-  images: z.array(z.string().url()).max(3),
+  images: z.array(z.string().url()).max(5),
 });
 
 export async function GET() {

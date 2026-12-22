@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from 'next';
-import Image from 'next/image';
 import { Suspense } from 'react';
 import { NextIntlClientProvider } from 'next-intl';
 import { getMessages, setRequestLocale } from 'next-intl/server';
@@ -8,13 +7,10 @@ import { notFound } from 'next/navigation';
 
 import { AppSplashScreen } from '@/components/branding/app-splash-screen';
 import { PwaRuntime } from '@/components/pwa/pwa-runtime';
-import { LegalAcceptanceGate } from '@/components/legal/legal-acceptance-gate';
 import { UniversityGate } from '@/components/auth/university-gate';
 import { BottomNavigation } from '@/components/navigation/bottom-navigation';
+import { SiteHeader } from '@/components/navigation/site-header';
 import { AppearanceProvider } from '@/components/appearance/appearance-provider';
-import { AppearanceControl } from '@/components/appearance/appearance-control';
-import { LanguageSwitcher } from '@/components/navigation/language-switcher';
-import { Link } from '@/i18n/navigation';
 import { routing } from '@/i18n/routing';
 
 import '../globals.css';
@@ -154,7 +150,6 @@ export default async function LocaleLayout({ children, params }: LocaleLayoutPro
           <PwaRuntime />
           <AppSplashScreen />
           <UniversityGate />
-          <LegalAcceptanceGate />
 
           <a
             className="sr-only fixed left-4 top-4 z-[100] rounded-xl bg-brand-950 px-5 py-3 text-sm font-bold text-white focus:not-sr-only"
@@ -163,45 +158,19 @@ export default async function LocaleLayout({ children, params }: LocaleLayoutPro
             {locale === 'sw' ? 'Ruka kwenda kwenye maudhui' : 'Skip to main content'}
           </a>
 
-          <header className="app-shell-header sticky top-0 z-30 border-b border-divider bg-white/90 shadow-sm backdrop-blur-xl">
-            <div className="mx-auto flex h-[68px] w-full max-w-6xl items-center justify-between px-4 sm:px-6">
-              <Link
-                aria-label="Chuobasket home"
-                className="group inline-flex items-center gap-2.5"
-                href="/"
-              >
-                <Image
-                  alt="Chuobasket"
-                  className="size-10 rounded-xl object-cover shadow-sm transition group-hover:scale-105"
-                  height={40}
-                  priority
-                  src={pwaIcon}
-                  width={40}
-                />
-
-                <span className="text-lg font-black tracking-tight text-brand-950">
-                  Chuobasket
-                </span>
-              </Link>
-
-              <div className="flex items-center gap-3">
-                <AppearanceControl />
-                <Suspense
-                  fallback={
-                    <div
-                      aria-hidden="true"
-                      className="h-10 w-24 rounded-full border border-divider bg-slate-50"
-                    />
-                  }
-                >
-                  <LanguageSwitcher />
-                </Suspense>
-              </div>
-            </div>
-          </header>
+          <Suspense
+            fallback={
+              <div
+                aria-hidden="true"
+                className="sticky top-0 z-40 h-[54px] border-b border-divider bg-white md:h-16"
+              />
+            }
+          >
+            <SiteHeader />
+          </Suspense>
 
           <div
-            className="app-shell-content mx-auto min-h-[calc(100svh-68px)] w-full max-w-6xl pb-36 pt-6 sm:pt-8"
+            className="app-shell-content mx-auto min-h-[calc(100svh-64px)] w-full max-w-6xl px-4 pb-28 pt-4 sm:px-6 sm:pt-5 md:pb-12 lg:px-8"
             id="main-content"
             tabIndex={-1}
           >

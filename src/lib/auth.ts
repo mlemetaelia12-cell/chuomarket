@@ -46,6 +46,10 @@ const trustedOrigins = [
   'https://chuobasket.vercel.app',
   ...(process.env.BETTER_AUTH_URL ? [process.env.BETTER_AUTH_URL] : []),
   ...(process.env.VERCEL_URL ? [`https://${process.env.VERCEL_URL}`] : []),
+  // The sandbox preview reaches the dev server through the public proxy host.
+  ...(process.env.BASE44_PREVIEW_MODE === '1' && process.env.BASE44_PUBLIC_HOST_SUFFIX
+    ? [`https://3000-${process.env.BASE44_PUBLIC_HOST_SUFFIX}`]
+    : []),
   ...(isShortsPreviewBranch ? ['https://chuomarket-git-feat-chuobasket-reels-r-808c42-brellbook-company.vercel.app'] : []),
 ];
 
