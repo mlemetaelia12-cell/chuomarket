@@ -16,7 +16,7 @@ const useNodeDriver = process.env.DATABASE_DRIVER === 'pg';
 type Database = NeonHttpDatabase<typeof schema>;
 
 const nodeDb = useNodeDriver
-  ? drizzleNodePostgres({ connection: databaseUrl, max: 10 }, { schema })
+  ? drizzleNodePostgres({ connection: databaseUrl, max: 10, schema })
   : null;
 
 export const db: Database = (
