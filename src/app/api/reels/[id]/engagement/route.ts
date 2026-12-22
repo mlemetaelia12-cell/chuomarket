@@ -9,9 +9,11 @@ import {
   productReelComments,
   productReelCommentLikes,
   productReelFavorites,
+  productReelFeedback,
   productReelLikes,
   productReels,
   productReelViews,
+  productReelWatchEvents,
   userFollows,
   users,
   listings,
@@ -26,8 +28,10 @@ type RouteContext = { params: Promise<{ id: string }> };
 
 const actionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('view'), viewId: z.string().uuid().optional() }),
+  z.object({ action: z.literal('watch'), sessionId: z.string().uuid(), watchDurationMs: z.number().int().min(0).max(60000), completion: z.boolean(), skipped: z.boolean() }),
   z.object({ action: z.literal('like') }),
   z.object({ action: z.literal('favorite') }),
+  z.object({ action: z.literal('not-interested') }),
   z.object({ action: z.literal('follow') }),
   z.object({ action: z.literal('comment'), body: z.string().trim().min(1).max(500), parentCommentId: z.string().uuid().nullable().optional() }),
   z.object({ action: z.literal('comment-like'), commentId: z.string().uuid() }),
@@ -171,8 +175,8 @@ export async function POST(request: Request, context: RouteContext) {
     // add another view without inflating counts from duplicate requests.
     await db.insert(productReelViews).values({
       reelId: id,
-      userId: null,
-      visitorId: viewId,
+      userId: viewer?.id ?? null,
+      visitorId: viewer ? null : viewId,
     }).onConflictDoNothing();
 
     const engagement = await readEngagement(id, reel.ownerId, viewer?.id ?? null, false);
@@ -180,7 +184,25 @@ export async function POST(request: Request, context: RouteContext) {
       { ...engagement, counted: true },
       { headers: { 'Cache-Control': 'no-store, max-age=0' } },
     );
-  }  const viewer = await requireMarketplaceUser();
+  }
+
+  if (parsed.data.action === 'watch') {
+    if (!(await enforceRateLimit(request, 'reel-watch', 240, 60))) {
+      return NextResponse.json({ error: 'rate_limited' }, { status: 429 });
+    }
+    const viewer = await requireMarketplaceUser();
+    await db.insert(productReelWatchEvents).values({
+      sessionId: parsed.data.sessionId,
+      reelId: id,
+      userId: viewer?.id ?? null,
+      watchDurationMs: parsed.data.watchDurationMs,
+      completion: parsed.data.completion,
+      skipped: parsed.data.skipped,
+    }).onConflictDoNothing();
+    return NextResponse.json({ recorded: true }, { headers: { 'Cache-Control': 'no-store' } });
+  }
+
+  const viewer = await requireMarketplaceUser();
   if (!viewer) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   if (!(await hasAcceptedCurrentLegalTerms(viewer.id))) {
     return NextResponse.json({ error: 'terms_required' }, { status: 428 });
@@ -196,6 +218,8 @@ export async function POST(request: Request, context: RouteContext) {
       ? { userLimit: 120, ipLimit: 240 }
       : parsed.data.action === 'follow'
       ? { userLimit: 30, ipLimit: 60 }
+      : parsed.data.action === 'not-interested'
+        ? { userLimit: 60, ipLimit: 120 }
       : { userLimit: 120, ipLimit: 240 };
   if (!(await enforceUserRateLimit(request, `reel-${parsed.data.action}`, viewer.id, rateLimit.userLimit, rateLimit.ipLimit, 60))) {
     return NextResponse.json({ error: 'rate_limited' }, { status: 429 });
@@ -212,6 +236,14 @@ export async function POST(request: Request, context: RouteContext) {
       } else {
         await db.insert(productReelLikes).values({ reelId: id, userId: viewer.id }).onConflictDoNothing();
       }
+      break;
+    }
+    case 'not-interested': {
+      await db.insert(productReelFeedback).values({
+        reelId: id,
+        userId: viewer.id,
+        feedbackType: 'not_interested',
+      }).onConflictDoNothing();
       break;
     }
     case 'favorite': {

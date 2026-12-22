@@ -2042,6 +2042,41 @@ export const productReelViews = pgTable(
   ],
 );
 
+export const productReelFeedback = pgTable(
+  'product_reel_feedback',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    reelId: uuid('reel_id').notNull().references(() => productReels.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    feedbackType: varchar('feedback_type', { length: 32 }).notNull().default('not_interested'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('product_reel_feedback_user_reel_unique').on(t.userId, t.reelId),
+    index('product_reel_feedback_user_created_idx').on(t.userId, t.createdAt),
+    check('product_reel_feedback_type_check', sql`${t.feedbackType} IN ('not_interested')`),
+  ],
+);
+
+export const productReelWatchEvents = pgTable(
+  'product_reel_watch_events',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    sessionId: uuid('session_id').notNull().unique(),
+    reelId: uuid('reel_id').notNull().references(() => productReels.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }),
+    watchDurationMs: integer('watch_duration_ms').notNull().default(0),
+    completion: boolean('completion').notNull().default(false),
+    skipped: boolean('skipped').notNull().default(false),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('product_reel_watch_events_reel_created_idx').on(t.reelId, t.createdAt),
+    index('product_reel_watch_events_user_created_idx').on(t.userId, t.createdAt),
+    check('product_reel_watch_events_duration_check', sql`${t.watchDurationMs} >= 0 AND ${t.watchDurationMs} <= 60000`),
+  ],
+);
+
 export const productReelComments = pgTable(
   'product_reel_comments',
   {
