@@ -1,4 +1,4 @@
-# Chuo Market
+# ChuoBasket
 
 ChuoBasket is a Tanzania-focused multi-university student marketplace built with Next.js 15, React 19, TypeScript, Drizzle ORM, Neon PostgreSQL, Better Auth, Cloudflare R2, and Pesapal API 3.0.
 
@@ -13,6 +13,10 @@ ChuoBasket is a Tanzania-focused multi-university student marketplace built with
 - Seller verification, seller reviews, marketplace reporting, admin tools, referrals, reward points, and Tanzania-time daily rewards.
 - English/Swahili locale routing and TZS presentation.
 - PWA manifest and standard/maskable icons. Offline data sync is not implemented.
+
+## Currently disabled modules
+
+The Library/Notes, Housing/Rooms, Wanted Products and wanted-product offers, Campus Alerts, Student Services, and Lost & Found modules are currently disabled in the application routes and navigation. Their historical database schema, migration files, and existing records remain preserved; this removal did not delete user data or change the database schema.
 
 ## Runtime requirements
 
