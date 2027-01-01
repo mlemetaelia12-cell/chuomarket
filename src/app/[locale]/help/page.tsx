@@ -78,7 +78,7 @@ export default async function HelpPage() {
       href: '/about',
       icon: Info,
       title: sw ? 'Kuhusu ChuoBasket' : 'About ChuoBasket',
-      description: sw ? 'Fahamu jukwaa, kampuni inayoliendesha na huduma zake.' : 'Learn about the platform, its company and student services.',
+      description: sw ? 'Fahamu ChuoBasket na soko la wanafunzi.' : 'Learn about ChuoBasket and the student marketplace.',
       tone: 'from-fuchsia-500 to-purple-700',
     },
   ];
@@ -90,7 +90,7 @@ export default async function HelpPage() {
         <div aria-hidden="true" className="pointer-events-none absolute -bottom-24 left-1/3 -z-10 size-60 rounded-full bg-pink-400/25 blur-3xl" />
         <p className="text-[9px] font-black uppercase tracking-[0.2em] text-pink-200">CHUOBASKET · HELP CENTRE</p>
         <h1 className="mt-3 text-3xl font-black tracking-tight sm:text-4xl">{sw ? 'Tunaweza kukusaidia nini?' : 'How can we help?'}</h1>
-        <p className="mt-3 max-w-2xl text-xs leading-6 text-white/75 sm:text-sm">{sw ? 'Pata mwongozo wa kutumia ChuoBasket, kulinda akaunti yako na kufanya biashara salama ndani ya jamii ya vyuo.' : 'Find guidance for using ChuoBasket, protecting your account and trading safely across campus communities.'}</p>
+        <p className="mt-3 max-w-2xl text-xs leading-6 text-white/75 sm:text-sm">{sw ? 'Pata mwongozo wa kutumia ChuoBasket, kulinda akaunti yako na kufanya biashara salama sokoni.' : 'Find guidance for using ChuoBasket, protecting your account and trading safely across campus communities.'}</p>
       </header>
 
       <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
