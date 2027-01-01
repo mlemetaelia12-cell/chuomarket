@@ -1120,7 +1120,6 @@ export function ReelsFeed({ canUpload, initialReelId = null, locale }: Props) {
           style={{ top: 'calc(env(safe-area-inset-top) + 46px)' }}
         >
           <Link className="shrink-0 text-[10px] font-black tracking-wider text-white/65" href="/">SOKO</Link>
-          <Link className="shrink-0 text-[10px] font-black tracking-wider text-white/65" href="/community">JAMII</Link>
           <button
             aria-pressed={activeTab === 'following'}
             className={`relative shrink-0 py-1 text-[10px] font-black tracking-wider ${activeTab === 'following' ? 'text-[#f7d94c]' : 'text-white/65'}`}

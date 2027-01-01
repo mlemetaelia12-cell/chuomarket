@@ -1,17 +1,16 @@
 # Chuo Market
 
-Chuo Market is a Tanzania-focused student marketplace and campus community built with Next.js 15, React 19, TypeScript, Drizzle ORM, Neon PostgreSQL, Better Auth, Cloudflare R2, and Pesapal API 3.0.
+ChuoBasket is a Tanzania-focused multi-university student marketplace built with Next.js 15, React 19, TypeScript, Drizzle ORM, Neon PostgreSQL, Better Auth, Cloudflare R2, and Pesapal API 3.0.
 
 **This repository has an existing production database history. Do not reset, push, regenerate, or apply migrations simply to make local setup easier.** The Drizzle migration directory and journal are protected assets; compare the target database's applied migration state with the inventory before any approved database operation.
 
 ## Current project capabilities
 
 - Username/password registration and login, Better Auth sessions, and role-based admin areas.
-- Marketplace listings, image upload to Cloudflare R2, search/filtering, seller profiles, favorites, and seller dashboard.
-- Free lifetime listing entitlement, paid subscription plans, queued subscription periods, featured listings, and boosts.
+- Marketplace listings, Cloudflare R2 image uploads, search/filtering, seller profiles, favorites, messaging, product Reels, and seller dashboard.
+- Free lifetime listing entitlement, paid seller plans, queued subscription periods, Featured listings, and Boosts.
 - Pesapal API 3.0 checkout with server-side transaction status verification and database fulfilment.
-- Student community categories for study materials, rooms/roommates, and lost & found.
-- Reports, moderation, admin tools, referrals, reward points, and Tanzania-time daily rewards.
+- Seller verification, seller reviews, marketplace reporting, admin tools, referrals, reward points, and Tanzania-time daily rewards.
 - English/Swahili locale routing and TZS presentation.
 - PWA manifest and standard/maskable icons. Offline data sync is not implemented.
 

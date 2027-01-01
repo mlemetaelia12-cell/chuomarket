@@ -106,7 +106,7 @@ const applicationSchema = {
   operatingSystem: 'Any device with a modern web browser',
   inLanguage: ['en', 'sw'],
   description:
-    'A Tanzania-focused multi-university student marketplace and campus community platform for buying and selling products, finding student services, messaging sellers, sharing learning resources, housing and campus information.',
+    'A Tanzania-focused multi-university student marketplace for discovering products, connecting with sellers, messaging and sharing short product videos.',
   publisher: { '@id': 'https://chuobasket.vercel.app/#organization' },
   offers: {
     '@type': 'Offer',
@@ -319,7 +319,7 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
             <p className="mt-3 max-w-lg text-xs leading-6 text-slate-300 sm:text-sm">
               {isSwahili
                 ? 'Gundua bidhaa na huduma kutoka kwa wanafunzi katika vyuo mbalimbali Tanzania.'
-                : 'Discover useful finds, student sellers and campus services across Tanzania.'}
+                : 'Discover useful products and student sellers across Tanzania.'}
             </p>
             <div className="mt-5 flex flex-wrap items-center gap-2.5">
               <Link

@@ -914,14 +914,22 @@ export function ChatThread({ conversationId, embedded = false }: { conversationI
       )}
 
       <section className={styles.productContext + " shrink-0 border-b border-slate-100 bg-slate-50/70 px-3 py-1.5 sm:px-5"}>
-        <Link className="flex min-h-12 items-center gap-2 rounded-xl border border-slate-200 bg-white p-1.5 transition hover:border-[#b7e4d8]" href={conversation.listingId ? `/listing/${conversation.listingId}` : `/wanted/${conversation.wantedProductId}`}>
-          {conversation.listingImage ? <Image alt={conversation.listingTitle} className="size-10 shrink-0 rounded-lg bg-slate-50 object-cover" height={40} src={conversation.listingImage} unoptimized width={40} /> : <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-[#008069]"><Package className="size-4" /></span>}
-          <span className="flex min-w-0 flex-1 items-center justify-between gap-3">
-            <span className="min-w-0 truncate text-[11px] font-extrabold text-slate-900 sm:text-xs">{conversation.listingTitle}</span>
-            <span className="shrink-0 text-[11px] font-black text-[#008069]">TSh {conversation.listingPriceTsh.toLocaleString('en-TZ')}</span>
-          </span>
-          <span className={`shrink-0 rounded-full px-2.5 py-1.5 text-[8px] font-black tracking-wide ${conversation.listingStatus === 'sold' ? 'bg-slate-100 text-slate-500' : conversation.listingReserved ? 'bg-amber-50 text-amber-700' : conversation.listingStatus === 'published' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>{statusLabel}</span>
-        </Link>
+        {conversation.listingId ? (
+          <Link className="flex min-h-12 items-center gap-2 rounded-xl border border-slate-200 bg-white p-1.5 transition hover:border-[#b7e4d8]" href={`/listing/${conversation.listingId}`}>
+            {conversation.listingImage ? <Image alt={conversation.listingTitle} className="size-10 shrink-0 rounded-lg bg-slate-50 object-cover" height={40} src={conversation.listingImage} unoptimized width={40} /> : <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-[#008069]"><Package className="size-4" /></span>}
+            <span className="flex min-w-0 flex-1 items-center justify-between gap-3">
+              <span className="min-w-0 truncate text-[11px] font-extrabold text-slate-900 sm:text-xs">{conversation.listingTitle}</span>
+              <span className="shrink-0 text-[11px] font-black text-[#008069]">TSh {conversation.listingPriceTsh.toLocaleString('en-TZ')}</span>
+            </span>
+            <span className={`shrink-0 rounded-full px-2.5 py-1.5 text-[8px] font-black tracking-wide ${conversation.listingStatus === 'sold' ? 'bg-slate-100 text-slate-500' : conversation.listingReserved ? 'bg-amber-50 text-amber-700' : conversation.listingStatus === 'published' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>{statusLabel}</span>
+          </Link>
+        ) : (
+          <div className="flex min-h-12 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-1.5 opacity-80">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-500"><Package className="size-4" /></span>
+            <span className="min-w-0 flex-1 truncate text-[11px] font-extrabold text-slate-700">{conversation.listingTitle}</span>
+            <span className="shrink-0 text-[9px] font-bold text-slate-400">{sw ? 'Ombi la zamani' : 'Legacy request'}</span>
+          </div>
+        )}
         {Boolean(conversation.listingId) && !conversation.isWanted && !conversation.isBuyer && conversation.listingStatus === 'published' && (
           <div className="mt-2 flex justify-end">
             <button

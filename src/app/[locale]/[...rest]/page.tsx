@@ -1,7 +1,6 @@
 import { redirect, notFound } from 'next/navigation';
 
-const routeShortcuts = ['upload-notes', 'lost-found', 'rooms'] as const;
-type Shortcut = (typeof routeShortcuts)[number];
+const retiredShortcuts = ['upload-notes', 'lost-found', 'rooms'] as const;
 
 export default async function RouteShortcutPage({
   params,
@@ -9,16 +8,8 @@ export default async function RouteShortcutPage({
   params: Promise<{ locale: string; rest: string[] }>;
 }) {
   const { locale, rest } = await params;
-  if (rest.length !== 1 || !routeShortcuts.includes(rest[0] as Shortcut)) {
-    notFound();
+  if (rest.length === 1 && retiredShortcuts.includes(rest[0] as (typeof retiredShortcuts)[number])) {
+    redirect(`/${locale}`);
   }
-
-  const shortcut = rest[0] as Shortcut;
-  if (shortcut === 'upload-notes') {
-    redirect(`/${locale}/community/new?type=material`);
-  }
-  if (shortcut === 'lost-found') {
-    redirect(`/${locale}/community?type=lost_found`);
-  }
-  redirect(`/${locale}/community?type=room`);
+  notFound();
 }

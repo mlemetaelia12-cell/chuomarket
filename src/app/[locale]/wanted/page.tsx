@@ -1,1 +1,0 @@
-import{WantedBoard}from'@/components/wanted/wanted-board';export default function WantedPage(){return <WantedBoard/>;}

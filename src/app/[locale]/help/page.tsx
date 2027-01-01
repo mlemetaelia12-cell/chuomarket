@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { BookOpenCheck, Building2, FileText, Headset, Info, Mail, MessageCircle, ShieldCheck, ShoppingBag, Trash2 } from 'lucide-react';
+import { Building2, FileText, Headset, Info, Mail, MessageCircle, ShieldCheck, ShoppingBag, Trash2 } from 'lucide-react';
 import { Link } from '@/i18n/navigation';
 import { getLocale } from 'next-intl/server';
 
@@ -45,13 +45,6 @@ export default async function HelpPage() {
       title: sw ? 'Msaada wa ujumbe' : 'Messaging help',
       description: sw ? 'Jifunze kutumia mazungumzo, picha, kushiriki bidhaa na alama za kusomwa.' : 'Get help with chats, photos, product sharing and read receipts.',
       tone: 'from-violet-500 to-indigo-700',
-    },
-    {
-      href: '/community',
-      icon: BookOpenCheck,
-      title: sw ? 'Community na PDF' : 'Community and PDFs',
-      description: sw ? 'Pata notes, past papers na machapisho ya wanafunzi.' : 'Find student notes, past papers and community posts.',
-      tone: 'from-cyan-500 to-blue-700',
     },
     {
       href: '/',
