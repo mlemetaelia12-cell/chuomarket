@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { db } from '@/db';
 import { sellerVerifications, universities, users } from '@/db/schema';
 import { getAdminActor } from '@/lib/admin';
+import { recordAdminAction } from '@/lib/audit';
 
 export const dynamic = 'force-dynamic';
 const schema = z.object({ id: z.string().uuid(), status: z.enum(['verified', 'rejected']), reviewerNote: z.string().trim().max(500).optional() });
@@ -35,6 +36,7 @@ export async function PATCH(request: Request) {
   if (!parsed.success) return NextResponse.json({ error: 'invalid_request' }, { status: 400 });
   const adminProfile = await db.query.users.findFirst({ where: eq(users.authUserId, actor.id) });
   if (!adminProfile) return NextResponse.json({ error: 'admin_profile_missing' }, { status: 409 });
+  await recordAdminAction(actor, 'review_verification', { id: parsed.data.id, status: parsed.data.status });
   const [updated] = await db.update(sellerVerifications).set({
     status: parsed.data.status,
     reviewerNote: parsed.data.reviewerNote?.trim() || null,

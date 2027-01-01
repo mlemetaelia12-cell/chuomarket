@@ -4,9 +4,18 @@ import { eq } from 'drizzle-orm';
 
 import { db } from '@/db';
 import { authUsers, users } from '@/db/schema';
+import { hasVerifiedSession } from '@/lib/admin-two-factor';
 import { getSession } from '@/lib/session';
 
+/** An admin who has also passed two-step sign-in in this session. */
 export async function getAdminActor() {
+  const identity = await getAdminIdentity();
+  if (!identity) return null;
+  return (await hasVerifiedSession(identity.id, identity.sessionId)) ? identity : null;
+}
+
+/** Admin by role only. Use solely for the two-step sign-in screen and its API. */
+export async function getAdminIdentity() {
   const session = await getSession();
   if (!session) return null;
 
@@ -40,5 +49,6 @@ export async function getAdminActor() {
     id: authUser.id,
     role: authUser.role,
     username: authUser.username,
+    sessionId: session.session.id,
   } as const;
 }

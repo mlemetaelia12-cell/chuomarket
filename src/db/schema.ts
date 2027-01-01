@@ -2124,3 +2124,31 @@ export const userFollows = pgTable(
     check('user_follows_no_self_check', sql`${t.followerId} <> ${t.followingId}`),
   ],
 );
+
+// Admin security: two-step sign-in and an append-only record of admin actions.
+export const adminTwoFactor = pgTable('admin_two_factor', {
+  authUserId: text('auth_user_id').primaryKey(),
+  secretEncrypted: text('secret_encrypted').notNull(),
+  confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
+  recoveryHashes: text('recovery_hashes').array().notNull().default(sql`'{}'::text[]`),
+  lastUsedStep: integer('last_used_step'),
+  failedAttempts: integer('failed_attempts').notNull().default(0),
+  lockedUntil: timestamp('locked_until', { withTimezone: true }),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const adminTwoFactorSessions = pgTable('admin_two_factor_sessions', {
+  sessionId: text('session_id').primaryKey(),
+  authUserId: text('auth_user_id').notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+});
+
+export const adminAuditLog = pgTable('admin_audit_log', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  actorAuthUserId: text('actor_auth_user_id').notNull(),
+  actorUsername: text('actor_username'),
+  actorRole: text('actor_role').notNull(),
+  action: text('action').notNull(),
+  details: jsonb('details').notNull().default(sql`'{}'::jsonb`),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});

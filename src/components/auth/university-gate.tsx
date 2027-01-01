@@ -13,6 +13,7 @@ export function UniversityGate() {
       pathname === '/signup' ||
       pathname === '/choose-university' ||
       pathname.startsWith('/admin') ||
+      pathname === '/admin-security' ||
       pathname.startsWith('/superadmin')
     ) return;
 

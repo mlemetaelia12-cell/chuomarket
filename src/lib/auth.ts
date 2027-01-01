@@ -6,10 +6,7 @@ import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { admin, username } from 'better-auth/plugins';
 import { createAccessControl } from 'better-auth/plugins/access';
-import {
-  adminAc,
-  defaultStatements,
-} from 'better-auth/plugins/admin/access';
+import { defaultStatements } from 'better-auth/plugins/admin/access';
 
 import { db } from '@/db';
 import {
@@ -35,8 +32,10 @@ const statement = {
 
 const ac = createAccessControl(statement);
 const userRole = ac.newRole({});
-const adminRole = ac.newRole({ ...adminAc.statements });
-const superadminRole = ac.newRole({ ...adminAc.statements });
+// No permissions for the plugin's own /admin/* endpoints: they would skip two-step sign-in and the
+// activity log. All administration goes through /api/admin.
+const adminRole = ac.newRole({});
+const superadminRole = ac.newRole({});
 
 const isShortsPreviewBranch =
   process.env.VERCEL_ENV === 'preview' &&

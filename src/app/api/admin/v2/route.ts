@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { db } from '@/db';
 import { campusAlerts, housingListings, roommateRequests, reports, serviceListings, studyMaterials, users } from '@/db/schema';
 import { getAdminActor } from '@/lib/admin';
+import { recordAdminAction } from '@/lib/audit';
 import { enforceRateLimit } from '@/lib/rate-limit';
 
 const schema = z.discriminatedUnion('action', [
@@ -49,6 +50,7 @@ export async function POST(request: Request) {
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: 'invalid_request' }, { status: 400 });
   const action = parsed.data;
+  await recordAdminAction(actor, action.action, action);
   if (action.action === 'moderate_material') {
     const [row] = await db.update(studyMaterials).set({ moderationStatus: action.status, updatedAt: new Date() }).where(eq(studyMaterials.id, action.materialId)).returning({ id: studyMaterials.id });
     return row ? NextResponse.json({ ok: true }) : NextResponse.json({ error: 'not_found' }, { status: 404 });

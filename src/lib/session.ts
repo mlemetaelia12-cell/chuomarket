@@ -7,6 +7,7 @@ import { eq } from 'drizzle-orm';
 
 import { db } from '@/db';
 import { authUsers, users } from '@/db/schema';
+import { hasVerifiedSession } from '@/lib/admin-two-factor';
 import { auth } from '@/lib/auth';
 
 export async function getSession() {
@@ -44,6 +45,11 @@ export async function requireRole(allowedRoles: readonly ('user' | 'admin' | 'su
     !allowedRoles.includes(authUser.role)
   ) {
     redirect(`/${locale}`);
+  }
+
+  // Pages that ordinary users cannot open also need two-step sign-in.
+  if (!allowedRoles.includes('user') && !(await hasVerifiedSession(session.user.id, session.session.id))) {
+    redirect(`/${locale}/admin-security`);
   }
 
   return {

@@ -1,4 +1,5 @@
 import { AdminConsole } from '@/components/admin/admin-console';
+import { AuditLog } from '@/components/admin/audit-log';
 import { V2Moderation } from '@/components/admin/v2-moderation';
 import { requireRole } from '@/lib/session';
 import { Link } from '@/i18n/navigation';
@@ -24,6 +25,7 @@ export default async function SuperadminPage() {
       </header>
       <AdminConsole superadmin />
       <V2Moderation />
+      <AuditLog />
     </section>
   );
 }
