@@ -3,7 +3,9 @@
 ## What changed
 - Admins and superadmins need a code from an authenticator app (two-step sign-in) for admin pages and APIs. It lasts 12 hours per sign-in.
 - Admin actions are written to `admin_audit_log`, which the database refuses to edit or delete. Superadmins see the latest 100.
-- Admins can no longer set another user's password. The sign-in library's `/api/auth/admin/*` endpoints are closed.
+- Admins can no longer choose anyone's password. A superadmin can give a locked-out ordinary user a random temporary one; it ends their sign-ins and is logged.
+- Users can change their own password on the Me page.
+- Admins can no longer set another user's password through the sign-in library: its `/api/auth/admin/*` endpoints are closed.
 - "Remove listing" now hides the listing and keeps it. There is no button to restore it yet.
 
 ## Release order
@@ -19,4 +21,4 @@
 - Changing `BETTER_AUTH_SECRET` means every admin has to be reset the same way.
 
 ## Not covered
-- There is no self-service "forgot password". A user who forgets their password currently has no way back in.
+- There is no self-service "forgot password". A locked-out user must ask a superadmin, who should check who they are first. A temporary password is not forced to be changed. Add email reset later.

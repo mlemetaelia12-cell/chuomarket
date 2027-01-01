@@ -130,6 +130,10 @@ export function AdminConsole({ superadmin }: { superadmin: boolean }) {
         unban: 'Ruhusu akaunti',
         resetTwoFactor: 'Weka upya hatua mbili',
         confirmTwoFactor: 'Weka upya uthibitisho wa hatua mbili wa admin huyu?',
+        tempPassword: 'Toa nenosiri la muda',
+        confirmTempPassword: 'Hakikisha kwanza kwamba unaongea na mwenye akaunti. Toa nenosiri la muda kwa',
+        tempPasswordShown: 'Nenosiri la muda (linaonyeshwa mara moja). Mwambie alibadilishe baada ya kuingia.',
+        noPassword: 'Akaunti hii inaingia kwa Google, haina nenosiri.',
         orders: 'Malipo ya hivi karibuni',
         buyer: 'Mnunuzi',
         type: 'Aina',
@@ -180,6 +184,10 @@ export function AdminConsole({ superadmin }: { superadmin: boolean }) {
         unban: 'Unban account',
         resetTwoFactor: 'Reset two-step sign-in',
         confirmTwoFactor: 'Reset two-step sign-in for this admin?',
+        tempPassword: 'Give temporary password',
+        confirmTempPassword: 'First make sure you are talking to the account owner. Give a temporary password to',
+        tempPasswordShown: 'Temporary password (shown once). Ask them to change it after signing in.',
+        noPassword: 'This account signs in with Google and has no password.',
         orders: 'Recent payments',
         buyer: 'Buyer',
         type: 'Type',
@@ -194,6 +202,7 @@ export function AdminConsole({ superadmin }: { superadmin: boolean }) {
   const [notice, setNotice] = useState('');
   const [suspensionDays, setSuspensionDays] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const [temporary, setTemporary] = useState<{ username: string; password: string } | null>(null);
   const [health, setHealth] = useState<{ status: string; checkedAt: string; checks: { name: string; status: string; detail: string }[] } | null>(null);
 
   const load = useCallback(async () => {
@@ -230,6 +239,28 @@ export function AdminConsole({ superadmin }: { superadmin: boolean }) {
       await sendAction(payload);
       await load();
       setNotice(copy.saved);
+    } catch {
+      setError(copy.actionError);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function giveTemporaryPassword(userId: string, username: string) {
+    if (busy || !window.confirm(`${copy.confirmTempPassword} @${username}?`)) return;
+    setBusy(true);
+    setError('');
+    setNotice('');
+    setTemporary(null);
+    try {
+      const response = await fetch('/api/admin', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'temporary_password', userId }),
+      });
+      const result = (await response.json()) as { password?: string; error?: string };
+      if (result.password) setTemporary({ username, password: result.password });
+      else setError(result.error === 'no_password_account' ? copy.noPassword : copy.actionError);
     } catch {
       setError(copy.actionError);
     } finally {
@@ -665,6 +696,17 @@ export function AdminConsole({ superadmin }: { superadmin: boolean }) {
                             <Clock3 className="size-3.5" />{copy.suspend}
                           </button>
                         </>
+                      )}
+                      {superadmin && user.role === 'user' && !user.banned && (
+                        <button className={baseButton} disabled={busy} onClick={() => void giveTemporaryPassword(user.id, user.username)} type="button">
+                          {copy.tempPassword}
+                        </button>
+                      )}
+                      {temporary?.username === user.username && (
+                        <p className="w-full rounded-lg bg-amber-50 p-3 text-xs text-amber-900" role="status">
+                          {copy.tempPasswordShown}
+                          <strong className="mt-1 block select-all font-mono text-base">{temporary.password}</strong>
+                        </p>
                       )}
                       {superadmin && user.role === 'admin' && (
                         <button

@@ -8,6 +8,7 @@ import { universities } from '@/data/universities';
 import { getSession } from '@/lib/session';
 import { ProfileActions } from '@/components/auth/profile-actions';
 import { ProfilePictureForm } from '@/components/auth/profile-picture-form';
+import { ChangePasswordForm } from '@/components/auth/change-password-form';
 import { WhatsAppProfileForm } from '@/components/auth/whatsapp-profile-form';
 import { GrowthPanel } from '@/components/growth/growth-panel';
 import { PushNotificationSettings } from '@/components/notifications/push-notification-settings';
@@ -151,6 +152,8 @@ export default async function ProfilePage() {
             </div>
           </div>
         </section>
+
+        <ChangePasswordForm />
 
         {/* My Seller Trust */}
         <section className="overflow-hidden rounded-[24px] border border-divider bg-white shadow-sm">
