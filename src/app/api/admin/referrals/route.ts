@@ -6,6 +6,7 @@ import { z } from 'zod';
 
 import { db } from '@/db';
 import { getAdminActor } from '@/lib/admin';
+import { recordAdminAction } from '@/lib/audit';
 import { enforceRateLimit } from '@/lib/rate-limit';
 
 export const dynamic = 'force-dynamic';
@@ -183,6 +184,7 @@ export async function POST(request: Request) {
 
     if (parsed.data.action === 'set_referral_status') {
       const data = parsed.data;
+      await recordAdminAction(actor, data.action, data);
       if (data.status !== 'pending' && !data.reviewNote?.trim()) {
         return NextResponse.json({ error: 'review_note_required' }, { status: 400 });
       }

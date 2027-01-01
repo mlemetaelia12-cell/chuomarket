@@ -103,7 +103,7 @@ export function AdminConsole({ superadmin }: { superadmin: boolean }) {
         reviewing: 'Inakaguliwa',
         resolved: 'Imetatuliwa',
         dismissed: 'Imepuuzwa',
-        removeListing: 'Futa tangazo',
+        removeListing: 'Ficha tangazo',
         removePost: 'Futa chapisho',
         ban: 'Zuia akaunti',
         suspend: 'Simamisha kwa muda',
@@ -113,7 +113,7 @@ export function AdminConsole({ superadmin }: { superadmin: boolean }) {
         archiveAccount: 'Futa akaunti (hifadhi historia)',
         archived: 'Imehifadhiwa / imeondolewa',
         confirmArchive: 'Andika username hii kuthibitisha kuondoa akaunti: ',
-        confirmListing: 'Una uhakika unataka kufuta tangazo hili kabisa?',
+        confirmListing: 'Ficha tangazo hili kwa wanunuzi?',
         confirmPost: 'Una uhakika unataka kufuta chapisho hili kabisa?',
         overview: 'Muhtasari wa jukwaa',
         allUsers: 'Watumiaji wote',
@@ -128,8 +128,8 @@ export function AdminConsole({ superadmin }: { superadmin: boolean }) {
         demote: 'Ondoa mamlaka ya admin',
         promote: 'Mpe mamlaka ya admin',
         unban: 'Ruhusu akaunti',
-        newPassword: 'Nenosiri jipya (herufi 8 au zaidi)',
-        resetPassword: 'Badilisha nenosiri',
+        resetTwoFactor: 'Weka upya hatua mbili',
+        confirmTwoFactor: 'Weka upya uthibitisho wa hatua mbili wa admin huyu?',
         orders: 'Malipo ya hivi karibuni',
         buyer: 'Mnunuzi',
         type: 'Aina',
@@ -153,7 +153,7 @@ export function AdminConsole({ superadmin }: { superadmin: boolean }) {
         reviewing: 'Reviewing',
         resolved: 'Resolved',
         dismissed: 'Dismissed',
-        removeListing: 'Remove listing',
+        removeListing: 'Hide listing',
         removePost: 'Remove post',
         ban: 'Ban account',
         suspend: 'Suspend temporarily',
@@ -163,7 +163,7 @@ export function AdminConsole({ superadmin }: { superadmin: boolean }) {
         archiveAccount: 'Delete account (preserve history)',
         archived: 'Archived / removed',
         confirmArchive: 'Type this username to confirm account removal: ',
-        confirmListing: 'Permanently remove this listing?',
+        confirmListing: 'Hide this listing from buyers?',
         confirmPost: 'Permanently remove this community post?',
         overview: 'Platform overview',
         allUsers: 'Total users',
@@ -178,8 +178,8 @@ export function AdminConsole({ superadmin }: { superadmin: boolean }) {
         demote: 'Demote to user',
         promote: 'Promote to admin',
         unban: 'Unban account',
-        newPassword: 'New password (8+ characters)',
-        resetPassword: 'Reset password',
+        resetTwoFactor: 'Reset two-step sign-in',
+        confirmTwoFactor: 'Reset two-step sign-in for this admin?',
         orders: 'Recent payments',
         buyer: 'Buyer',
         type: 'Type',
@@ -192,7 +192,6 @@ export function AdminConsole({ superadmin }: { superadmin: boolean }) {
   const [data, setData] = useState<AdminData | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [passwords, setPasswords] = useState<Record<string, string>>({});
   const [suspensionDays, setSuspensionDays] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [health, setHealth] = useState<{ status: string; checkedAt: string; checks: { name: string; status: string; detail: string }[] } | null>(null);
@@ -667,6 +666,18 @@ export function AdminConsole({ superadmin }: { superadmin: boolean }) {
                           </button>
                         </>
                       )}
+                      {superadmin && user.role === 'admin' && (
+                        <button
+                          className={baseButton}
+                          disabled={busy}
+                          onClick={() => {
+                            if (window.confirm(copy.confirmTwoFactor)) void run({ action: 'reset_two_factor', userId: user.id });
+                          }}
+                          type="button"
+                        >
+                          {copy.resetTwoFactor}
+                        </button>
+                      )}
                       {superadmin && (
                         <p className="w-full text-xs text-slate-500" role="note">
                           <button
@@ -685,43 +696,6 @@ export function AdminConsole({ superadmin }: { superadmin: boolean }) {
                         </p>
                       )}
                     </div>
-                  )}
-                  {user.authUserId && (
-                    <form
-                      className="flex flex-wrap gap-2 border-t border-divider pt-3"
-                      onSubmit={(event) => {
-                        event.preventDefault();
-                        const newPassword = passwords[user.id] ?? '';
-                        if (newPassword.length < 8) return;
-                        void run({
-                          action: 'reset_password',
-                          authUserId: user.authUserId!,
-                          newPassword,
-                        }).then(() => {
-                          setPasswords((current) => ({ ...current, [user.id]: '' }));
-                        });
-                      }}
-                    >
-                      <input
-                        autoComplete="new-password"
-                        className={`${fieldClass} min-w-0 flex-1`}
-                        maxLength={128}
-                        minLength={8}
-                        onChange={(event) =>
-                          setPasswords((current) => ({ ...current, [user.id]: event.target.value }))
-                        }
-                        placeholder={copy.newPassword}
-                        type="password"
-                        value={passwords[user.id] ?? ''}
-                      />
-                      <button
-                        className={baseButton}
-                        disabled={busy || (passwords[user.id] ?? '').length < 8}
-                        type="submit"
-                      >
-                        {copy.resetPassword}
-                      </button>
-                    </form>
                   )}
                 </article>
               )})}

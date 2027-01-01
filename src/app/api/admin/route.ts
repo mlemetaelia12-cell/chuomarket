@@ -4,7 +4,8 @@ import { z } from 'zod';
 import { db } from '@/db';
 import { appNotifications, authUsers, chatMessages, communityPosts, listings, marketplaceTransactions, orders, plans, pushSubscriptions, reports, users } from '@/db/schema';
 import { getAdminActor } from '@/lib/admin';
-import { auth } from '@/lib/auth';
+import { resetTwoFactor } from '@/lib/admin-two-factor';
+import { recordAdminAction } from '@/lib/audit';
 import { enforceRateLimit } from '@/lib/rate-limit';
 
 const actionSchema = z.discriminatedUnion('action', [
@@ -29,11 +30,7 @@ const actionSchema = z.discriminatedUnion('action', [
     userId: z.string().uuid(),
     role: z.enum(['user', 'admin']),
   }),
-  z.object({
-    action: z.literal('reset_password'),
-    authUserId: z.string().min(1),
-    newPassword: z.string().min(8).max(128),
-  }),
+  z.object({ action: z.literal('reset_two_factor'), userId: z.string().uuid() }),
 ]);
 
 export const dynamic = 'force-dynamic';
@@ -225,9 +222,11 @@ export async function POST(request: Request) {
   const parsed = actionSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: 'invalid_request' }, { status: 400 });
   const data = parsed.data;
-  const superOnly = ['update_plan', 'set_role', 'reset_password', 'delete_user'].includes(data.action);
+  const superOnly = ['update_plan', 'set_role', 'reset_two_factor', 'delete_user'].includes(data.action);
   if (superOnly && actor.role !== 'superadmin')
     return NextResponse.json({ error: 'forbidden' }, { status: 403 });
+
+  await recordAdminAction(actor, data.action, data);
 
   if (data.action === 'resolve_report') {
     const [row] = await db
@@ -240,8 +239,11 @@ export async function POST(request: Request) {
       : NextResponse.json({ error: 'not_found' }, { status: 404 });
   }
   if (data.action === 'delete_listing') {
+    // Hide, never delete. plan_hidden = false stops plan syncing from republishing it,
+    // and sellers can only edit or publish drafts.
     const [row] = await db
-      .delete(listings)
+      .update(listings)
+      .set({ status: 'hidden', planHidden: false, updatedAt: new Date() })
       .where(eq(listings.id, data.listingId))
       .returning({ id: listings.id });
     return row
@@ -287,7 +289,7 @@ export async function POST(request: Request) {
     }
 
     await db.update(listings)
-      .set({ status: 'hidden', updatedAt: new Date() })
+      .set({ status: 'hidden', planHidden: false, updatedAt: new Date() })
       .where(eq(listings.ownerId, target.id));
 
     return NextResponse.json({ ok: true, archived: true });
@@ -358,13 +360,12 @@ export async function POST(request: Request) {
       .where(eq(authUsers.id, target.authUserId));
     return NextResponse.json({ ok: true });
   }
-  if (data.action === 'reset_password') {
-    const target = await db.query.authUsers.findFirst({ where: eq(authUsers.id, data.authUserId) });
-    if (!target) return NextResponse.json({ error: 'not_found' }, { status: 404 });
-    await auth.api.setUserPassword({
-      body: { userId: target.id, newPassword: data.newPassword },
-      headers: request.headers,
-    });
+  if (data.action === 'reset_two_factor') {
+    // For an admin who lost their phone. Never for yourself or a superadmin.
+    const target = await db.query.users.findFirst({ where: eq(users.id, data.userId) });
+    if (!target?.authUserId || target.role !== 'admin' || target.authUserId === actor.id)
+      return NextResponse.json({ error: 'not_allowed' }, { status: 403 });
+    await resetTwoFactor(target.authUserId);
     return NextResponse.json({ ok: true });
   }
   return NextResponse.json({ error: 'invalid_request' }, { status: 400 });
